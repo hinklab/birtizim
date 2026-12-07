@@ -8,6 +8,7 @@ import { Loader2, Save, Building2, DollarSign, Calculator, Check, Printer, FileT
 import { KpiPanel } from '@/components/kpi/KpiPanel'
 import { CrmControlPanel } from '@/components/crm/CrmControlPanel'
 import { ReasonsEditor } from '@/components/crm/ReasonsEditor'
+import { StagesEditor } from '@/components/crm/StagesEditor'
 import { LeadTimePanel } from '@/components/reports/LeadTimePanel'
 import { PinSettings } from '@/components/auth/PinSettings'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
@@ -184,6 +185,7 @@ export default function SettingsPage() {
         {activeTab === 'leadtime' && canSeeLeadTime && <LeadTimePanel />}
         {activeTab === 'crm' && isAdmin && (
           <div className="space-y-6">
+            <StagesEditor />
             <ReasonsEditor />
             <CrmControlPanel />
           </div>

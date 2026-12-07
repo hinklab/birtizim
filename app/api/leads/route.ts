@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { getStageConfig } from '@/lib/crm/stageConfig'
 import { UUID_RE, getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
 import { formatClientLabel } from '@/lib/orders/displayNumber'
 import { appendMessage, linkTelegramChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
@@ -57,10 +58,12 @@ export async function GET(req: NextRequest) {
   q = archived ? q.not('archived_at', 'is', null) : q.is('archived_at', null)
   q = q.eq('line', line)
   if (!all) q = q.or(`assigned_to.eq.${actor!.employeeId},assigned_to.is.null`)
-  const [{ data: leads, error: e }, { data: reasons }, { data: managers }] = await Promise.all([
+  const [{ data: leads, error: e }, { data: reasons }, { data: managers }, stages] = await Promise.all([
     q,
     db.from('lead_reasons').select('id, kind, label, sort, active').order('kind').order('sort'),
     db.from('employees').select('id, full_name, role').in('role', line === 'uv' ? ['uv', 'admin'] : ['manager', 'admin']).eq('is_active', true).order('full_name'),
+    // Bosqiç nomlari va ustunlar tartibi (kompaniya sozlamasi) — alohida sörov bölmasin
+    getStageConfig(),
   ])
   if (e) return NextResponse.json({ error: e.message }, { status: 500 })
 
@@ -78,6 +81,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     leads: visible.map((_, i) => ({ ...withClients[i], ...withNames[i], ...withSince[i] })),
     reasons: reasons || [],
+    stages,
     managers: (managers || []).filter((m: any) => m.role === 'manager' || m.role === 'uv' || seesAllLeads(actor!)),
     me: { id: actor!.employeeId, all, line, uv: isUvActor(actor!) },
   })

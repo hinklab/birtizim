@@ -36,7 +36,7 @@ import { Modal } from '@/components/ui/modal'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { DateRangePicker } from '@/components/activity/DateRangePicker'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
-import { LEAD_RULES, LEAD_STAGES, LEAD_STAGE_LABELS, ORDER_STAGE_FOR_LEAD, attemptCounts, type LeadStage } from '@/lib/crm/stages'
+import { LEAD_RULES, LEAD_STAGES, LEAD_STAGE_LABELS, ORDER_STAGE_FOR_LEAD, applyStageConfig, attemptCounts, orderedStages, type LeadStage } from '@/lib/crm/stages'
 import { durationText, leadObligations, obligationState, workDayEnd, type Obligation } from '@/lib/crm/obligations'
 
 type Reason = { id: string; kind: 'thinking' | 'lost'; label: string; sort: number; active: boolean }
@@ -206,6 +206,8 @@ function shareUnchanged(prev: Lead[] | null, next: Lead[]): Lead[] {
 export function LeadsBoard() {
   const [leads, setLeads] = useState<Lead[] | null>(null)
   const [reasons, setReasons] = useState<Reason[]>([])
+  // Sozlama özgarsa taxta qayta çiziladi (nomlar modul darajasida turadi — lib/crm/stages.ts)
+  const [stagesKey, setStagesKey] = useState('')
   const [managers, setManagers] = useState<Manager[]>([])
   const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'factory' | 'uv'; uv?: boolean }>({ id: null, all: false })
   // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
@@ -250,6 +252,9 @@ export function LeadsBoard() {
         if (fresh.length) setArrived(new Set(fresh))
       }
       seenRef.current = new Set(list.map((l) => l.id))
+      // Bosqiç nomlari va ustun tartibi (kompaniya sozlamasi) — kartalar çizilişidan oldin qöyiladi
+      applyStageConfig(j.stages)
+      setStagesKey(JSON.stringify(j.stages || ''))
       setLeads((prev) => shareUnchanged(prev, list))
       setReasons(j.reasons)
       setManagers(j.managers)
@@ -591,15 +596,15 @@ export function LeadsBoard() {
 
       {leads === null ? (
         <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label="Yuklanmoqda">
-          {LEAD_STAGES.map((s) => (
+          {orderedStages().map((s) => (
             <div key={s} className={cn('w-[288px] shrink-0 h-[360px] rounded-2xl kanban-glass-col animate-pulse', COLUMN_STYLE[s].tint)} />
           ))}
         </div>
       ) : (
-        <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+        <DndContext key={stagesKey} sensors={sensors} onDragEnd={onDragEnd}>
           <div ref={setBoardEl} style={boardHeight ? { height: boardHeight } : undefined}
             className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x min-h-[320px]">
-            {LEAD_STAGES.map((stage) => (
+            {orderedStages().map((stage) => (
               <Column key={stage} stage={stage} leads={byStage[stage]} today={today} now={now} arrived={arrived}
                 showAssignee={me.all} onOpen={setOpenId} onMove={requestMove} readOnly={archived} filtered={hasFilters}
                 awaiting={awaiting} onContact={contact} onDismissAwait={setAwait} onArchive={archiveLead} onDelete={deleteLead}
@@ -899,7 +904,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
               <div ref={popRef} role="menu" aria-label="Bosqiçga ötkaziş"
                 style={{ position: 'fixed', left: menu.left, top: menu.top, transform: menu.up ? 'translateY(-100%)' : undefined }}
                 className="z-[60] w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-                {LEAD_STAGES.filter((s) => s !== l.stage).map((s) => (
+                {orderedStages().filter((s) => s !== l.stage).map((s) => (
                   <button key={s} role="menuitem" type="button" onClick={() => { setMenu(null); onMove(l, s) }}
                     className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
                     <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[s].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[s]}
@@ -944,7 +949,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
           {/* Amallar */}
           <div className="py-1">
             <button role="menuitem" type="button" onClick={() => { setCtx(null); onOpen(l.id) }} className="w-full text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50">Kartani oçiş</button>
-            {!readOnly && LEAD_STAGES.filter((s2) => s2 !== l.stage).map((s2) => (
+            {!readOnly && orderedStages().filter((s2) => s2 !== l.stage).map((s2) => (
               <button key={s2} role="menuitem" type="button" onClick={() => { setCtx(null); onMove(l, s2) }}
                 className="w-full flex items-center gap-2 text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50">
                 <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[s2].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[s2]} — ötkaziş
@@ -1319,7 +1324,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           <div>
             <p className="text-sm font-medium text-slate-800 mb-1.5">Bosqiçni özgartiriş</p>
             <div className="flex flex-wrap gap-1.5">
-              {LEAD_STAGES.filter((s) => s !== l.stage || s === 'thinking').map((s) => (
+              {orderedStages().filter((s) => s !== l.stage || s === 'thinking').map((s) => (
                 <button key={s} type="button" onClick={() => onMove(s)}
                   className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
                   <span className={cn('w-1.5 h-1.5 rounded-full', COLUMN_STYLE[s].dot)} aria-hidden="true" />{s === l.stage ? 'Yangi aloqa sanasi' : LEAD_STAGE_LABELS[s]}

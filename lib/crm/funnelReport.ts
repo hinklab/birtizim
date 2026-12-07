@@ -1,5 +1,6 @@
 import { serviceClient } from '@/lib/storage/access'
-import { LEAD_STAGES, LEAD_STAGE_LABELS, type LeadStage } from '@/lib/crm/stages'
+import { type LeadStage } from '@/lib/crm/stages'
+import { getStageConfig } from '@/lib/crm/stageConfig'
 
 // Voronka hisoboti: tanlangan davrda KELGAN lidlar bo'yicha — qancha lid keldi, qanchasi bilan bog'lanildi,
 // qanchasi jarayonga o'tdi va qanchasi yakunlandi; manba, menejer va bekor sabablari kesimida.
@@ -60,12 +61,13 @@ function group<T extends FunnelRow>(leads: LeadRow[], keyOf: (l: LeadRow) => str
 export async function funnelReport(days: number, line: 'factory' | 'uv' = 'factory'): Promise<FunnelReportData> {
   const db = serviceClient()
   const from = new Date(Date.now() - days * 86400_000).toISOString()
-  const [leadsRes, empRes, reasonRes] = await Promise.all([
+  const [leadsRes, empRes, reasonRes, stageCfg] = await Promise.all([
     db.from('leads')
       .select('id, created_at, source, stage, result, assigned_to, first_contact_at, order_id, reason_id, request')
       .eq('line', line).gte('created_at', from).order('created_at', { ascending: false }).limit(5000),
     db.from('employees').select('id, full_name'),
     db.from('lead_reasons').select('id, label'),
+    getStageConfig(),
   ])
   if (leadsRes.error) throw new Error(leadsRes.error.message)
   const leads = (leadsRes.data || []) as LeadRow[]
@@ -87,9 +89,9 @@ export async function funnelReport(days: number, line: 'factory' | 'uv' = 'facto
     { key: 'won', label: 'Yakunlangan', count: won.length },
   ].map((s) => ({ ...s, share: pct(s.count, total) }))
 
-  const stages = LEAD_STAGES.map((key) => {
+  const stages = stageCfg.order.map((key) => {
     const items = open.filter((l) => l.stage === key)
-    return { key, label: LEAD_STAGE_LABELS[key], count: items.length, sum: items.reduce((s, l) => s + amountOf(l), 0) }
+    return { key, label: stageCfg.labels[key], count: items.length, sum: items.reduce((s, l) => s + amountOf(l), 0) }
   }).filter((s) => s.key !== 'lost')
 
   const lostMap = new Map<string, number>()
