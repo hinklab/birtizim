@@ -13,6 +13,7 @@ import {
   Trophy,
   History,
   BarChart3,
+  ClipboardList,
   ShieldCheck,
   Warehouse,
   Megaphone,
@@ -80,6 +81,8 @@ export const NAV_ITEMS: NavItem[] = [
   { module: 'crm', label: 'Lidlar', href: '/leads', icon: PhoneCall, roles: ['admin', 'manager', 'uv'], hotkey: 'L' },
   // Mijozlar bazasi — admin, menejer, sotuvchi, hisobchi
   { module: 'crm', label: 'Mijozlar', href: '/clients', icon: Users, roles: ['admin', 'manager', 'sales', 'accountant'], hotkey: 'M' },
+  // Vazifalar — muddatli ishlar ro'yxati (lidga bog'langan yoki mustaqil)
+  { module: 'crm', label: 'Vazifalar', href: '/leads/vazifalar', icon: ClipboardList, roles: ['admin', 'manager'] },
   // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
   // Nazorat: muddat, eslatma va jarimalar; menejerga — "Mening natijam"

@@ -1148,6 +1148,10 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
                 Dizayn kerak
               </button>
               )}
+              <button type="button" disabled={busy} onClick={() => router.push(`/leads/vazifalar?lead=${lead.id}`)} className={btnGhost}
+                title="Şu lid böyiça muddatli vazifa qöşiş">
+                Vazifa
+              </button>
               {!isUvUser && (
               <button type="button" disabled={busy} onClick={() => void submit({ note }, () => router.push(lead.line === 'uv' ? `/orders/new?kind=uv&lead=${lead.id}` : `/orders/new?lead=${lead.id}`))} className={btnPrimary}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> Buyurtma yoziş
