@@ -15,3 +15,10 @@ export type LeadRequestKey = (typeof LEAD_REQUEST_FIELDS)[number]['key']
 
 /** Lid qo'lda qo'shilganda tanlanadigan manbalar */
 export const LEAD_SOURCES = ['Qönğiroq', 'Instagram DM', 'Telegram', 'Tanişlar orqali', 'Ofisga keldi', 'Boşqa'] as const
+
+/**
+ * Mijozlarni "asosiy" va "donalik" (chakana) ga ajratish — alohida tab va alohida kod shakli (#Ism_001D).
+ * Bu BookFactory'ning ish tartibi; umumiy tizimda o'chiq: bitta "Mijozlar" ro'yxati va VIP.
+ * Keyingi bosqichda kompaniya sozlamasiga ko'chadi.
+ */
+export const CLIENT_RETAIL_SPLIT = false
