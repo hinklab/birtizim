@@ -1,5 +1,18 @@
+// Baza ulanmagan muhitda (NEXT_PUBLIC_SUPABASE_URL yo'q — masalan yangi Vercel loyihasi) sayt demo rejimda
+// yig'iladi: login'siz, bo'sh ma'lumot bilan (lib/dev/demo.ts). Haqiqiy manzil qo'yilgan zahoti demo o'zi o'chadi.
+const demoEnv = process.env.NEXT_PUBLIC_SUPABASE_URL
+  ? {}
+  : {
+      DEV_DEMO: '1',
+      DEMO_PUBLIC: '1',
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'demo',
+      SUPABASE_SERVICE_ROLE_KEY: 'demo',
+    }
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: demoEnv,
   // Lokal tekshiruv uchun alohida papkaga build (dev server .next ni ishlatib turganda): NEXT_DIST_DIR=.next-build
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // GitHub Pages demo nusxasi sayt ildizida emas, /birtizim ostida turadi (scripts/pages-demo.sh)
