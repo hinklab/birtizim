@@ -12,6 +12,8 @@
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { moduleReady, takePreload } from '@/lib/moduleTransition'
+import { downloadCsv, toCsv } from '@/lib/csv'
+import { LeadImport } from '@/components/crm/LeadImport'
 import { CRM_LEGACY_PANELS, LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
@@ -29,7 +31,7 @@ import { showToast, showUndoToast } from '@/components/ui/undo-toast'
 import { formatDayTime, formatNumber } from '@/lib/utils/format'
 import {
   AlertTriangle, Archive, CalendarClock, Loader2, MoreVertical, Phone, Plus, RefreshCw,
-  Search, ShieldCheck, UserRound, X, ChevronDown, } from 'lucide-react'
+  Search, ShieldCheck, UserRound, X, ChevronDown, Download, Upload, } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -211,6 +213,7 @@ export function LeadsBoard() {
   const [reasons, setReasons] = useState<Reason[]>([])
   // Sozlama özgarsa taxta qayta çiziladi (nomlar modul darajasida turadi — lib/crm/stages.ts)
   const [stagesKey, setStagesKey] = useState('')
+  const [importing, setImporting] = useState(false)
   const [managers, setManagers] = useState<Manager[]>([])
   const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'factory' | 'uv'; uv?: boolean }>({ id: null, all: false })
   // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
@@ -323,6 +326,16 @@ export function LeadsBoard() {
         .some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))
     })
   }, [leads, q, fManager, fSource, fReason, pFrom, pTo, onlyOverdue, overdueIds])
+  /** Körinib turgan (filtrlangan) lidlarni Excel uçun yuklab oliş */
+  const exportLeads = useCallback(() => {
+    const rows = filtered.map((l) => [
+      l.phone || '', l.instagram || '', l.telegram || '', l.source || '', stageLabelOfLead(l), l.reason?.label || '',
+      l.assignee?.full_name || '', l.request?.book_type || '', l.request?.amount ?? '', l.first_message || '',
+      l.created_at ? String(l.created_at).slice(0, 10) : '',
+    ])
+    downloadCsv(`lidlar-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(
+      ['Telefon', 'Instagram', 'Telegram', 'Manba', 'Bosqiç', 'Sabab', 'Masʼul', 'Mahsulot yoki xizmat', 'Summa', 'Birinçi xabar', 'Kelgan sana'], rows))
+  }, [filtered])
   const byStage = useMemo(() => {
     // Kalit — ustun: asosiy bosqiç yoki kompaniya qöşgan bosqiç (lib/crm/stages.ts columnOfLead)
     const m: Record<string, Lead[]> = Object.fromEntries(boardColumns().map((c) => [c.id, [] as Lead[]]))
@@ -427,6 +440,18 @@ export function LeadsBoard() {
     })
   }, [load])
 
+  /** Lidni ustunga köçiriş (sudraş yoki lid oynasidagi tugma): asosiy yoki kompaniya qöşgan bosqiç */
+  const moveToColumn = useCallback((lead: Lead, colId: string) => {
+    const col = boardColumns().find((c) => c.id === colId)
+    // Öz ustuniga qaytib tuşsa — hech narsa (urinişlar soni oşib ketmasin)
+    if (!col || col.id === columnOfLead(lead)) return
+    // Asosiy bosqiç özgarmaydi (masalan Jarayon ↔ Taklif yuborildi) — faqat ustun almaşadi, oyna va sabab söralmaydi
+    if (col.base === lead.stage) { void setSubstage(lead, col.custom ? col.id : null, col.label); return }
+    // Boşqa asosiy bosqiçdagi qöşimça ustunga — töğridan-töğri (hozirça faqat "Jarayon" turida, u sabab talab qilmaydi)
+    if (col.custom) { void doMove(lead, col.base, { substage: col.id }); return }
+    requestMove(lead, col.base)
+  }, [requestMove, doMove, setSubstage])
+
   // Sudralayotgan lid: nusxasi ustunlar USTIDA suzadi (DragOverlay), boriladigan ustunda xira soyasi körinadi
   const [dragLead, setDragLead] = useState<Lead | null>(null)
   const onDragStart = useCallback((e: DragStartEvent) => {
@@ -436,15 +461,8 @@ export function LeadsBoard() {
   const onDragEnd = useCallback((e: DragEndEvent) => {
     setDragLead(null)
     const lead = (leadsRef.current || []).find((l) => l.id === e.active.id)
-    const col = boardColumns().find((c) => c.id === e.over?.id)
-    // Öz ustuniga qaytib tuşsa — hech narsa (urinişlar soni oşib ketmasin)
-    if (!lead || !col || col.id === columnOfLead(lead)) return
-    // Asosiy bosqiç özgarmaydi (masalan Jarayon ↔ Taklif yuborildi) — faqat ustun almaşadi, oyna va sabab söralmaydi
-    if (col.base === lead.stage) { void setSubstage(lead, col.custom ? col.id : null, col.label); return }
-    // Boşqa asosiy bosqiçdagi qöşimça ustunga — töğridan-töğri (hozirça faqat "Jarayon" turida, u sabab talab qilmaydi)
-    if (col.custom) { void doMove(lead, col.base, { substage: col.id }); return }
-    requestMove(lead, col.base)
-  }, [requestMove, doMove, setSubstage])
+    if (lead && e.over) moveToColumn(lead, String(e.over.id))
+  }, [moveToColumn])
   /** Arxivga (qölda, asosan "Bekor" lidlar — L13), 10 soniya qaytariş bilan */
   const archiveLead = useCallback(async (l: Lead, back = false) => {
     const err = await api({ action: back ? 'unarchive' : 'archive', id: l.id })
@@ -550,6 +568,18 @@ export function LeadsBoard() {
           {CRM_LEGACY_PANELS && !isUvUser && me.line !== 'uv' && <Link href="/leads/nazorat" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" /> {me.all ? 'Nazorat' : 'Mening natijam'}
           </Link>}
+          {isAdminCrm && !archived && (
+            <button type="button" onClick={() => setImporting(true)} title="Lidlarni Excel (CSV) fayldan qöşiş"
+              className="h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
+              <Upload className="w-4 h-4" aria-hidden="true" /> Import
+            </button>
+          )}
+          {isAdminCrm && (
+            <button type="button" onClick={exportLeads} disabled={!filtered.length} title="Körinib turgan lidlarni Excel uçun yuklab oliş"
+              className="h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+              <Download className="w-4 h-4" aria-hidden="true" /> Eksport
+            </button>
+          )}
           <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
             className={cn('h-11 px-4 rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',
               archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>
@@ -561,6 +591,8 @@ export function LeadsBoard() {
           </button>
         </div>
       </div>
+
+      {importing && <LeadImport onClose={() => setImporting(false)} onDone={() => void load()} />}
 
       {/* Filtrlar — bitta shisha panel */}
       <div className="rounded-xl border border-slate-200 bg-white p-2 flex flex-wrap items-center gap-2">
@@ -660,7 +692,7 @@ export function LeadsBoard() {
       )}
       {openLead && (
         <LeadDetail key={openLead.id} lead={openLead} managers={managers} canAssign={isAdminCrm} onClose={() => setOpenId(null)} onChanged={() => void load()}
-          onMove={(to) => requestMove(openLead, to)} awaiting={Boolean(awaiting[openLead.id])} onContact={contact}
+          onMove={(to) => requestMove(openLead, to)} onColumn={(colId) => moveToColumn(openLead, colId)} awaiting={Boolean(awaiting[openLead.id])} onContact={contact}
           onDismissAwait={setAwait} onArchive={archiveLead} />
       )}
       {adding && <AddLeadDialog line={me.line === 'uv' ? 'uv' : 'factory'} onClose={() => setAdding(false)} onDone={(id, existing) => {
@@ -1279,8 +1311,10 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
   )
 }
 
-function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, awaiting, onContact, onDismissAwait, onArchive }: {
+function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, onColumn, awaiting, onContact, onDismissAwait, onArchive }: {
   lead: Lead; managers: Manager[]; canAssign: boolean; onClose: () => void; onChanged: () => void; onMove: (to: LeadStage) => void
+  /** Ustunga köçiriş (kompaniya qöşgan bosqiç yoki öşa asosiy bosqiçga qaytiş) */
+  onColumn: (colId: string) => void
   awaiting: boolean; onContact: CardActions['onContact']; onDismissAwait: CardActions['onDismissAwait']; onArchive: CardActions['onArchive']
 }) {
   const [events, setEvents] = useState<LeadEvent[] | null>(null)
@@ -1389,16 +1423,17 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           <div>
             <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Bosqiçni özgartiriş</p>
             <div className="flex flex-wrap gap-1.5">
-              {orderedStages().filter((s) => s !== l.stage || s === 'thinking').map((s) => (
-                <button key={s} type="button" onClick={() => onMove(s)}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
-                  <span className={cn('w-1.5 h-1.5 rounded-full', COLUMN_STYLE[s].dot)} aria-hidden="true" />{s === l.stage ? 'Yangi aloqa sanasi' : LEAD_STAGE_LABELS[s]}
+              {boardColumns().filter((c) => c.id !== columnOfLead(l) || c.id === 'thinking').map((c) => (
+                // Qöşimça bosqiç yoki öz asosiy bosqiçiga qaytiş — faqat ustun almaşadi; boşqasi — odatdagi ötkaziş (sabab, sana)
+                <button key={c.id} type="button" onClick={() => (c.custom || (c.base === l.stage && c.id !== columnOfLead(l)) ? onColumn(c.id) : onMove(c.base))}
+                  className="h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
+                  <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[c.base].dot)} aria-hidden="true" />{c.id === columnOfLead(l) ? 'Yangi aloqa sanasi' : c.label}
                 </button>
               ))}
               {l.stage === 'lost' && !l.archived_at && (
                 <button type="button" onClick={() => onArchive(l)}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
-                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />Arxivga ötkaziş
+                  className="h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
+                  <Archive className="w-4 h-4" aria-hidden="true" />Arxivga ötkaziş
                 </button>
               )}
               {l.archived_at && !l.result && (

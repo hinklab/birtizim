@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse('Not found', { status: 404 })
   }
 
-  const email = process.env.DEV_BYPASS_EMAIL || 'admin@bookfactory.uz'
+  const email = process.env.DEV_BYPASS_EMAIL || 'admin@birtizim.com'
   const nextParam = request.nextUrl.searchParams.get('next') || '/dashboard'
   const next = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/dashboard'
 

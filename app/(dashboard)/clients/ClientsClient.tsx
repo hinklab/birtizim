@@ -1,5 +1,6 @@
 'use client'
 
+import { downloadCsv, toCsv } from '@/lib/csv'
 import { CLIENT_RETAIL_SPLIT } from '@/lib/crm/fields'
 
 import { ChatPanel, type ChannelSpec, type ChatMsg } from '@/components/crm/ChatPanel'
@@ -12,7 +13,7 @@ import { showToast } from '@/components/ui/undo-toast'
 import { LoadError } from '@/components/ui/load-error'
 import { useState, useEffect, useRef, useMemo, useDeferredValue, useCallback } from 'react'
 import { cn } from '@/lib/utils'
-import { Search, Plus, X, Crown, Users, AlertCircle, Ban, Building2, User, Phone, Loader2, Check, ChevronDown, ArrowUpDown, ArrowDown, ArrowUp, MapPin, Send, FilePlus2, Pencil, Trash2, ShoppingBag, Wallet, type LucideIcon } from 'lucide-react'
+import { Search, Plus, X, Crown, Users, AlertCircle, Ban, Building2, User, Phone, Loader2, Check, ChevronDown, ArrowUpDown, ArrowDown, ArrowUp, MapPin, Send, FilePlus2, Pencil, Trash2, ShoppingBag, Wallet, type LucideIcon, Download } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { m } from 'motion/react'
@@ -2174,6 +2175,14 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
             <p className="mt-0.5 text-sm text-slate-500">{CLIENT_RETAIL_SPLIT ? `${clients.length - retailCount} ta asosiy, ${retailCount} ta donalik mijoz` : `${clients.length} ta mijoz`}</p>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+        <button type="button" disabled={!filteredClients.length} title="Körinib turgan mijozlarni Excel uçun yuklab oliş"
+          onClick={() => downloadCsv(`mijozlar-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(
+            ['Kod', 'Ism', 'Taşkilot', 'Telefon', 'Qöşimça telefon', 'Telegram', 'Manzil', 'Turi', 'Holat', 'Izoh'],
+            filteredClients.map((c) => [c.client_code || '', [c.first_name, c.last_name].filter(Boolean).join(' '), c.company_name || '', c.phone_primary || '', c.phone_secondary || '', c.telegram_username || '', c.address || '', c.customer_segment || '', c.status || '', c.notes || ''])))}
+          className="h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+          <Download className="w-4 h-4" aria-hidden="true" /> Eksport
+        </button>
         <button
           onClick={() => setIsAddModalOpen(true)}
           aria-keyshortcuts="+"
@@ -2181,6 +2190,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
         >
           <Plus className="w-4 h-4" aria-hidden="true" /> {kind === 'retail' ? 'Yangi donalik mijoz' : 'Yangi mijoz'}
         </button>
+        </div>
       </header>
 
       {/* Bitta panel: chapda mijoz turi (1, 2 raqamlari bilan ham), o'ngda holat, qidiruv va tartib */}

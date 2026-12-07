@@ -284,7 +284,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }}
               className="flex-1 min-h-10 max-h-32 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none [field-sizing:content]" />
             <button type="submit" disabled={!draft.trim() || sending} aria-label="Yuboriş" title="Yuboriş (Enter)"
-              className={cn('h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-white disabled:opacity-40 transition-colors', ch === 'telegram' ? 'bg-sky-500 hover:bg-sky-600' : 'bg-pink-600 hover:bg-pink-700')}>
+              className={cn('h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white disabled:opacity-40 transition-colors')}>
               {sending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
             </button>
           </div>

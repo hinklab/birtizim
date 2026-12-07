@@ -28,7 +28,7 @@ interface AgencySettings {
 const AGENCY_KEY = 'eduworks_agency_settings'
 
 const DEFAULT_AGENCY: AgencySettings = {
-  name: 'BookFactory Poligrafiya',
+  name: '',
   address: '',
   phone: '',
   email: '',
@@ -101,7 +101,7 @@ export default function SettingsPage() {
   useEffect(() => {
     const loaded = loadFromStorage(AGENCY_KEY, DEFAULT_AGENCY)
     if (loaded && (loaded.name === 'BookFactory Agency' || !loaded.name)) {
-      loaded.name = 'BookFactory Poligrafiya'
+      loaded.name = ''
       localStorage.setItem(AGENCY_KEY, JSON.stringify(loaded))
     }
     setAgency(loaded)
@@ -118,7 +118,7 @@ export default function SettingsPage() {
   }
 
   const TABS = [
-    { key: 'agency',   label: 'Poligrafiya ma\'lumotlari', icon: Building2 },
+    { key: 'agency',   label: 'Kompaniya maʼlumotlari', icon: Building2 },
     // PIN kod — har kim o'zi uchun (rolidan qat'i nazar)
     { key: 'pin',      label: 'PIN kod', icon: KeyRound },
     ...(isAdmin ? [{ key: 'kpi', label: 'KPI ballari', icon: Gauge }] as const : []),
@@ -139,7 +139,7 @@ export default function SettingsPage() {
           </span>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Sozlamalar</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Tizim va poligrafiya sozlamalari</p>
+            <p className="mt-0.5 text-sm text-slate-500">Kompaniya va tizim sozlamalari</p>
           </div>
         </div>
         <Link href="/profile" className={BTN_SECONDARY}>
@@ -194,7 +194,7 @@ export default function SettingsPage() {
         {/* Agency Info */}
         {activeTab === 'agency' && (
           <section className={cn(BLOCK, 'max-w-2xl overflow-hidden')}>
-            <BlockHeader title="Poligrafiya ma'lumotlari" />
+            <BlockHeader title="Kompaniya maʼlumotlari" />
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
@@ -245,7 +245,7 @@ export default function SettingsPage() {
                     value={agency.website}
                     onChange={e => setAgency({ ...agency, website: e.target.value })}
                     className={INPUT}
-                    placeholder="https://bookfactory.uz"
+                    placeholder="https://kompaniya.uz"
                   />
                 </div>
               </div>

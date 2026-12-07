@@ -33,7 +33,7 @@ export async function loadEmployeesData(opts: { activeOnly?: boolean } = {}) {
     id: e.id,
     full_name: e.full_name,
     phone: e.phone,
-    login: e.login || (e.email ? String(e.email).replace(/@bookfactory\.uz$/, '') : null),
+    login: e.login || (e.email ? String(e.email).replace(/@[^@]+$/, '') : null),
     role: e.role,
     is_active: e.is_active,
     has_login: Boolean(e.auth_user_id),
@@ -86,7 +86,7 @@ export async function loadEmployeeDetail(id: string) {
   return {
     employee: {
       ...rest,
-      login: rest.login || (rest.email ? String(rest.email).replace(/@bookfactory\.uz$/, '') : null),
+      login: rest.login || (rest.email ? String(rest.email).replace(/@[^@]+$/, '') : null),
       has_login: Boolean(auth_user_id),
       blocked,
       avatar_url,

@@ -112,8 +112,8 @@ const TONE: Record<DialogTone, { icon: LucideIcon; tile: string }> = {
 }
 
 const BUTTON: Record<ButtonTone, string> = {
-  primary: 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm',
-  danger: 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-sm',
+  primary: 'bg-[#373435] hover:bg-[#4a4748] text-white border-[#373435] font-bold',
+  danger: 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600 font-bold',
   neutral: 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200',
 }
 
@@ -179,7 +179,7 @@ export function AppDialogHost() {
         aria-modal="true"
         aria-labelledby="app-dialog-title"
         aria-describedby={req.message ? 'app-dialog-message' : undefined}
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150"
       >
         <div className="flex items-start gap-4 px-6 pt-6">
           <span className={cn('w-11 h-11 shrink-0 rounded-xl ring-1 flex items-center justify-center', tile)} aria-hidden="true">

@@ -3,7 +3,8 @@ import { randomInt } from 'crypto'
 import { getFileActor, type FileActor } from '@/lib/storage/access'
 
 /** Kirish logini → Supabase Auth email (login sahifasi ham xuddi shunday aylantiradi) */
-export const LOGIN_DOMAIN = 'bookfactory.uz'
+// Xodim logini ("ali") shu domen bilan to'ldiriladi: ali@<domen>. Kompaniya o'z domenini NEXT_PUBLIC_LOGIN_DOMAIN bilan beradi
+export const LOGIN_DOMAIN = process.env.NEXT_PUBLIC_LOGIN_DOMAIN || 'birtizim.com'
 export const loginToEmail = (login: string) => `${login.trim().toLowerCase()}@${LOGIN_DOMAIN}`
 export const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/
 

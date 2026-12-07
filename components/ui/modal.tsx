@@ -153,7 +153,7 @@ export function Modal({ isOpen, onClose, children, className, contentClassName }
         aria-modal="true"
         tabIndex={-1}
         className={cn(
-          'w-full max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl focus:outline-none',
+          'w-full max-h-[90vh] overflow-y-auto rounded-xl shadow-2xl focus:outline-none',
           'animate-in fade-in zoom-in-95 duration-200',
           contentClassName
         )}

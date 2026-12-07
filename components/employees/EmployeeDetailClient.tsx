@@ -187,7 +187,7 @@ export function EmployeeDetailClient({ initialEmployee, defects: initialDefects,
                 </span>
                 <span className="shrink-0 text-right text-xs text-slate-400 tabular-nums space-y-0.5">
                   <span className="flex items-center justify-end gap-1"><Clock className="w-3 h-3" aria-hidden="true" />{fmtDateTime(d.created_at)}</span>
-                  {d.marked_by_email && <span className="flex items-center justify-end gap-1"><UserRound className="w-3 h-3" aria-hidden="true" />{d.marked_by_email.replace(/@bookfactory\.uz$/, '')}</span>}
+                  {d.marked_by_email && <span className="flex items-center justify-end gap-1"><UserRound className="w-3 h-3" aria-hidden="true" />{d.marked_by_email.replace(/@[^@]+$/, '')}</span>}
                 </span>
                 {canDeleteDefects && (
                   confirmDefect === d.id ? (

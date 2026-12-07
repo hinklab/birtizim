@@ -8,6 +8,9 @@ import { MotionProvider } from '@/components/motion/MotionProvider'
 import { sectionItem, sectionParent } from '@/lib/motion/variants'
 import { markLoginPass } from '@/lib/auth/pinSession'
 
+/** Login ("ali") shu domen bilan to'ldiriladi — lib/employees/server.ts dagi bilan bir xil */
+const LOGIN_DOMAIN = process.env.NEXT_PUBLIC_LOGIN_DOMAIN || 'birtizim.com'
+
 const field =
   'w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
@@ -34,9 +37,9 @@ export default function LoginPage() {
     let resolvedEmail = trimmedInput
     if (!resolvedEmail.includes('@')) {
       if (resolvedEmail.toLowerCase() === 'admin') {
-        resolvedEmail = 'admin@bookfactory.uz'
+        resolvedEmail = `admin@${LOGIN_DOMAIN}`
       } else {
-        resolvedEmail = `${resolvedEmail.toLowerCase()}@bookfactory.uz`
+        resolvedEmail = `${resolvedEmail.toLowerCase()}@${LOGIN_DOMAIN}`
       }
     }
 
