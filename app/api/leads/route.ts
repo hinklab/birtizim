@@ -73,8 +73,10 @@ export async function GET(req: NextRequest) {
     await Promise.all(won.map((l) => leadEvent({ leadId: l.id, type: 'won', fromStage: l.stage, note: `Buyurtma ${l.order.order_number} topşirildi` })))
   }
   const visible = list.filter((l) => !won.includes(l))
+  // Uchta qo'shimcha so'rov bir-biriga bog'liq emas — parallel (avval ketma-ket edi: bazaga 3 ta navbatma-navbat murojaat)
+  const [withClients, withNames, withSince] = await Promise.all([withClientInfoMany(visible), withNetworkNames(visible), withStageSince(visible)])
   return NextResponse.json({
-    leads: await withStageSince(await withNetworkNames(await withClientInfoMany(visible))),
+    leads: visible.map((_, i) => ({ ...withClients[i], ...withNames[i], ...withSince[i] })),
     reasons: reasons || [],
     managers: (managers || []).filter((m: any) => m.role === 'manager' || m.role === 'uv' || seesAllLeads(actor!)),
     me: { id: actor!.employeeId, all, line, uv: isUvActor(actor!) },
