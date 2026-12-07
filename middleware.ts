@@ -21,7 +21,8 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   // Foydalanuvchi o'zi "Chiqish" bosgan bo'lsa (pf_logged_out) — lokal avtomatik kirish to'xtaydi, login sahifasi ochiladi
   const DEV_ENV = process.env.NODE_ENV !== 'production' && process.env.DEV_BYPASS_AUTH === '1'
-  const DEV_BYPASS = DEV_ENV && request.cookies.get('pf_logged_out')?.value !== '1'
+  // birtizim: login ustida hali ishlanmagan — lokalda "Chiqish" bosilgan bo'lsa ham avtomatik kiriladi
+  const DEV_BYPASS = DEV_ENV
 
   // /api/dev/login ni qo'lda ochsa — chiqqan bo'lsa ham yana avtomatik kiradi (route belgini o'chiradi)
   if (DEV_ENV && pathname === '/api/dev/login') {
