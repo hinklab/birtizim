@@ -481,7 +481,7 @@ function GrowBar({ share }: { share: number }) {
   useEffect(() => { const t = window.setTimeout(() => setGrown(true), 30); return () => window.clearTimeout(t) }, [])
   return (
     <span
-      className="block h-full rounded-full bg-slate-900 origin-left transition-transform duration-[1100ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform"
+      className="block h-full rounded-full bg-slate-900 origin-left transition-transform [transition-duration:1100ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] will-change-transform"
       style={{ transform: `scaleX(${grown ? share : 0})` }}
     />
   )
@@ -615,7 +615,7 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   if (!mounted) return null
   return (
     <div
-      className="grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
+      className="grid transition-[grid-template-rows,opacity] duration-300 [transition-timing-function:cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
       style={{ gridTemplateRows: expanded ? '1fr' : '0fr', opacity: expanded ? 1 : 0.3 }}
       aria-hidden={!open || undefined}
     >
