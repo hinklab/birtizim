@@ -22,3 +22,9 @@ export const LEAD_SOURCES = ['Qönğiroq', 'Instagram DM', 'Telegram', 'Tanişla
  * Keyingi bosqichda kompaniya sozlamasiga ko'chadi.
  */
 export const CLIENT_RETAIL_SPLIT = false
+
+/**
+ * BookFactory'dan qolgan CRM panellari: "Zavod / UV" yo'nalish almashtirgichi va Instagram "Natija" hisoboti.
+ * Umumiy tizimda o'chiq (yo'nalishlar keyin "bir nechta voronka" sifatida qaytadi).
+ */
+export const CRM_LEGACY_PANELS = false

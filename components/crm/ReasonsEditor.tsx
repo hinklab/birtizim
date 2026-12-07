@@ -68,7 +68,7 @@ export function ReasonsEditor() {
 
   return (
     <section aria-labelledby="crm-reasons" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <h2 id="crm-reasons" className="text-base font-semibold text-slate-900">Sabablar</h2>
+      <h2 id="crm-reasons" className="text-lg font-bold tracking-tight text-slate-900">Sabablar</h2>
       <p className="mt-1 text-sm text-slate-600">Menejer lidni “Öylab köraman” yoki “Bekor” ga ötkazganda şu röyxatdan tanlaydi.</p>
 
       {loadErr && <LoadError className="mt-4" message={loadErr} onRetry={load} />}

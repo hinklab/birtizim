@@ -49,7 +49,7 @@ export function FunnelReport() {
           <Link href="/leads" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors">
             <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Lidlar
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">Voronka hisoboti</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Voronka hisoboti</h1>
         </div>
         <div role="tablist" aria-label="Davr" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
           {PERIODS.map((p) => (
@@ -80,7 +80,7 @@ export function FunnelReport() {
 
               {/* Voronka: har qadam oldingisidan qança kiçrayganini körsatadi */}
               <section aria-labelledby="funnel-steps">
-                <h2 id="funnel-steps" className="text-base font-semibold text-slate-900">Lidlar qayerda yöqolyapti</h2>
+                <h2 id="funnel-steps" className="text-lg font-bold tracking-tight text-slate-900">Lidlar qayerda yöqolyapti</h2>
                 <ol className="mt-4 space-y-2">
                   {data.steps.map((s, i) => {
                     const prev = i > 0 ? data.steps[i - 1].count : s.count
@@ -104,7 +104,7 @@ export function FunnelReport() {
 
               {/* Hozir oçiq turgan lidlar bosqiçlar böyiça */}
               <section aria-labelledby="funnel-open">
-                <h2 id="funnel-open" className="text-base font-semibold text-slate-900">Hozir oçiq lidlar</h2>
+                <h2 id="funnel-open" className="text-lg font-bold tracking-tight text-slate-900">Hozir oçiq lidlar</h2>
                 <Table head={['Bosqiç', 'Lidlar', 'Summa']}>
                   {data.stages.map((s) => (
                     <tr key={s.key} className="border-t border-slate-200">
@@ -117,12 +117,12 @@ export function FunnelReport() {
               </section>
 
               <section aria-labelledby="funnel-sources">
-                  <h2 id="funnel-sources" className="text-base font-semibold text-slate-900">Manbalar</h2>
+                  <h2 id="funnel-sources" className="text-lg font-bold tracking-tight text-slate-900">Manbalar</h2>
                   <Breakdown rows={data.sources} first="Manba" />
               </section>
 
               <section aria-labelledby="funnel-lost" className="max-w-xl">
-                  <h2 id="funnel-lost" className="text-base font-semibold text-slate-900">Bekor böliş sabablari</h2>
+                  <h2 id="funnel-lost" className="text-lg font-bold tracking-tight text-slate-900">Bekor böliş sabablari</h2>
                   {data.lostReasons.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-600">Bu davrda bekor bölgan lid yöq.</p>
                   ) : (
@@ -138,7 +138,7 @@ export function FunnelReport() {
               </section>
 
               <section aria-labelledby="funnel-managers">
-                <h2 id="funnel-managers" className="text-base font-semibold text-slate-900">Menejerlar</h2>
+                <h2 id="funnel-managers" className="text-lg font-bold tracking-tight text-slate-900">Menejerlar</h2>
                 <Breakdown rows={data.managers} first="Menejer" withFirstContact />
               </section>
             </>

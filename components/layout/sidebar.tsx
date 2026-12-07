@@ -264,25 +264,27 @@ export function Sidebar({
         {/* Navigation */}
         <nav className="flex-1 py-3 px-2.5 overflow-y-auto overflow-x-hidden">
           <MotionProvider>
-          {/* Bosh ekranga qaytiş (barça bölimlar) va joriy bölim nomi */}
+          {/* Joriy bölim: yirik qisqa nom (boş ekrandagi kartochka bilan bir xil) va barça bölimlarga qaytiş */}
+          {currentModule && isOpen && (
+            <div className="px-3 pt-2 pb-4">
+              <p className="text-[2.5rem] font-semibold leading-none tracking-[-0.04em] text-white">{currentModule.short}</p>
+              <p className="mt-1.5 text-sm font-medium text-white/60">{currentModule.name}</p>
+            </div>
+          )}
           {allowedModules.length > 1 && (
             <Link
               href="/"
               onClick={() => setMobileMenuOpen(false)}
               title={!isOpen ? 'Barça bölimlar' : undefined}
               aria-label="Barça bölimlar"
-              className="mb-2 flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className={cn('mb-3 flex items-center gap-3 rounded-lg border border-white/15 text-white/75 hover:bg-white/10 hover:text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+                isOpen ? 'px-3 py-2.5' : 'justify-center p-2.5')}
             >
               <LayoutGrid size={20} className="flex-shrink-0" aria-hidden="true" />
-              {isOpen && (
-                <span className="min-w-0 flex-1 flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-medium truncate">Bölimlar</span>
-                  {currentModule && <span className="text-xs font-semibold text-white">{currentModule.short}</span>}
-                </span>
-              )}
+              {isOpen && <span className="text-[15px] font-semibold truncate">Barça bölimlar</span>}
             </Link>
           )}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {allItems.map((item: NavItemWithBadge) => {
               // Exact path match OR startsWith for sub-pages (e.g. /clients/123)
               // BUT not if another nav item is a more specific match
@@ -330,13 +332,13 @@ export function Sidebar({
                     aria-current={routeActive ? 'page' : undefined}
                     className={cn(
                       'relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors duration-200 group outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                      isActive ? 'text-white' : 'text-white/60 hover:bg-white/10 hover:text-white'
+                      isActive ? 'text-[#373435]' : 'text-white/70 hover:bg-white/10 hover:text-white'
                     )}
                   >
                     {/* Faol fon — bitta element, bandlar orasida sirpanib o'tadi (layoutId) */}
                     {isActive && (
                       <m.span layoutId="sidebar-active" aria-hidden="true"
-                        className="absolute inset-0 rounded-lg bg-white/15"
+                        className="absolute inset-0 rounded-lg bg-white"
                         transition={{ type: 'spring', stiffness: 500, damping: 38 }}>
                       </m.span>
                     )}
@@ -344,13 +346,13 @@ export function Sidebar({
                       size={20}
                       className={cn(
                         'relative flex-shrink-0 transition-colors',
-                        isActive ? 'text-white' : 'text-white/50 group-hover:text-white'
+                        isActive ? 'text-[#373435]' : 'text-white/60 group-hover:text-white'
                       )}
                     />
                     {isOpen && (
                       <span className={cn(
-                        'relative text-sm font-medium truncate transition-colors flex-1',
-                        isActive ? 'text-white' : 'text-white/75 group-hover:text-white'
+                        'relative text-[15px] truncate transition-colors flex-1',
+                        isActive ? 'font-bold text-[#373435]' : 'font-medium text-white/80 group-hover:text-white'
                       )}>
                         {item.label}
                       </span>

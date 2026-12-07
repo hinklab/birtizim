@@ -2023,7 +2023,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
                             <span className="sr-only">Holat: {st.label}</span>
                           </span>
                           <div className="min-w-0">
-                            <p className="font-medium text-slate-900 truncate max-w-[240px]" title={clientName}>{clientName}</p>
+                            <p className="text-[15px] font-bold text-slate-900 truncate max-w-[260px]" title={clientName}>{clientName}</p>
                             {idCode && idCode !== clientName && <p className="text-xs text-slate-400 truncate">{idCode}</p>}
                           </div>
                         </div>
@@ -2115,7 +2115,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
               {top && <Crown className="absolute -top-1.5 -right-1 w-3.5 h-3.5 text-amber-500" aria-hidden="true" />}
             </span>
             <div className="min-w-0">
-              <p className="font-medium text-slate-900 truncate max-w-[240px]" title={clientName}>{clientName}</p>
+              <p className="text-[15px] font-bold text-slate-900 truncate max-w-[260px]" title={clientName}>{clientName}</p>
               <p className="text-xs text-slate-400 truncate">
                 {CLIENT_RETAIL_SPLIT ? `${idCode && idCode !== clientName ? `${idCode} · ` : ''}${isRetailClient(client) ? 'donalik' : 'asosiy'}` : (idCode && idCode !== clientName ? idCode : '')}
               </p>
@@ -2170,7 +2170,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
             <Users className="w-5 h-5" />
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Mijozlar</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Mijozlar</h1>
             <p className="mt-0.5 text-sm text-slate-500">{CLIENT_RETAIL_SPLIT ? `${clients.length - retailCount} ta asosiy, ${retailCount} ta donalik mijoz` : `${clients.length} ta mijoz`}</p>
           </div>
         </div>

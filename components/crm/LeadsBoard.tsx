@@ -11,7 +11,7 @@
 
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
-import { LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
+import { CRM_LEGACY_PANELS, LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -89,11 +89,11 @@ type LeadEvent = { id: string; created_at: string; type: string; from_stage: str
 
 /** Ustun rangi — buyurtmalar Kanbani bilan bir xil shisha uslubida */
 const COLUMN_STYLE: Record<LeadStage, { tint: string; head: string; dot: string }> = {
-  new: { tint: 'bg-sky-50/45', head: 'text-sky-700', dot: 'bg-sky-500' },
-  no_answer: { tint: 'bg-amber-50/45', head: 'text-amber-700', dot: 'bg-amber-500' },
-  thinking: { tint: 'bg-violet-50/45', head: 'text-violet-700', dot: 'bg-violet-500' },
-  in_progress: { tint: 'bg-emerald-50/45', head: 'text-emerald-700', dot: 'bg-emerald-500' },
-  lost: { tint: 'bg-slate-100/45', head: 'text-slate-600', dot: 'bg-slate-400' },
+  new: { tint: '', head: 'text-slate-900', dot: 'bg-sky-500' },
+  no_answer: { tint: '', head: 'text-slate-900', dot: 'bg-amber-500' },
+  thinking: { tint: '', head: 'text-slate-900', dot: 'bg-violet-500' },
+  in_progress: { tint: '', head: 'text-slate-900', dot: 'bg-emerald-500' },
+  lost: { tint: '', head: 'text-slate-900', dot: 'bg-slate-400' },
 }
 const EMPTY_HINT: Record<LeadStage, string> = {
   new: "Instagram'dan kelgan lidlar şu yerga tuşadi",
@@ -477,15 +477,15 @@ export function LeadsBoard() {
       {/* Sarlavha: nima kutilyapti — menejer birinçi navbatda şuni körsin */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 flex items-center gap-2">
-            CRM
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            {archived ? 'Arxiv' : 'Lidlar'}
             {me.line === 'uv' && <span className="rounded-md bg-fuchsia-100 px-2 py-0.5 text-sm font-bold text-fuchsia-800">UV</span>}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-1 text-[15px] text-slate-600">
             {leads === null ? 'Yuklanmoqda…' : archived ? `Arxivda ${filtered.length} ta lid` : (
               <>
-                {waitingNew > 0 ? <span className="font-medium text-sky-700">{waitingNew} ta lid qönğiroqni kutyapti</span> : 'Hamma yangi lidlar bilan boğlanilgan'}
-                {overdueIds.size > 0 && <>, <span className="font-medium text-rose-700">{overdueIds.size} ta lidda muddat ötgan</span></>}
+                {waitingNew > 0 ? <span className="font-semibold text-slate-900">{waitingNew} ta lid qönğiroqni kutyapti</span> : 'Hamma yangi lidlar bilan boğlanilgan'}
+                {overdueIds.size > 0 && <>, <span className="font-semibold text-rose-700">{overdueIds.size} ta lidda muddat ötgan</span></>}
                 {!me.all && <span className="text-slate-400"> (faqat sizga biriktirilganlar)</span>}
                 {me.line === 'uv' && <span className="text-slate-400"> · UV Instagram profilidan kelgan lidlar</span>}
               </>
@@ -494,7 +494,7 @@ export function LeadsBoard() {
         </div>
         <div className="flex items-center gap-2">
           {/* Zavod / UV CRM — admin (2026-12-07). UV lidlari zavod menejerlariga körinmaydi */}
-          {isAdminCrm && (
+          {CRM_LEGACY_PANELS && isAdminCrm && (
             <div role="radiogroup" aria-label="CRM" className="inline-flex rounded-xl border border-slate-200 bg-white/70 p-0.5">
               {([['factory', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={crmLine === k} onClick={() => setCrmLine(k)}
@@ -506,29 +506,29 @@ export function LeadsBoard() {
             </div>
           )}
           {/* Instagram natijasi (admin): bot suhbatlari, qoldirilgan raqamlar, eslatma, buyurtmalar */}
-          {isAdminCrm && me.line !== 'uv' && (
+          {CRM_LEGACY_PANELS && isAdminCrm && me.line !== 'uv' && (
             <Link href="/leads/instagram" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
               <InstagramLogo className="w-4 h-4" /> Natija
             </Link>
           )}
           {/* Nazorat (4-bosqiç): admin — menejerlar hisoboti va jarimalar; menejer — öz natijasi */}
-          {!isUvUser && me.line !== 'uv' && <Link href="/leads/nazorat" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
+          {CRM_LEGACY_PANELS && !isUvUser && me.line !== 'uv' && <Link href="/leads/nazorat" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" /> {me.all ? 'Nazorat' : 'Mening natijam'}
           </Link>}
           <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
-            className={cn('h-10 px-3.5 rounded-xl border text-sm font-medium inline-flex items-center gap-1.5 transition-colors',
-              archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white')}>
+            className={cn('h-11 px-4 rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',
+              archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>
             <Archive className="w-4 h-4" aria-hidden="true" /> Arxiv
           </button>
           <button type="button" onClick={() => setAdding(true)} title="Lid qöşiş (+)" aria-keyshortcuts="+"
-            className="h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
-            <Plus className="w-4 h-4" aria-hidden="true" /> Lid qöşiş
+            className="h-11 px-5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[15px] font-semibold inline-flex items-center gap-2 transition-colors">
+            <Plus className="w-5 h-5" aria-hidden="true" /> Lid qöşiş
           </button>
         </div>
       </div>
 
       {/* Filtrlar — bitta shisha panel */}
-      <div className="rounded-2xl border bg-white shadow-sm p-2.5 flex flex-wrap items-center gap-2">
+      <div className="rounded-xl border border-slate-200 bg-white p-2 flex flex-wrap items-center gap-2">
         <label className="relative flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Telefon, @username yoki xabar matni"
@@ -563,12 +563,12 @@ export function LeadsBoard() {
 
       {/* Bugun qayta bog'laniş kerak bo'lganlar — eng muhim ro'yxat, bitta bosişda lid oçiladi */}
       {!archived && tasks.length > 0 && (
-        <section aria-label="Bugungi ishlar" className="relative overflow-hidden rounded-2xl border bg-white shadow-sm pl-4 pr-3 py-3">
+        <section aria-label="Bugungi ishlar" className="relative overflow-hidden rounded-xl border border-slate-200 bg-white pl-5 pr-3 py-3">
           <span className={cn('absolute inset-y-0 left-0 w-1', overdueIds.size ? 'bg-rose-500' : 'bg-amber-400')} aria-hidden="true" />
           <button type="button" onClick={() => setTasksOpen((v) => !v)} aria-expanded={tasksOpen} aria-controls="leads-today"
             title={tasksOpen ? 'Yopiş' : 'Oçiş'}
-            className="flex w-full items-center gap-1.5 text-left text-sm font-semibold text-slate-900">
-            <CalendarClock className="w-4 h-4" aria-hidden="true" /> {me.all ? 'Bugungi ishlar' : 'Mening bugungi ishlarim'}
+            className="flex w-full items-center gap-2 text-left text-base font-bold text-slate-900">
+            <CalendarClock className="w-5 h-5" aria-hidden="true" /> {me.all ? 'Bugungi ishlar' : 'Mening bugungi ishlarim'}
             <span className="font-normal text-slate-500 tabular-nums">· {tasks.length} ta{overdueIds.size ? `, ${overdueIds.size} ta lidda kechikiş` : ''}</span>
             <ChevronDown className={cn('ml-auto w-4 h-4 text-slate-400 transition-transform', tasksOpen && 'rotate-180')} aria-hidden="true" />
           </button>
@@ -672,11 +672,11 @@ const Column = memo(function Column({ stage, leads, today, now, arrived, showAss
   }
   return (
     <section ref={setNodeRef} aria-label={LEAD_STAGE_LABELS[stage]}
-      className={cn('kanban-glass-col flex-1 min-w-[240px] max-w-[360px] min-h-0 snap-start rounded-2xl p-2.5 flex flex-col transition-[box-shadow] duration-150', st.tint,
+      className={cn('kanban-glass-col flex-1 min-w-[260px] max-w-[360px] min-h-0 snap-start rounded-xl p-2.5 flex flex-col transition-[box-shadow] duration-150', st.tint,
         isOver && 'ring-2 ring-blue-400 ring-offset-1')}>
-      <header className="flex items-center justify-between gap-2 px-1 pb-2.5">
-        <h2 className={cn('flex items-center gap-2 text-sm font-bold', st.head)}>
-          <span className={cn('w-2 h-2 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[stage]}
+      <header className="flex items-center justify-between gap-2 px-1.5 pt-1 pb-3">
+        <h2 className={cn('flex items-center gap-2 text-base font-bold tracking-tight', st.head)}>
+          <span className={cn('w-2.5 h-2.5 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[stage]}
         </h2>
         <span className="flex items-center gap-1.5">
           {onAdd && (
@@ -685,7 +685,7 @@ const Column = memo(function Column({ stage, leads, today, now, arrived, showAss
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
-          <span className="bg-white/70 px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ring-1 ring-white/80 text-slate-700" aria-label={`${leads.length} ta lid`}>{leads.length}</span>
+          <span className="px-1 text-base font-bold tabular-nums text-slate-500" aria-label={`${leads.length} ta lid`}>{leads.length}</span>
         </span>
       </header>
       {/* Ustun öz içida aylanadi: sahifa çözilmaydi, xira yuza kiçik qoladi.
@@ -817,15 +817,15 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
   return (
     <article ref={setNodeRef} onContextMenu={openCtx}
       style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
-      className={cn('liquid-glass relative rounded-xl border pl-3.5 pr-2.5 py-2.5 text-sm select-none',
+      className={cn('liquid-glass relative rounded-lg border pl-4 pr-3 py-3 text-sm select-none',
         isDragging ? 'z-50 shadow-xl cursor-grabbing' : fresh && 'lead-arrive')}>
       {/* Shoşilinç: 15 daqiqadan oşdi yoki aloqa muddati ötdi — çap tomonda qizil çiziq */}
-      {urgent && <span className="absolute inset-y-2 left-0 w-1 rounded-r bg-rose-500" aria-hidden="true" />}
+      {urgent && <span className="absolute inset-y-0 left-0 w-1 rounded-l-lg bg-rose-600" aria-hidden="true" />}
       <div {...listeners} {...attributes} role="button" tabIndex={0} aria-label={`${leadTitle(l)} — oçiş`}
         onClick={() => onOpen(l.id)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(l.id) }}
         className={cn('outline-none rounded-md focus-visible:ring-2 focus-visible:ring-blue-400', !readOnly && 'cursor-grab')}>
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold tracking-tight text-slate-900 tabular-nums break-all">{leadTitle(l)}</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <p className="min-w-0 truncate text-[17px] font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{leadTitle(l)}</p>
           {!late && <span className="text-2xs text-slate-400 whitespace-nowrap tabular-nums" title={stamp(l.last_inbound_at)}>{ago(l.last_inbound_at, now)}</span>}
         </div>
         {/* Instagram username (egasi: ism örniga) — sarlavha telefon bo'lsa, ostida */}
@@ -841,8 +841,8 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         {obls.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">{obls.slice(0, 2).map((o) => <ObligationChip key={o.kind} o={o} now={now} />)}</div>
         )}
-        {requestLine(l.request) && <p className="mt-1.5 text-xs font-medium text-slate-700 break-words">{requestLine(l.request)}</p>}
-        {l.first_message && <p className="mt-1.5 text-xs leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
+        {requestLine(l.request) && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request)}</p>}
+        {l.first_message && <p className="mt-1.5 text-[13px] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
         {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}, {l.client_orders} ta buyurtma</p>}
 
         {l.stage === 'no_answer' && (
@@ -877,7 +877,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
       <div className="mt-2.5 flex items-center gap-1">
         {a.tel && (
           <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)}
-            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition-colors">
+            className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-10 px-3 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-bold whitespace-nowrap transition-colors">
             <Phone className="w-4 h-4 shrink-0" aria-hidden="true" /> Qönğiroq
           </a>
         )}

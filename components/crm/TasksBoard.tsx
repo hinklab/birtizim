@@ -130,7 +130,7 @@ export function TasksBoard() {
           <Link href="/leads" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors">
             <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Lidlar
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">Vazifalar</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Vazifalar</h1>
         </div>
         <div role="tablist" aria-label="Holat" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
           {[{ v: false, label: 'Oçiq' }, { v: true, label: 'Bajarilgan' }].map((o) => (
@@ -190,7 +190,7 @@ export function TasksBoard() {
       <div className="mt-8 space-y-8">
         {groups.map((g) => (
           <section key={g.key} aria-labelledby={`tasks-${g.key}`}>
-            <h2 id={`tasks-${g.key}`} className={cn('text-sm font-semibold', g.tone === 'late' ? 'text-rose-700' : 'text-slate-900')}>
+            <h2 id={`tasks-${g.key}`} className={cn('text-lg font-bold tracking-tight', g.tone === 'late' ? 'text-rose-700' : 'text-slate-900')}>
               {g.title} <span className="font-normal text-slate-500 tabular-nums">{g.items.length}</span>
             </h2>
             <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
@@ -203,7 +203,7 @@ export function TasksBoard() {
                     <Check className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <p className={cn('text-sm text-slate-900', t.done_at && 'line-through text-slate-500')}>{t.title}</p>
+                    <p className={cn('text-[15px] font-semibold text-slate-900', t.done_at && 'line-through font-normal text-slate-500')}>{t.title}</p>
                     <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500">
                       <span className={cn('tabular-nums', g.tone === 'late' && 'text-rose-700 font-medium')}>{dueText(t.due_at, now)}</span>
                       {t.lead && <Link href={`/leads?lead=${t.lead.id}`} className="font-medium text-slate-700 underline-offset-2 hover:underline">{leadName(t.lead)}</Link>}
