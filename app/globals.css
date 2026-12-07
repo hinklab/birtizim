@@ -706,3 +706,19 @@ html:not(.dark) .app-glass :is(.bg-slate-900, .bg-gray-900) {
 }
 html:not(.dark) .app-glass :is(.hover\:bg-slate-700, .hover\:bg-slate-800, .hover\:bg-gray-800):hover { background-color: #4a4748; }
 html:not(.dark) .app-glass .border-slate-900 { border-color: var(--ink); }
+
+/* CRM taxtasi: uşlangan karta öngga buriladi va biroz kattalaşadi (qaysi karta kötarilgani birdan körinadi);
+   boriladigan ustundagi soya — ohista paydo böladi. Faqat transform/opacity. */
+@keyframes lead-held-in {
+  from { transform: rotate(0deg) scale(1); }
+  to { transform: rotate(13deg) scale(1.03); }
+}
+.lead-held { transform: rotate(13deg) scale(1.03); transform-origin: 30% 20%; animation: lead-held-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lead-shadow-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 0.45; transform: scale(1); }
+}
+.lead-shadow { animation: lead-shadow-in 140ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .lead-held, .lead-shadow { animation: none; }
+}

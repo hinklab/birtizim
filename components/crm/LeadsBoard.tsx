@@ -11,6 +11,7 @@
 
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
+import { moduleReady, takePreload } from '@/lib/moduleTransition'
 import { CRM_LEGACY_PANELS, LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
@@ -21,7 +22,7 @@ import { ChatPanel, chOf, type ChannelSpec, type ChatChannel, type ChatMsg } fro
 import { SplitWindow, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { DndContext, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { DndContext, DragOverlay, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { LeftMouseSensor } from '@/lib/dnd/LeftMouseSensor'
 import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
 import { showToast, showUndoToast } from '@/components/ui/undo-toast'
@@ -243,7 +244,9 @@ export function LeadsBoard() {
       const qs = new URLSearchParams()
       if (archived) qs.set('archived', '1')
       if (crmLine === 'uv') qs.set('line', 'uv')
-      const r = await fetch(`/api/leads${qs.size ? `?${qs}` : ''}`, { cache: 'no-store' })
+      // Boş ekrandan kirilganda sörov kartochka bosilgan zahoti ketgan böladi (lib/moduleTransition.ts) — tayyorini olamiz
+      const pre = qs.size ? undefined : takePreload('/api/leads')
+      const r = pre ? await pre : await fetch(`/api/leads${qs.size ? `?${qs}` : ''}`, { cache: 'no-store' })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       const list = j.leads as Lead[]
@@ -262,6 +265,9 @@ export function LeadsBoard() {
       setLoadErr('')
     } catch (e: any) {
       setLoadErr(e?.message || 'Yuklanmadi')
+    } finally {
+      // Kiriş ötişi şu signalni kutadi: lidlar çizilgaç qatlam kötariladi (xato bölsa ham — osilib qolmasin)
+      requestAnimationFrame(() => moduleReady())
     }
   }, [archived, crmLine])
 
@@ -404,7 +410,14 @@ export function LeadsBoard() {
     if (to === 'thinking' || to === 'lost' || to === 'in_progress') { setMoving({ lead, to }); return }
     void doMove(lead, to, {})
   }, [doMove])
+  // Sudralayotgan lid: nusxasi ustunlar USTIDA suzadi (DragOverlay), boriladigan ustunda xira soyasi körinadi
+  const [dragLead, setDragLead] = useState<Lead | null>(null)
+  const onDragStart = useCallback((e: DragStartEvent) => {
+    setDragLead((leadsRef.current || []).find((l) => l.id === e.active.id) || null)
+  }, [])
+  const onDragCancel = useCallback(() => setDragLead(null), [])
   const onDragEnd = useCallback((e: DragEndEvent) => {
+    setDragLead(null)
     const lead = (leadsRef.current || []).find((l) => l.id === e.active.id)
     const to = e.over?.id as LeadStage | undefined
     // Öz ustuniga qaytib tuşsa — hech narsa (urinişlar soni oşib ketmasin)
@@ -601,16 +614,20 @@ export function LeadsBoard() {
           ))}
         </div>
       ) : (
-        <DndContext key={stagesKey} sensors={sensors} onDragEnd={onDragEnd}>
+        <DndContext key={stagesKey} sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
           <div ref={setBoardEl} style={boardHeight ? { height: boardHeight } : undefined}
             className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x min-h-[320px]">
             {orderedStages().map((stage) => (
               <Column key={stage} stage={stage} leads={byStage[stage]} today={today} now={now} arrived={arrived}
                 showAssignee={me.all} onOpen={setOpenId} onMove={requestMove} readOnly={archived} filtered={hasFilters}
                 awaiting={awaiting} onContact={contact} onDismissAwait={setAwait} onArchive={archiveLead} onDelete={deleteLead}
-                onAdd={stage === 'new' && !archived ? openAdd : undefined} />
+                onAdd={stage === 'new' && !archived ? openAdd : undefined} dragLead={dragLead} />
             ))}
           </div>
+          {/* Uşlangan karta: ustun çegarasidan taşqarida, öngga burilgan holda kursor bilan yuradi */}
+          <DragOverlay dropAnimation={null} zIndex={60}>
+            {dragLead && <LeadGhost lead={dragLead} variant="held" />}
+          </DragOverlay>
         </DndContext>
       )}
 
@@ -643,20 +660,24 @@ type CardActions = {
   /** Butunlay öçiriş (tasdiq bilan) — öng tugma menyusidan */
   onDelete: (l: Lead) => void
 }
-const Column = memo(function Column({ stage, leads, today, now, arrived, showAssignee, onOpen, onMove, readOnly, filtered, onAdd, awaiting, onContact, onDismissAwait, onArchive, onDelete }: CardActions & {
+const Column = memo(function Column({ stage, leads, today, now, arrived, showAssignee, onOpen, onMove, readOnly, filtered, onAdd, awaiting, onContact, onDismissAwait, onArchive, onDelete, dragLead }: CardActions & {
   stage: LeadStage; leads: Lead[]; today: string; now: number; arrived: Set<string>; showAssignee: boolean; readOnly: boolean; filtered: boolean
   awaiting: Record<string, number>
   /** "Yangi so'rov" ustunida: qo'lda lid qo'shish — saqlangan lid shu ustunga tushadi */
   onAdd?: () => void
+  /** Hozir sudralayotgan lid (bo'lsa) — shu ustun ustida tursa, soyasi ko'rsatiladi */
+  dragLead?: Lead | null
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage, disabled: readOnly })
+  // Boşqa ustundan kelayotgan karta şu ustun ustida — tuşadigan joyida xira soyasi
+  const incoming = isOver && dragLead && dragLead.stage !== stage ? dragLead : null
   const st = COLUMN_STYLE[stage]
   // Bo'sh ustun — tor tik chiziq (L15): kiçik ekranda (MacBook) taxta eni behuda band bo'lmaydi. Karta unga ham tashlanadi
   if (leads.length === 0) {
     return (
       <section ref={setNodeRef} aria-label={`${LEAD_STAGE_LABELS[stage]}: böş`} title={filtered ? 'Filtrga mos lid yöq' : EMPTY_HINT[stage]}
         className={cn('kanban-glass-col flex-none w-14 min-h-0 rounded-2xl py-3 flex flex-col items-center gap-3 transition-[box-shadow] duration-150', st.tint,
-          isOver && 'ring-2 ring-blue-400 ring-offset-1')}>
+          isOver && 'ring-2 ring-slate-900/70 ring-offset-1')}>
         <span className="bg-white/70 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center ring-1 ring-white/80 text-slate-500 tabular-nums" aria-hidden="true">0</span>
         {onAdd && (
           <button type="button" onClick={onAdd} title="Yangi lid qöşiş" aria-label="Yangi lid qöşiş"
@@ -673,7 +694,7 @@ const Column = memo(function Column({ stage, leads, today, now, arrived, showAss
   return (
     <section ref={setNodeRef} aria-label={LEAD_STAGE_LABELS[stage]}
       className={cn('kanban-glass-col flex-1 min-w-[260px] max-w-[360px] min-h-0 snap-start rounded-xl p-2.5 flex flex-col transition-[box-shadow] duration-150', st.tint,
-        isOver && 'ring-2 ring-blue-400 ring-offset-1')}>
+        isOver && 'ring-2 ring-slate-900/70 ring-offset-1')}>
       <header className="flex items-center justify-between gap-2 px-1.5 pt-1 pb-3">
         <h2 className={cn('flex items-center gap-2 text-base font-bold tracking-tight', st.head)}>
           <span className={cn('w-2.5 h-2.5 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[stage]}
@@ -692,6 +713,7 @@ const Column = memo(function Column({ stage, leads, today, now, arrived, showAss
           overscroll-Y-contain: faqat tik aylanish ushlanadi — trackpad'da yonga surish taxtaga ötadi (oldin overscroll-contain
           ikkala yönalişni ham yutib, MacBook'da taxtani surib bo'lmasdi) */}
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain space-y-2 -mr-1 pr-1">
+        {incoming && <LeadGhost lead={incoming} variant="shadow" />}
         {leads.map((l) => (
           <LeadCard key={l.id} lead={l} today={today} now={now} fresh={arrived.has(l.id)} showAssignee={showAssignee} onOpen={onOpen} onMove={onMove} readOnly={readOnly}
             awaiting={Boolean(awaiting[l.id])} onContact={onContact} onDismissAwait={onDismissAwait} onArchive={onArchive} onDelete={onDelete} />
@@ -740,10 +762,30 @@ function OutcomeRow({ lead: l, onMove, onDismiss, big }: { lead: Lead; onMove: (
   )
 }
 
+/**
+ * Sudraş paytidagi karta nusxasi (ixçam: raqam, manba, summa, birinçi xabar).
+ *  held   — kursor bilan yuradigan nusxa: öngga burilgan, soyali (qaysi karta uşlangani birdan körinadi)
+ *  shadow — boriladigan ustundagi xira soya: karta şu yerga tuşadi
+ */
+function LeadGhost({ lead: l, variant }: { lead: Lead; variant: 'held' | 'shadow' }) {
+  return (
+    <div aria-hidden="true"
+      className={cn('rounded-lg border bg-white pl-4 pr-3 py-3 text-sm select-none',
+        variant === 'held' ? 'lead-held border-slate-300 shadow-2xl cursor-grabbing' : 'lead-shadow border-dashed border-slate-400 opacity-45')}>
+      <p className="truncate text-[17px] font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{leadTitle(l)}</p>
+      <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-2xs text-slate-600">
+        {/instagram/i.test(l.source) ? <InstagramLogo className="w-3 h-3" /> : /telegram/i.test(l.source) ? <TelegramLogo className="w-3 h-3" /> : null}{l.source}
+      </p>
+      {requestLine(l.request) && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request)}</p>}
+      {l.first_message && <p className="mt-1.5 text-[13px] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
+    </div>
+  )
+}
+
 const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssignee, onOpen, onMove, readOnly, awaiting, onContact, onDismissAwait, onArchive, onDelete }: CardActions & {
   lead: Lead; today: string; now: number; fresh: boolean; showAssignee: boolean; readOnly: boolean; awaiting: boolean
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: l.id, disabled: readOnly })
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: l.id, disabled: readOnly })
   // Bosqiç menyusi — body'ga portal (L1): karta içida bo'lsa umumiy "shisha panel" qoidasi (globals.css) unga
   // position: relative berib, kartani 2 barobar çözib, "Qönğiroq"ni siqib qöyardi; ustun overflow'i ham kesardi
   const [menu, setMenu] = useState<{ left: number; top: number; up: boolean } | null>(null)
@@ -816,9 +858,8 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
 
   return (
     <article ref={setNodeRef} onContextMenu={openCtx}
-      style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
       className={cn('liquid-glass relative rounded-lg border pl-4 pr-3 py-3 text-sm select-none',
-        isDragging ? 'z-50 shadow-xl cursor-grabbing' : fresh && 'lead-arrive')}>
+        isDragging ? 'opacity-35' : fresh && 'lead-arrive')}>
       {/* Shoşilinç: 15 daqiqadan oşdi yoki aloqa muddati ötdi — çap tomonda qizil çiziq */}
       {urgent && <span className="absolute inset-y-0 left-0 w-1 rounded-l-lg bg-rose-600" aria-hidden="true" />}
       <div {...listeners} {...attributes} role="button" tabIndex={0} aria-label={`${leadTitle(l)} — oçiş`}

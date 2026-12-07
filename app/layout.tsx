@@ -4,6 +4,7 @@ import "./globals.css";
 import "./theme-dark.css";
 import { AppDialogHost } from "@/components/ui/app-dialog";
 import { UndoToastHost } from "@/components/ui/undo-toast";
+import { ModuleTransitionHost } from "@/components/layout/ModuleTransitionHost";
 
 // Onest — o'zgaruvchan qalinlik (100–900); lotin (ö ğ ş ç uchun latin-ext) va kirill harflari
 const onest = Onest({
@@ -38,6 +39,8 @@ export default function RootLayout({
         <AppDialogHost />
         {/* Xato amalni 10 soniya içida qaytariş */}
         <UndoToastHost />
+        {/* Bölimga kiriş ötişi — sahifa almaşganda ham turadi */}
+        <ModuleTransitionHost />
       </body>
     </html>
   );
