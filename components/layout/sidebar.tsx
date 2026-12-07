@@ -142,6 +142,9 @@ export function Sidebar({
   const prefetchHrefs = Array.from(new Set(allItems.filter((i) => !isLocked(i)).map((i) => i.href)))
   const prefetchSig = prefetchHrefs.join(',')
   useEffect(() => {
+    // Lokal ishlab chiqishda o'chiq: `next dev` har bo'limni birinchi so'ralganda kompilyatsiya qiladi —
+    // fonda hammasini yuklash kompyuterni bir necha daqiqa band qilib, ochiq sahifani qotirardi
+    if (process.env.NODE_ENV === 'development') return
     let cancelled = false
     let running = false
     let lastRun = 0

@@ -32,8 +32,9 @@ const nextConfig = {
     // (lib/perf/freshness.ts). dynamic — oldindan yuklanmagan sahifalar uchun, standart 30 s qoladi.
     staleTimes: { dynamic: 30, static: 1800 },
   },
-  webpack: (config) => {
-    config.cache = false;
+  webpack: (config, { dev }) => {
+    // Lokalda (`next dev`) kesh yoqiq — sahifalar qayta ochilganda qaytadan kompilyatsiya qilinmaydi
+    if (!dev) config.cache = false;
     return config;
   },
 };

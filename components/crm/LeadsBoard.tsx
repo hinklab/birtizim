@@ -27,8 +27,7 @@ import { showToast, showUndoToast } from '@/components/ui/undo-toast'
 import { formatDayTime, formatNumber } from '@/lib/utils/format'
 import {
   AlertTriangle, Archive, CalendarClock, Loader2, MoreVertical, Phone, Plus, RefreshCw,
-  Search, ShieldCheck, UserRound, X,
-} from 'lucide-react'
+  Search, ShieldCheck, UserRound, X, ChevronDown, } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -218,6 +217,8 @@ export function LeadsBoard() {
   // Filtrlar
   const [q, setQ] = useState('')
   // Filtrlar eslab qolinadi (qidiruv matni — yöq)
+  // "Bugungi ishlar" qatori: sarlavhasi bosilsa yopiladi/ochiladi (tanlov eslab qolinadi)
+  const [tasksOpen, setTasksOpen] = usePersistentState('leads.tasksOpen', true)
   const [fManager, setFManager] = usePersistentState('leads.manager', '')
   const [fSource, setFSource] = usePersistentState('leads.source', '')
   const [fReason, setFReason] = usePersistentState('leads.reason', '')
@@ -558,11 +559,15 @@ export function LeadsBoard() {
       {!archived && tasks.length > 0 && (
         <section aria-label="Bugungi ishlar" className="relative overflow-hidden rounded-2xl border bg-white shadow-sm pl-4 pr-3 py-3">
           <span className={cn('absolute inset-y-0 left-0 w-1', overdueIds.size ? 'bg-rose-500' : 'bg-amber-400')} aria-hidden="true" />
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+          <button type="button" onClick={() => setTasksOpen((v) => !v)} aria-expanded={tasksOpen} aria-controls="leads-today"
+            title={tasksOpen ? 'Yopiş' : 'Oçiş'}
+            className="flex w-full items-center gap-1.5 text-left text-sm font-semibold text-slate-900">
             <CalendarClock className="w-4 h-4" aria-hidden="true" /> {me.all ? 'Bugungi ishlar' : 'Mening bugungi ishlarim'}
             <span className="font-normal text-slate-500 tabular-nums">· {tasks.length} ta{overdueIds.size ? `, ${overdueIds.size} ta lidda kechikiş` : ''}</span>
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-2 max-h-[5.5rem] overflow-y-auto">
+            <ChevronDown className={cn('ml-auto w-4 h-4 text-slate-400 transition-transform', tasksOpen && 'rotate-180')} aria-hidden="true" />
+          </button>
+          {tasksOpen && (
+          <ul id="leads-today" className="mt-2 flex flex-wrap gap-2 max-h-[5.5rem] overflow-y-auto">
             {tasks.map(({ l, o }) => {
               const s = obligationState(o, now)
               return (
@@ -579,6 +584,7 @@ export function LeadsBoard() {
               )
             })}
           </ul>
+          )}
         </section>
       )}
 
