@@ -131,7 +131,8 @@ export function leadObligations(l: ObligationLead, now = Date.now()): Obligation
   } else if (l.stage === 'thinking' && l.next_contact_at) {
     const due = workDayEnd(l.next_contact_at)
     out.push({ kind: 'follow_up', label: 'Qayta aloqa', start: due - (CRM_WORK.endHour - CRM_WORK.startHour) * HOUR, due })
-  } else if (l.stage === 'in_progress' && !l.order_id) {
+  } else if (l.stage === 'in_progress' && !l.order_id && !(l as { substage?: string | null }).substage) {
+    // Qöşimça bosqiçda (taklif, şartnoma ...) lid ataylab turibdi — "buyurtma yoziş" muddati yurmaydi
     out.push({ kind: 'write_order', label: 'Buyurtma yoziş', start: since, due: addWorkMinutes(since, OBLIGATION_RULES.writeOrderMin) })
   }
 

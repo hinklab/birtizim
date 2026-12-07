@@ -1,15 +1,20 @@
 'use client'
 
-// CRM bosqiçlari: voronka ustunlarining nomi va tartibi. Har biznes öz sözlarini işlatadi
-// ("Jarayon" örniga "Şartnoma", "Yangi sörov" örniga "Murojaat"). Bosqiçning vazifasi özgarmaydi —
-// u izoh sifatida yonida turadi.
+// CRM bosqiçlari: voronka ustunlarining nomi, tartibi va kompaniya özi qöşadigan bosqiçlar.
+// Beşta asosiy bosqiçning vazifasi özgarmaydi (u yonida izoh bölib turadi) — faqat nomi va örni.
+// Qöşimça bosqiç ("Taklif yuborildi", "Şartnoma" ...) taxtada alohida ustun böladi; "Jarayon" turida işlaydi:
+// lid kelişilgan, lekin hali yopilmagan. Öçirilsa — undagi lidlar "Jarayon" ustuniga qaytadi.
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
-import { STAGE_ROLE, type LeadStage, type StageConfig } from '@/lib/crm/stages'
+import { LEAD_STAGES, MAX_CUSTOM_STAGES, STAGE_ROLE, type LeadStage, type StageConfig } from '@/lib/crm/stages'
 
-const input = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400'
+const input = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 placeholder:text-slate-400'
+const iconBtn = 'h-11 w-10 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-30 transition-colors'
+
+const isBase = (k: string): k is LeadStage => (LEAD_STAGES as readonly string[]).includes(k)
+const newKey = () => 'c_' + Math.random().toString(36).slice(2, 10).padEnd(6, '0')
 
 export function StagesEditor() {
   const [cfg, setCfg] = useState<StageConfig | null>(null)
@@ -19,6 +24,7 @@ export function StagesEditor() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const [draft, setDraft] = useState('')
 
   const load = useCallback(async () => {
     setLoadErr('')
@@ -35,20 +41,34 @@ export function StagesEditor() {
 
   const dirty = Boolean(cfg && saved && JSON.stringify(cfg) !== JSON.stringify(saved))
   const isDefault = Boolean(saved && defaults && JSON.stringify(saved) === JSON.stringify(defaults))
+  const change = (fn: (c: StageConfig) => StageConfig) => { setCfg((c) => (c ? fn(c) : c)); setDone(false) }
 
-  function rename(k: LeadStage, label: string) {
-    setCfg((c) => (c ? { ...c, labels: { ...c.labels, [k]: label } } : c)); setDone(false)
-  }
-  function move(i: number, by: -1 | 1) {
-    setCfg((c) => {
-      if (!c) return c
-      const order = [...c.order]
-      const j = i + by
-      if (j < 0 || j >= order.length) return c
-      ;[order[i], order[j]] = [order[j], order[i]]
-      return { ...c, order }
+  const labelOf = (c: StageConfig, k: string) => (isBase(k) ? c.labels[k] : c.custom.find((x) => x.key === k)?.label || '')
+  const rename = (k: string, label: string) => change((c) => (isBase(k)
+    ? { ...c, labels: { ...c.labels, [k]: label } }
+    : { ...c, custom: c.custom.map((x) => (x.key === k ? { ...x, label } : x)) }))
+  const move = (i: number, by: -1 | 1) => change((c) => {
+    const columns = [...c.columns]
+    const j = i + by
+    if (j < 0 || j >= columns.length) return c
+    ;[columns[i], columns[j]] = [columns[j], columns[i]]
+    return { ...c, columns }
+  })
+  const remove = (k: string) => change((c) => ({ ...c, custom: c.custom.filter((x) => x.key !== k), columns: c.columns.filter((x) => x !== k) }))
+  const add = () => {
+    const label = draft.trim()
+    if (!label) return
+    change((c) => {
+      if (c.custom.length >= MAX_CUSTOM_STAGES) return c
+      const key = newKey()
+      const columns = [...c.columns]
+      // Yangi bosqiç — "Jarayon"dan (va undan keyingi qöşimça bosqiçlardan) keyin, keyingi asosiy bosqiçdan oldin
+      let at = columns.indexOf('in_progress') + 1
+      while (at < columns.length && !isBase(columns[at])) at++
+      columns.splice(at, 0, key)
+      return { ...c, custom: [...c.custom, { key, label, base: 'in_progress' }], columns }
     })
-    setDone(false)
+    setDraft('')
   }
 
   async function post(body: Record<string, unknown>) {
@@ -65,10 +85,12 @@ export function StagesEditor() {
     }
   }
 
+  const full = Boolean(cfg && cfg.custom.length >= MAX_CUSTOM_STAGES)
+
   return (
     <section aria-labelledby="crm-stages" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
       <h2 id="crm-stages" className="text-lg font-bold tracking-tight text-slate-900">Bosqiçlar</h2>
-      <p className="mt-1 text-sm text-slate-600">Voronka ustunlarining nomi va tartibi. Bosqiçning vazifasi özgarmaydi — faqat qanday atalişi va qayerda turişi.</p>
+      <p className="mt-1 text-sm text-slate-600">Voronka ustunlari: nomini özgartiring, örnini almaştiring yoki öz bosqiçingizni qöşing.</p>
 
       {loadErr && <LoadError className="mt-4" message={loadErr} onRetry={load} />}
       {!cfg && !loadErr && <p className="mt-4 text-sm text-slate-500">Yuklanmoqda…</p>}
@@ -76,34 +98,55 @@ export function StagesEditor() {
       {cfg && (
         <>
           <ol className="mt-5 space-y-2">
-            {cfg.order.map((k, i) => (
-              <li key={k} className="grid grid-cols-[auto_minmax(0,16rem)_minmax(0,1fr)] items-center gap-3">
-                <span className="flex gap-1">
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${cfg.labels[k]}: yuqoriga suriş`} title="Yuqoriga (taxtada çapga)"
-                    className="h-10 w-9 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-30 transition-colors">
-                    <ArrowUp className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === cfg.order.length - 1} aria-label={`${cfg.labels[k]}: pastga suriş`} title="Pastga (taxtada öngga)"
-                    className="h-10 w-9 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-30 transition-colors">
-                    <ArrowDown className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </span>
-                <input value={cfg.labels[k]} onChange={(e) => rename(k, e.target.value)} maxLength={40} aria-label={`${i + 1}-ustun nomi`} className={input} />
-                <span className="text-xs text-slate-500">{STAGE_ROLE[k]}</span>
-              </li>
-            ))}
+            {cfg.columns.map((k, i) => {
+              const name = labelOf(cfg, k)
+              return (
+                <li key={k} className="grid grid-cols-[auto_minmax(0,16rem)_minmax(0,1fr)_auto] items-center gap-3">
+                  <span className="flex gap-1">
+                    <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${name}: yuqoriga suriş`} title="Yuqoriga (taxtada çapga)" className={iconBtn}>
+                      <ArrowUp className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={() => move(i, 1)} disabled={i === cfg.columns.length - 1} aria-label={`${name}: pastga suriş`} title="Pastga (taxtada öngga)" className={iconBtn}>
+                      <ArrowDown className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </span>
+                  <input value={name} onChange={(e) => rename(k, e.target.value)} maxLength={40} aria-label={`${i + 1}-ustun nomi`} className={input} />
+                  <span className="text-xs text-slate-500">
+                    {isBase(k) ? STAGE_ROLE[k] : 'Özingiz qöşgan bosqiç — kelişilgan, hali yopilmagan lidlar uçun'}
+                  </span>
+                  {isBase(k)
+                    ? <span className="w-10" aria-hidden="true" />
+                    : (
+                      <button type="button" onClick={() => remove(k)} aria-label={`${name}: öçiriş`} title="Öçiriş — undagi lidlar “Jarayon”ga qaytadi" className={iconBtn}>
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    )}
+                </li>
+              )
+            })}
           </ol>
 
+          <form className="mt-4 flex max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); add() }}>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} disabled={full}
+              placeholder={full ? `Köpi bilan ${MAX_CUSTOM_STAGES} ta qöşimça bosqiç` : 'Yangi bosqiç nomi, masalan: Taklif yuborildi'}
+              aria-label="Yangi bosqiç nomi" className={input} />
+            <button type="submit" disabled={!draft.trim() || full}
+              className="h-11 shrink-0 rounded-lg border border-slate-900 px-4 text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-40 transition-colors">
+              <Plus className="w-4 h-4" aria-hidden="true" /> Bosqiç qöşiş
+            </button>
+          </form>
+
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => void post({ labels: cfg.labels, order: cfg.order })} disabled={!dirty || busy}
-              className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40 transition-colors">
+            <button type="button" onClick={() => void post({ labels: cfg.labels, columns: cfg.columns, custom: cfg.custom })} disabled={!dirty || busy}
+              className="h-11 rounded-lg bg-[#373435] px-5 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors">
               Saqlaş
             </button>
             <button type="button" onClick={() => void post({ reset: true })} disabled={busy || (isDefault && !dirty)}
-              className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors">
-              Standart nomlarga qaytariş
+              className="h-11 rounded-lg border border-slate-200 px-4 text-[15px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors">
+              Standartga qaytariş
             </button>
-            {done && <span role="status" className="text-sm text-slate-600">Saqlandi. Lidlar sahifasi keyingi oçilişda yangi nomlarni körsatadi.</span>}
+            {dirty && !busy && <span className="text-sm text-slate-600">Özgarişlar hali saqlanmagan.</span>}
+            {done && <span role="status" className="text-sm text-slate-600">Saqlandi. Lidlar sahifasi keyingi oçilişda yangi ustunlarni körsatadi.</span>}
             {err && <span role="alert" className="text-sm text-rose-700">{err}</span>}
           </div>
         </>

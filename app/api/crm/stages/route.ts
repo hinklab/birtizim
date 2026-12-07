@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { seesAllLeads } from '@/lib/crm/leads'
-import { LEAD_STAGES, DEFAULT_STAGE_CONFIG, normalizeStageConfig } from '@/lib/crm/stages'
+import { LEAD_STAGES, DEFAULT_STAGE_CONFIG, CUSTOM_STAGE_KEY_RE, MAX_CUSTOM_STAGES, normalizeStageConfig } from '@/lib/crm/stages'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 
 export const dynamic = 'force-dynamic'
@@ -33,12 +33,23 @@ export async function POST(req: NextRequest) {
   for (const k of LEAD_STAGES) {
     if (!String(body?.labels?.[k] || '').trim()) return NextResponse.json({ error: 'Har bir bosqiçga nom yozing' }, { status: 400 })
   }
-  const order = Array.isArray(body?.order) ? body.order.map(String) : []
-  if (order.length !== LEAD_STAGES.length || !LEAD_STAGES.every((k) => order.includes(k))) {
+  // Qöşimça bosqiçlar: kalit (c_xxxx) va nom; hozirça faqat "Jarayon" turida
+  const rawCustom = Array.isArray(body?.custom) ? (body.custom as { key?: unknown; label?: unknown }[]) : []
+  if (rawCustom.length > MAX_CUSTOM_STAGES) return NextResponse.json({ error: `Köpi bilan ${MAX_CUSTOM_STAGES} ta qöşimça bosqiç` }, { status: 400 })
+  for (const c of rawCustom) {
+    if (!CUSTOM_STAGE_KEY_RE.test(String(c?.key || ''))) return NextResponse.json({ error: 'Bosqiç kaliti notöğri' }, { status: 400 })
+    if (!String(c?.label || '').trim()) return NextResponse.json({ error: 'Har bir bosqiçga nom yozing' }, { status: 400 })
+  }
+  const customKeys = rawCustom.map((c) => String(c.key))
+  if (new Set(customKeys).size !== customKeys.length) return NextResponse.json({ error: 'Bosqiç kalitlari takrorlanmasin' }, { status: 400 })
+  // Tartib: beşta asosiy va barça qöşimça bosqiçlar — har biri bir marta
+  const order = Array.isArray(body?.columns) ? body.columns.map(String) : Array.isArray(body?.order) ? body.order.map(String) : []
+  const expected = [...LEAD_STAGES, ...customKeys]
+  if (order.length !== expected.length || !expected.every((k) => order.includes(k))) {
     return NextResponse.json({ error: 'Tartib notöğri' }, { status: 400 })
   }
-  const value = normalizeStageConfig({ labels: body.labels, order })
-  const names = Object.values(value.labels).map((x) => x.toLowerCase())
+  const value = normalizeStageConfig({ labels: body.labels, columns: order, custom: rawCustom })
+  const names = [...Object.values(value.labels), ...value.custom.map((c) => c.label)].map((x) => x.toLowerCase())
   if (new Set(names).size !== names.length) return NextResponse.json({ error: 'Bosqiç nomlari takrorlanmasin' }, { status: 400 })
 
   const { error } = await db.from('crm_settings').upsert({ key: 'stages', value, updated_at: new Date().toISOString() })

@@ -21,10 +21,27 @@ export const STAGE_ROLE: Record<LeadStage, string> = {
   lost: 'Lid yöqoldi — sabab söraladi',
 }
 
-/** Kompaniyaning bosqich sozlamasi (crm_settings, key 'stages') */
-export interface StageConfig { labels: Record<LeadStage, string>; order: LeadStage[] }
+/**
+ * Kompaniya o'zi qo'shgan bosqich: taxtada alohida ustun. Lidning asosiy bosqichi (`base`) o'zgarmaydi —
+ * qoidalar unga bog'langan; qo'shimcha bosqich leads.substage da saqlanadi.
+ * Hozircha faqat "Jarayon" turida (kelishilgandan yopilgunga qadar bo'lgan qadamlar).
+ */
+export interface CustomStage { key: string; label: string; base: 'in_progress' }
+export const CUSTOM_STAGE_KEY_RE = /^c_[a-z0-9]{4,12}$/
+export const MAX_CUSTOM_STAGES = 8
 
-export const DEFAULT_STAGE_CONFIG: StageConfig = { labels: { ...DEFAULT_STAGE_LABELS }, order: [...LEAD_STAGES] }
+/** Kompaniyaning bosqich sozlamasi (crm_settings, key 'stages') */
+export interface StageConfig {
+  labels: Record<LeadStage, string>
+  /** Asosiy 5 bosqich tartibi (menyular va hisobot uchun) */
+  order: LeadStage[]
+  /** Qo'shimcha bosqichlar */
+  custom: CustomStage[]
+  /** Taxta ustunlari tartibi: asosiy va qo'shimcha bosqich kalitlari birga */
+  columns: string[]
+}
+
+export const DEFAULT_STAGE_CONFIG: StageConfig = { labels: { ...DEFAULT_STAGE_LABELS }, order: [...LEAD_STAGES], custom: [], columns: [...LEAD_STAGES] }
 
 /** Bazadan kelgan qiymatni tekshirib to'ldiradi: noto'g'ri yoki yetishmagan qismi standart bilan almashadi */
 export function normalizeStageConfig(raw: unknown): StageConfig {
@@ -34,9 +51,24 @@ export function normalizeStageConfig(raw: unknown): StageConfig {
     const t = typeof v.labels?.[k] === 'string' ? (v.labels[k] as string).trim().slice(0, 40) : ''
     if (t) labels[k] = t
   }
-  const given = Array.isArray(v.order) ? (v.order as unknown[]).filter((x): x is LeadStage => (LEAD_STAGES as readonly string[]).includes(String(x))) : []
-  const order = Array.from(new Set([...given, ...LEAD_STAGES])) as LeadStage[]
-  return { labels, order }
+  const isBase = (x: unknown): x is LeadStage => (LEAD_STAGES as readonly string[]).includes(String(x))
+  const rawCustom = Array.isArray((v as { custom?: unknown }).custom) ? ((v as { custom: unknown[] }).custom) : []
+  const custom: CustomStage[] = []
+  for (const c of rawCustom as { key?: unknown; label?: unknown }[]) {
+    const key = String(c?.key || '')
+    const label = typeof c?.label === 'string' ? c.label.trim().slice(0, 40) : ''
+    if (!CUSTOM_STAGE_KEY_RE.test(key) || !label || custom.some((x) => x.key === key) || custom.length >= MAX_CUSTOM_STAGES) continue
+    custom.push({ key, label, base: 'in_progress' })
+  }
+  // Ustunlar tartibi: `columns` (yangi) yoki `order` (eski yozuvlar) — noma'lum kalitlar tashlanadi, yetishmaganlari qo'shiladi
+  const src = (v as { columns?: unknown }).columns
+  const given = (Array.isArray(src) ? src : Array.isArray(v.order) ? v.order : []) as unknown[]
+  const known = (x: unknown) => isBase(x) || custom.some((c) => c.key === x)
+  const columns = Array.from(new Set(given.map(String).filter(known)))
+  for (const k of LEAD_STAGES) if (!columns.includes(k)) columns.push(k)
+  // Sozlamada bor, tartibda yo'q qo'shimcha bosqich — o'z asosiy bosqichidan keyin
+  for (const c of custom) if (!columns.includes(c.key)) columns.splice(columns.indexOf(c.base) + 1, 0, c.key)
+  return { labels, order: columns.filter(isBase), custom, columns }
 }
 
 // ── Brauzer uchun joriy sozlama ──
@@ -45,15 +77,40 @@ export function normalizeStageConfig(raw: unknown): StageConfig {
 // so'rovlar uchun umumiy, shuning uchun server kodi sozlamani getStageConfig() dan oladi (lib/crm/stageConfig.ts).
 export const LEAD_STAGE_LABELS: Record<LeadStage, string> = { ...DEFAULT_STAGE_LABELS }
 let currentOrder: LeadStage[] = [...LEAD_STAGES]
+let currentConfig: StageConfig = DEFAULT_STAGE_CONFIG
 
 export function applyStageConfig(raw: unknown) {
   const cfg = normalizeStageConfig(raw)
   Object.assign(LEAD_STAGE_LABELS, cfg.labels)
   currentOrder = cfg.order
+  currentConfig = cfg
 }
 
-/** Ustunlar tartibi (kompaniya sozlamasi bo'yicha) */
+/** Asosiy bosqichlar tartibi (menyular uchun) */
 export const orderedStages = (): LeadStage[] => currentOrder
+
+/** Taxta ustuni: asosiy bosqich yoki kompaniya qo'shgan bosqich */
+export interface BoardColumn { id: string; label: string; base: LeadStage; custom: boolean }
+
+/** Taxta ustunlari tartibi bilan (asosiy + qo'shimcha) */
+export function boardColumns(): BoardColumn[] {
+  return currentConfig.columns.map((id) => {
+    const c = currentConfig.custom.find((x) => x.key === id)
+    return c ? { id, label: c.label, base: c.base, custom: true } : { id, label: LEAD_STAGE_LABELS[id as LeadStage], base: id as LeadStage, custom: false }
+  })
+}
+
+/** Lid qaysi ustunda turadi: qo'shimcha bosqichi sozlamada bor va asosiy bosqichiga mos bo'lsa — o'sha, aks holda asosiy */
+export function columnOfLead(l: { stage: LeadStage; substage?: string | null }): string {
+  const c = l.substage ? currentConfig.custom.find((x) => x.key === l.substage) : null
+  return c && c.base === l.stage ? c.key : l.stage
+}
+
+/** Lid turgan ustun nomi (karta va oyna sarlavhasida) */
+export function stageLabelOfLead(l: { stage: LeadStage; substage?: string | null }): string {
+  const id = columnOfLead(l)
+  return currentConfig.custom.find((x) => x.key === id)?.label || LEAD_STAGE_LABELS[l.stage]
+}
 
 /** Qoidalar (REJA-call-center-crm.md) */
 export const LEAD_RULES = {

@@ -378,6 +378,7 @@ export async function POST(req: NextRequest) {
       stage: prevStage, attempts, last_attempt_at: iso(p.last_attempt_at), reason_id: reasonId,
       reason_note: typeof p.reason_note === 'string' ? p.reason_note.slice(0, 1000) : null,
       next_contact_at: date, first_contact_at: iso(p.first_contact_at), updated_at: now,
+      substage: typeof p.substage === 'string' && p.substage ? p.substage : null,
     }).eq('id', id)
     if (e) return bad(e.message, 500)
     await leadEvent({ leadId: id, actorId: me, type: 'stage', fromStage: lead.stage, toStage: prevStage, note: 'Xato köçiriş qaytarildi' })
@@ -396,6 +397,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
+  // ── Qöşimça bosqiç: asosiy bosqiç özgarmaydi, lid faqat boşqa ustunga ötadi (masalan Jarayon → Taklif yuborildi)
+  if (action === 'substage') {
+    const sub = body.substage ? String(body.substage) : null
+    const cfg = await getStageConfig()
+    const target = sub ? cfg.custom.find((c) => c.key === sub) : null
+    if (sub && (!target || target.base !== lead.stage)) return bad('Bosqiç notöğri')
+    const { error: e } = await db.from('leads').update({ substage: sub, updated_at: now, ...claim }).eq('id', id)
+    if (e) return bad(e.message, 500)
+    await leadEvent({ leadId: id, actorId: me, type: 'stage', fromStage: lead.stage, toStage: lead.stage, note: `→ ${target ? target.label : cfg.labels[lead.stage as LeadStage]}` })
+    return NextResponse.json({ ok: true })
+  }
+
   // ── Bosqiçni özgartiriş (sudraş yoki menyu)
   if (action === 'move') {
     const to = String(body.toStage || '') as LeadStage
@@ -403,7 +416,11 @@ export async function POST(req: NextRequest) {
     const reasonId = body.reasonId ? String(body.reasonId) : null
     const reasonNote = String(body.reasonNote ?? '').trim().slice(0, 1000) || null
     const note = String(body.note ?? '').trim().slice(0, 2000) || null
-    const patch: Record<string, unknown> = { stage: to, updated_at: now, first_contact_at: lead.first_contact_at ?? (to !== 'new' ? now : null), ...claim }
+    // Qöşimça bosqiç (kompaniya sozlamasidan): faqat öz asosiy bosqiçiga mos bölsa saqlanadi; aks holda tozalanadi
+    const sub = body.substage ? String(body.substage) : null
+    const subOk = sub ? (await getStageConfig()).custom.some((c) => c.key === sub && c.base === to) : false
+    if (sub && !subOk) return bad('Bosqiç notöğri')
+    const patch: Record<string, unknown> = { stage: to, substage: sub, updated_at: now, first_contact_at: lead.first_contact_at ?? (to !== 'new' ? now : null), ...claim }
 
     if (to === 'thinking' || to === 'lost') {
       if (!reasonId || !UUID_RE.test(reasonId)) return bad(to === 'lost' ? 'Bekor sababini tanlang' : 'Sababni tanlang')
