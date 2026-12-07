@@ -11,6 +11,7 @@
 
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
+import { LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -122,7 +123,7 @@ function requestLine(r: Lead['request']) {
   const parts: string[] = []
   if (r?.book_type) parts.push(String(r.book_type))
   if (r?.format) parts.push(String(r.format))
-  if (r?.copies) parts.push(`${formatNumber(r.copies)} nusxa`)
+  if (r?.copies) parts.push(`${formatNumber(r.copies)} ta`)
   if (r?.amount) parts.push(`~${formatNumber(r.amount)} söm`)
   return parts.join(' · ')
 }
@@ -1346,9 +1347,9 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3">
             <legend className="px-1 text-sm font-medium text-slate-800">Sörov tafsiloti</legend>
             <div className="grid grid-cols-2 gap-2">
-              {([['book_type', 'Kitob turi'], ['copies', 'Tiraj'], ['format', 'Format'], ['amount', 'Taxminiy summa']] as const).map(([k, label]) => (
+              {LEAD_REQUEST_FIELDS.map(({ key: k, label, numeric }) => (
                 <label key={k} className="block text-xs text-slate-500">{label}
-                  <input value={req[k]} inputMode={k === 'copies' || k === 'amount' ? 'numeric' : undefined}
+                  <input value={req[k]} inputMode={numeric ? 'numeric' : undefined}
                     onChange={(e) => setReq((r) => ({ ...r, [k]: e.target.value }))} className={cn(inputCls, 'h-9')} />
                 </label>
               ))}
@@ -1438,7 +1439,7 @@ function AddLeadDialog({ line, onClose, onDone }: { line: 'factory' | 'uv'; onCl
         <div>
           <span className="block text-sm font-medium text-slate-800">Qayerdan keldi</span>
           <SelectMenu value={source} onChange={setSource} ariaLabel="Manba" className="mt-1 h-10 w-full"
-            options={["Qönğiroq", 'Instagram DM', 'Telegram', 'Tanişlar orqali', 'Ofisga keldi', 'Boşqa'].map((s) => ({ value: s, label: s }))} />
+            options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))} />
         </div>
         <label className="block text-sm font-medium text-slate-800">Mijoz nima dedi<textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className={cn(inputCls, 'h-auto py-2')} /></label>
         {err && <p role="alert" className="text-sm font-medium text-rose-600">{err}</p>}

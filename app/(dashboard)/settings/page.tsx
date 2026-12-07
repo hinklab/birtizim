@@ -7,6 +7,7 @@ import { m } from 'motion/react'
 import { Loader2, Save, Building2, DollarSign, Calculator, Check, Printer, FileText, ArrowRight, User, Zap, AlertTriangle, BookOpen, Info, Tag, Map, Settings, Gauge, KeyRound, Timer, ShieldCheck } from 'lucide-react'
 import { KpiPanel } from '@/components/kpi/KpiPanel'
 import { CrmControlPanel } from '@/components/crm/CrmControlPanel'
+import { ReasonsEditor } from '@/components/crm/ReasonsEditor'
 import { LeadTimePanel } from '@/components/reports/LeadTimePanel'
 import { PinSettings } from '@/components/auth/PinSettings'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
@@ -181,7 +182,12 @@ export default function SettingsPage() {
         {activeTab === 'kpi' && isAdmin && <KpiPanel />}
         {activeTab === 'pin' && <PinSettings />}
         {activeTab === 'leadtime' && canSeeLeadTime && <LeadTimePanel />}
-        {activeTab === 'crm' && isAdmin && <CrmControlPanel />}
+        {activeTab === 'crm' && isAdmin && (
+          <div className="space-y-6">
+            <ReasonsEditor />
+            <CrmControlPanel />
+          </div>
+        )}
 
         {/* Agency Info */}
         {activeTab === 'agency' && (

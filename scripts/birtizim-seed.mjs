@@ -68,6 +68,11 @@ for (const [i, c] of clients.entries()) {
 }
 console.log('test mijozlar:', cli.length)
 
+// ── Sabablar: BookFactory migratsiyasidan kelgan, kitob bosmaxonasiga xos nomlar umumiylariga almashtiriladi ──
+for (const [from, to] of [['PDF tayyor emas', 'Maʼlumot toʻliq emas'], ['Tiraj kiçik', 'Hajm kiçik'], ['Tiraj kichik', 'Hajm kiçik']]) {
+  must(await db.from('lead_reasons').update({ label: to }).eq('label', from), 'reason rename')
+}
+
 // ── 5. Test lidlar: voronkaning har bosqichida, har birida test xabar ──
 const reasons = must(await db.from('lead_reasons').select('id, kind, label').eq('active', true), 'reasons')
 const reason = (kind, n = 0) => reasons.filter((r) => r.kind === kind)[n]?.id || null
