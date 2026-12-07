@@ -1,0 +1,32 @@
+import 'server-only'
+import { randomInt } from 'crypto'
+import { getFileActor, type FileActor } from '@/lib/storage/access'
+
+/** Kirish logini → Supabase Auth email (login sahifasi ham xuddi shunday aylantiradi) */
+export const LOGIN_DOMAIN = 'bookfactory.uz'
+export const loginToEmail = (login: string) => `${login.trim().toLowerCase()}@${LOGIN_DOMAIN}`
+export const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/
+
+export const ACCESS_ROLES = ['admin', 'manager', 'sales', 'designer', 'printer', 'worker', 'accountant', 'uv'] as const
+export type AccessRole = (typeof ACCESS_ROLES)[number]
+
+/** Tasodifiy parol: o'xshash belgilarsiz (0/O, 1/l/I), 12 belgi — xodimga aytib berish oson */
+export function randomPassword(len = 12) {
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'
+  let s = ''
+  for (let i = 0; i < len; i++) s += abc[randomInt(abc.length)]
+  return s
+}
+
+const roleOf = (a: FileActor) => String(a.role || '').toLowerCase()
+/** Xodim yaratish, parolni tiklash, bloklash, lavozim qo'shish — faqat admin */
+export const canManageEmployees = (a: FileActor) => roleOf(a) === 'admin'
+/** Xodimlar ro'yxatini ko'rish va brak belgilash: admin, menejer, sotuvchi */
+export const canMarkDefects = (a: FileActor) => ['admin', 'manager', 'sales'].includes(roleOf(a))
+/** Xodimga yozilgan brakni o'chirish (xato belgilangan bo'lsa): faqat admin va menejer */
+export const canDeleteDefects = (a: FileActor) => ['admin', 'manager'].includes(roleOf(a))
+
+/** So'rov egasi (tizimga kirgan faol xodim) yoki null */
+export async function currentActor() {
+  return getFileActor()
+}

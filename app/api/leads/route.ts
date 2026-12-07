@@ -1,0 +1,447 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { UUID_RE, getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
+import { formatClientLabel } from '@/lib/orders/displayNumber'
+import { appendMessage, linkTelegramChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
+import { BOT_PAUSE_HOURS, linkManychatManually, sendInstagramText } from '@/lib/crm/manychat'
+import {
+  LEAD_STAGES, canAccessLeadLine, canUseLeads, findExistingLead, isUvActor, leadLineFor, withStageSince, leadEvent, matchClient, nextAssignee, normalizeHandle, notifyLead, normalizePhone, seesAllLeads, splitContact,
+  type LeadStage,
+} from '@/lib/crm/leads'
+import { LEAD_RULES, attemptCounts } from '@/lib/crm/stages'
+
+export const dynamic = 'force-dynamic'
+
+// CRM lidlar: GET — kanban ma'lumoti; POST — amallar. Kirish: menejerlar, asoşçi, Admin paneli.
+// Menejer faqat o'z lidlarini (va hali biriktirilmaganlarini) ko'radi va o'zgartiradi; admin — hammasini.
+
+async function guard() {
+  const actor = await getFileActor()
+  if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  if (!canUseLeads(actor)) return { error: NextResponse.json({ error: "CRM bölimi faqat menejer, UV xodim va admin uçun" }, { status: 403 }) }
+  return { actor }
+}
+
+const LEAD_SELECT = '*, reason:lead_reasons(id, kind, label), assignee:employees!assigned_to(id, full_name), ' +
+  'order:orders(id, order_number, order_name, stage, status), ' +
+  'client:clients(id, client_code, first_name, last_name, company_name, phone_primary, telegram_username)'
+
+/**
+ * GET ?archived=1 — arxiv (yutilgan/eski); ?id=… — bitta lid aloqa tarixi bilan
+ * → { leads, reasons, managers, me: { id, all } }
+ */
+export async function GET(req: NextRequest) {
+  const { actor, error } = await guard()
+  if (error) return error
+  const db = serviceClient()
+  // UV xodim — UV lidlarining hammasini köradi (u yolğiz); admin — ?line=uv bilan UV CRM ni
+  const line = leadLineFor(actor!, req.nextUrl.searchParams.get('line'))
+  const all = seesAllLeads(actor!) || isUvActor(actor!)
+  const id = req.nextUrl.searchParams.get('id')
+
+  if (id) {
+    if (!UUID_RE.test(id)) return NextResponse.json({ error: 'id notöğri' }, { status: 400 })
+    const [{ data: lead }, { data: events }] = await Promise.all([
+      db.from('leads').select(LEAD_SELECT).eq('id', id).maybeSingle() as unknown as Promise<{ data: any }>,
+      db.from('lead_events').select('id, created_at, type, from_stage, to_stage, note, details, actor:employees(full_name)')
+        .eq('lead_id', id).order('created_at', { ascending: false }).limit(200),
+    ])
+    if (!lead || !canAccessLeadLine(actor!, lead.line ?? 'factory') || (!all && lead.assigned_to && lead.assigned_to !== actor!.employeeId)) {
+      return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 })
+    }
+    const [named] = await withStageSince(await withNetworkNames([await withClientInfo(lead)]))
+    return NextResponse.json({ lead: named, events: events || [] })
+  }
+
+  const archived = req.nextUrl.searchParams.get('archived') === '1'
+  let q = db.from('leads').select(LEAD_SELECT).order('last_inbound_at', { ascending: false }).limit(archived ? 300 : 1000)
+  q = archived ? q.not('archived_at', 'is', null) : q.is('archived_at', null)
+  q = q.eq('line', line)
+  if (!all) q = q.or(`assigned_to.eq.${actor!.employeeId},assigned_to.is.null`)
+  const [{ data: leads, error: e }, { data: reasons }, { data: managers }] = await Promise.all([
+    q,
+    db.from('lead_reasons').select('id, kind, label, sort, active').order('kind').order('sort'),
+    db.from('employees').select('id, full_name, role').in('role', line === 'uv' ? ['uv', 'admin'] : ['manager', 'admin']).eq('is_active', true).order('full_name'),
+  ])
+  if (e) return NextResponse.json({ error: e.message }, { status: 500 })
+
+  // "Yakunlandi": bog'langan buyurtma topshirilgan — lid yutildi, arxivga (avtomatik, ERP'dan)
+  const list = (leads || []) as any[]
+  const won = list.filter((l) => !archived && l.order?.stage === 'delivered' && !l.result)
+  if (won.length) {
+    const at = new Date().toISOString()
+    await db.from('leads').update({ result: 'won', archived_at: at, updated_at: at }).in('id', won.map((l) => l.id))
+    await Promise.all(won.map((l) => leadEvent({ leadId: l.id, type: 'won', fromStage: l.stage, note: `Buyurtma ${l.order.order_number} topşirildi` })))
+  }
+  const visible = list.filter((l) => !won.includes(l))
+  return NextResponse.json({
+    leads: await withStageSince(await withNetworkNames(await withClientInfoMany(visible))),
+    reasons: reasons || [],
+    managers: (managers || []).filter((m: any) => m.role === 'manager' || m.role === 'uv' || seesAllLeads(actor!)),
+    me: { id: actor!.employeeId, all, line, uv: isUvActor(actor!) },
+  })
+}
+
+/**
+ * Ro'yxat uchun: buyurtma sonlari bir nechta guruhlangan so'rovda (avval har lid uchun alohida so'rov edi — N+1, HOLAT.md T7).
+ * Bitta so'rov PostgREST max-rows (1000) ga yetsa, soni kesilgan bo'lishi mumkin — o'sha guruh mijozlari aniq sanaladi.
+ */
+async function withClientInfoMany(list: any[]) {
+  const ids = Array.from(new Set(list.map((l) => l.client?.id).filter(Boolean))) as string[]
+  const counts = new Map<string, number>()
+  const db = serviceClient()
+  const CHUNK = 100
+  const MAX_ROWS = 1000
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK))
+  await Promise.all(chunks.map(async (chunk) => {
+    const { data, error } = await db.from('orders').select('client_id').in('client_id', chunk).limit(MAX_ROWS)
+    if (!error && data && data.length < MAX_ROWS) {
+      for (const r of data as { client_id: string }[]) counts.set(r.client_id, (counts.get(r.client_id) || 0) + 1)
+      return
+    }
+    await Promise.all(chunk.map(async (cid) => {
+      const { count } = await db.from('orders').select('id', { count: 'exact', head: true }).eq('client_id', cid)
+      counts.set(cid, count || 0)
+    }))
+  }))
+  return list.map((l) => (l.client
+    ? { ...l, client_label: formatClientLabel(l.client, l.client.client_code || '—'), client_orders: counts.get(l.client.id) || 0 }
+    : { ...l, client_label: null, client_orders: 0 }))
+}
+
+/**
+ * Mijozning ijtimoiy tarmoqdagi ismi (chat sarlavhasida "Instagram"/"Telegram" o'rniga, egasi 2026-11-28):
+ * Telegram — tg_business_chats.name (ism familiya), Instagram — manychat_contacts.name (ManyChat bersa)
+ */
+async function withNetworkNames(list: any[]) {
+  const tgIds = Array.from(new Set(list.map((l) => l.telegram_chat_id).filter(Boolean)))
+  const mcIds = Array.from(new Set(list.map((l) => l.manychat_contact_id).filter(Boolean)))
+  if (!tgIds.length && !mcIds.length) return list
+  const db = serviceClient()
+  const [tg, mc] = await Promise.all([
+    tgIds.length ? db.from('tg_business_chats').select('chat_id, name').in('chat_id', tgIds) : Promise.resolve({ data: [] as any[] }),
+    mcIds.length ? db.from('manychat_contacts').select('contact_id, name').in('contact_id', mcIds) : Promise.resolve({ data: [] as any[] }),
+  ])
+  const tgName = new Map(((tg.data || []) as any[]).map((r) => [String(r.chat_id), r.name as string | null]))
+  const mcName = new Map(((mc.data || []) as any[]).map((r) => [String(r.contact_id), r.name as string | null]))
+  return list.map((l) => ({
+    ...l,
+    tg_name: l.telegram_chat_id ? tgName.get(String(l.telegram_chat_id)) || null : null,
+    ig_name: l.manychat_contact_id ? mcName.get(String(l.manychat_contact_id)) || null : null,
+  }))
+}
+
+/** Bazadagi mijoz: "Mijoz: #… — N ta buyurtma" */
+async function withClientInfo(l: any) {
+  if (!l.client) return { ...l, client_label: null, client_orders: 0 }
+  const { count } = await serviceClient().from('orders').select('id', { count: 'exact', head: true }).eq('client_id', l.client.id)
+  return { ...l, client_label: formatClientLabel(l.client, l.client.client_code || '—'), client_orders: count || 0 }
+}
+
+/** Menejer faqat o'z lidini (yoki biriktirilmaganini) o'zgartiradi */
+async function loadOwned(actor: FileActor, id: string) {
+  if (!UUID_RE.test(id)) return { err: 'id notöğri' }
+  const { data } = await serviceClient().from('leads').select('*').eq('id', id).maybeSingle()
+  if (!data) return { err: 'Lid topilmadi' }
+  if (!canAccessLeadLine(actor, data.line ?? 'factory')) return { err: 'Lid topilmadi' }
+  if (!seesAllLeads(actor) && !isUvActor(actor) && data.assigned_to && data.assigned_to !== actor.employeeId) return { err: "Bu lid boşqa menejerga biriktirilgan" }
+  return { lead: data as Record<string, any> }
+}
+
+const bad = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status })
+
+export async function POST(req: NextRequest) {
+  const { actor, error } = await guard()
+  if (error) return error
+  const body = await req.json().catch(() => null)
+  if (!body) return bad('JSON kerak')
+  const db = serviceClient()
+  const me = actor!.employeeId
+  const now = new Date().toISOString()
+  const action = String(body.action || '')
+
+  // ── Qo'lda lid qo'shish (telefon, do'kon, tanish orqali)
+  if (action === 'create') {
+    const c = splitContact(body.contact)
+    const phone = normalizePhone(body.phone) ?? c.phone
+    const telegram = normalizeHandle(body.telegram) ?? c.telegram
+    const instagram = normalizeHandle(body.instagram)
+    if (!phone && !telegram && !instagram) return bad('Telefon, Telegram yoki Instagram\'dan kamida bittasini kiriting')
+    // Şu kontakt bilan faol lid bor bo'lsa — ikkinçi karta oçilmaydi (Instagram'dan kelgan lid qölda qayta kiritilsa ham), L4
+    const line = leadLineFor(actor!, body.line)
+    const existing = await findExistingLead({ phone, telegram, instagram, line })
+    if (existing) {
+      if (seesAllLeads(actor!) || isUvActor(actor!) || !existing.assigned_to || existing.assigned_to === me) {
+        // Arxivdagi (yutilmagan) lid — ikkinçi karta emas, öşa lid "Yangi sörov"ga qaytadi
+        if (existing.archived_at) {
+          await db.from('leads').update({
+            archived_at: null, stage: 'new', reason_id: null, reason_note: null, next_contact_at: null,
+            repeat_count: (Number(existing.repeat_count) || 0) + 1, last_inbound_at: now, updated_at: now,
+          }).eq('id', existing.id)
+          await leadEvent({ leadId: existing.id, actorId: me, type: 'repeat', fromStage: existing.stage, toStage: 'new', note: "Qölda qayta kiritildi — arxivdan qaytdi", details: { manual: true, unarchived: true } })
+        }
+        return NextResponse.json({ ok: true, id: existing.id, existing: true })
+      }
+      const { data: who } = await db.from('employees').select('full_name').eq('id', existing.assigned_to).maybeSingle()
+      return bad(`Bu lid allaqaçon bor — ${(who as { full_name?: string } | null)?.full_name || 'boşqa menejer'}ga biriktirilgan`, 409)
+    }
+    const message = String(body.message ?? '').trim().slice(0, 2000) || null
+    const assignedTo = ['manager', 'uv'].includes(String(actor!.role).toLowerCase()) ? me : await nextAssignee(line)
+    const clientId = await matchClient({ phone, telegram })
+    const { data, error: e } = await db.from('leads').insert({
+      source: String(body.source || "Qölda").slice(0, 80), phone, telegram, instagram, contact_raw: String(body.contact || '').slice(0, 200) || null,
+      first_message: message, messages: message ? [{ text: message, at: now }] : [], request: body.request && typeof body.request === 'object' ? body.request : {},
+      assigned_to: assignedTo, client_id: clientId, line,
+    }).select('id').single()
+    if (e) return bad(e.message, 500)
+    await leadEvent({ leadId: data.id, actorId: me, type: 'created', toStage: 'new', note: message, details: { manual: true } })
+    if (telegram) await linkTelegramChat(data.id, telegram)
+    return NextResponse.json({ ok: true, id: data.id })
+  }
+
+  const id = String(body.id || '')
+  const own = await loadOwned(actor!, id)
+  if (!own.lead) return bad(own.err!, own.err === 'Lid topilmadi' ? 404 : 403)
+  const lead = own.lead
+  // Biriktirilmagan lid bilan ishlagan menejer — uni o'ziga oladi
+  const claim = !lead.assigned_to && ['manager', 'uv'].includes(String(actor!.role).toLowerCase()) ? { assigned_to: me } : {}
+
+  // ── Qo'ng'iroq / Telegram'da yozish tugmasi bosildi — aloqa tarixiga; birinchi aloqa vaqti (javob tezligi)
+  if (action === 'contact') {
+    const via = body.via === 'telegram' ? 'Telegram' : body.via === 'instagram' ? 'Instagram' : "Qönğiroq"
+    // Tugma bosilişi — faqat tarixga. "Birinçi aloqa" (javob tezligi, "kutyapti" sanoği) natija belgilanganda
+    // qöyiladi (move): kompyuterda "Qönğiroq" hech kimga qönğiroq qilmaydi, faqat raqamni körsatadi (L2)
+    await db.from('leads').update({ updated_at: now, ...claim }).eq('id', id)
+    await leadEvent({ leadId: id, actorId: me, type: 'call', note: via, details: { via: body.via || 'phone' } })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Suhbatga yozish (L23): Telegram — kompaniya akkaunti nomidan (Telegram Business). Instagram — hali yo'q
+  if (action === 'send_message') {
+    const text = String(body.text ?? '').trim().slice(0, 4000)
+    if (!text) return bad('Xabar böş')
+    const { data: emp } = me ? await db.from('employees').select('full_name').eq('id', me).maybeSingle() : { data: null }
+    const by = (emp as { full_name?: string } | null)?.full_name ?? null
+    if (body.channel === 'instagram') {
+      // ManyChat API orqali; yozilgandan keyin bot shu mijozga BOT_PAUSE_HOURS jim turadi (menejer suhbatni oldi)
+      if (!lead.manychat_contact_id) return bad("Bu lid ManyChat suhbatiga hali boğlanmagan — mijoz Instagram'da yana yozgaç boğlanadi", 409)
+      const ierr = await sendInstagramText(String(lead.manychat_contact_id), text)
+      if (ierr) return bad(ierr, 409)
+      const msg = { text, at: now, from: 'manager' as const, channel: 'instagram' as const, by }
+      await appendMessage(id, msg)
+      await db.rpc('append_mc_message', { p_contact: String(lead.manychat_contact_id), p_ig: null, p_name: null, p_msg: msg })
+      await db.from('leads').update({
+        bot_paused_until: new Date(Date.now() + BOT_PAUSE_HOURS * 3600_000).toISOString(),
+        first_contact_at: lead.first_contact_at ?? now, updated_at: now, ...claim,
+      }).eq('id', id)
+      return NextResponse.json({ ok: true })
+    }
+    if (body.channel !== 'telegram') return bad('Kanal notöğri')
+    const err = await sendBusinessText(
+      { id, telegram_chat_id: lead.telegram_chat_id ?? null, telegram_bc_id: lead.telegram_bc_id ?? null },
+      text, by,
+    )
+    if (err) return bad(err, 409)
+    // Birinçi javob — lid bilan boğlanildi (javob tezligi)
+    await db.from('leads').update({ first_contact_at: lead.first_contact_at ?? now, updated_at: now, ...claim }).eq('id', id)
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Lidni butunlay öçiriş (karta ustidagi öng tugma menyusi; brauzer avval tasdiq söraydi). Aloqa tarixi (lead_events)
+  //    lid bilan birga öçadi; ManyChat/Telegram suhbat yozuvlari qoladi — faqat lidga boğliqligi uziladi. Qaytarib bo'lmaydi
+  if (action === 'delete') {
+    // Faqat admin (nazorat, REJA-CRM-nazorat.md 2-bölim): menejer muddati ötgan lidni öçirib, kechikişni yashira olmasin.
+    // Menejer keraksiz/spam lidni "Bekor" (sabab: "Notöğri raqam yoki spam") qiladi
+    if (!seesAllLeads(actor!)) return bad("Lidni faqat admin öçira oladi. Keraksiz yoki spam bo'lsa — «Bekor»ga ötkazing", 403)
+    if (lead.order_id) return bad("Bu lidga buyurtma boğlangan — öçirib bo'lmaydi. Arxivga ötkazing", 409)
+    const { error: e } = await db.from('leads').delete().eq('id', id)
+    if (e) return bad(e.message, 500)
+    console.info('lead deleted', { id, by: me, phone: lead.phone, telegram: lead.telegram, instagram: lead.instagram })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Instagram suhbatini qo'lda bog'lash (suhbat yozilishidan oldin tushgan lid): ManyChat suhbati manzili bo'yicha
+  if (action === 'link_manychat') {
+    if (lead.manychat_contact_id) return bad("Lid allaqaçon Instagram suhbatiga boğlangan", 409)
+    const err = await linkManychatManually(id, String(body.contact ?? ''))
+    if (err) return bad(err, 409)
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note: "Instagram suhbati (ManyChat) qölda boğlandi" })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Instagram boti: menejer suhbatni oldi (jim) yoki botga qaytardi (L23)
+  if (action === 'bot') {
+    const paused = body.paused === true
+    await db.from('leads').update({
+      bot_paused_until: paused ? new Date(Date.now() + BOT_PAUSE_HOURS * 3600_000).toISOString() : null, updated_at: now, ...claim,
+    }).eq('id', id)
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note: paused ? `Instagram boti ${BOT_PAUSE_HOURS} soatga töxtatildi` : 'Instagram boti qayta yoqildi' })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Izoh
+  if (action === 'note') {
+    const note = String(body.note ?? '').trim().slice(0, 2000)
+    if (!note) return bad('Izoh böş')
+    await db.from('leads').update({ updated_at: now, ...claim }).eq('id', id)
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Boşqa menejerga biriktiriş (faqat admin)
+  if (action === 'assign') {
+    if (!seesAllLeads(actor!)) return bad("Lidni faqat admin boşqaga ötkaza oladi", 403)
+    const to = body.employeeId ? String(body.employeeId) : null
+    if (to && !UUID_RE.test(to)) return bad('Xodim notöğri')
+    await db.from('leads').update({ assigned_to: to, updated_at: now }).eq('id', id)
+    await leadEvent({ leadId: id, actorId: me, type: 'assign', details: { from: lead.assigned_to, to } })
+    // Yangi mas'ulga — lid unga o'tdi (o'zi o'zini tayinlasa — kerak emas)
+    if (to && to !== me && to !== lead.assigned_to) {
+      await notifyLead(to, 'Sizga lid berildi', [lead.phone || (lead.instagram ? `@${lead.instagram}` : null) || (lead.telegram ? `@${lead.telegram}` : null), lead.first_message].filter(Boolean).join('\n'), id)
+    }
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── So'rov tafsiloti va kontaktni tahrirlaş
+  if (action === 'update') {
+    const patch: Record<string, unknown> = { updated_at: now, ...claim }
+    if (body.request && typeof body.request === 'object') {
+      const r = body.request as Record<string, unknown>
+      patch.request = {
+        ...(lead.request || {}),
+        ...(r.book_type !== undefined ? { book_type: String(r.book_type || '').slice(0, 100) || null } : {}),
+        ...(r.copies !== undefined ? { copies: Math.max(0, Math.floor(Number(r.copies) || 0)) || null } : {}),
+        ...(r.format !== undefined ? { format: String(r.format || '').slice(0, 40) || null } : {}),
+        ...(r.amount !== undefined ? { amount: Math.max(0, Math.round(Number(r.amount) || 0)) || null } : {}),
+      }
+    }
+    // Kontakt (L7): böş — öçiriladi; notöğri yozilgan bo'lsa — jimgina öçirilmaydi, xato qaytadi
+    const filled = (v: unknown) => String(v ?? '').trim() !== ''
+    if (body.phone !== undefined) {
+      patch.phone = normalizePhone(body.phone)
+      if (filled(body.phone) && !patch.phone) return bad('Telefon raqami notöğri')
+    }
+    if (body.telegram !== undefined) {
+      patch.telegram = normalizeHandle(body.telegram)
+      if (filled(body.telegram) && !patch.telegram) return bad('Telegram username notöğri')
+    }
+    if (body.instagram !== undefined) {
+      patch.instagram = normalizeHandle(body.instagram)
+      if (filled(body.instagram) && !patch.instagram) return bad('Instagram username notöğri')
+    }
+    const next = { phone: 'phone' in patch ? patch.phone : lead.phone, telegram: 'telegram' in patch ? patch.telegram : lead.telegram, instagram: 'instagram' in patch ? patch.instagram : lead.instagram }
+    if (!next.phone && !next.telegram && !next.instagram && !lead.contact_raw) return bad("Telefon, Telegram yoki Instagram'dan kamida bittasi qolişi kerak")
+    const { error: e } = await db.from('leads').update(patch).eq('id', id)
+    if (e) return bad(e.message)
+    // Telegram username kiritildi/özgardi — shu username'ning Telegram chati (bor bo'lsa) lidga boğlanadi
+    if (patch.telegram && patch.telegram !== lead.telegram) await linkTelegramChat(id, String(patch.telegram))
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Buyurtmaga bog'laş (mavjud buyurtma) → Jarayon
+  if (action === 'link_order') {
+    const orderId = String(body.orderId || '')
+    if (!UUID_RE.test(orderId)) return bad('Buyurtma notöğri')
+    const { data: order } = await db.from('orders').select('id, order_number, client_id').eq('id', orderId).maybeSingle()
+    if (!order) return bad('Buyurtma topilmadi', 404)
+    await db.from('leads').update({
+      order_id: order.id, client_id: order.client_id ?? lead.client_id, stage: 'in_progress', updated_at: now,
+      first_contact_at: lead.first_contact_at ?? now, reason_id: null, reason_note: null, next_contact_at: null, ...claim,
+    }).eq('id', id)
+    await leadEvent({ leadId: id, actorId: me, type: 'order_link', fromStage: lead.stage, toStage: 'in_progress', note: order.order_number })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Xato köçirişni qaytariş (10 soniyalik "Qaytariş", L10): faqat özi qilgan OXIRGI köçiriş, 3 daqiqa içida,
+  //    lid hali öşa bosqiçda bölsa. Oldingi holat (bosqiç, urinişlar soni, sabab, sana) brauzer yuborgan nusxadan
+  if (action === 'undo_move') {
+    const p = (body.prev && typeof body.prev === 'object' ? body.prev : {}) as Record<string, unknown>
+    const prevStage = String(p.stage || '') as LeadStage
+    if (!(LEAD_STAGES as readonly string[]).includes(prevStage)) return bad('Bosqiç notöğri')
+    const { data: last } = await db.from('lead_events').select('type, to_stage, actor_id, created_at')
+      .eq('lead_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    const l = last as { type: string; to_stage: string | null; actor_id: string | null; created_at: string } | null
+    if (!l || l.type !== 'stage' || l.to_stage !== lead.stage || l.actor_id !== me || Date.now() - new Date(l.created_at).getTime() > 3 * 60_000) {
+      return bad("Qaytariş vaqti ötib ketdi yoki lid boşqa joyda özgargan. Bosqiçni qölda tanlang.", 409)
+    }
+    const attempts = Math.max(0, Math.min(Number(lead.attempts) || 0, Math.floor(Number(p.attempts) || 0)))
+    const reasonId = typeof p.reason_id === 'string' && UUID_RE.test(p.reason_id) ? p.reason_id : null
+    const date = typeof p.next_contact_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.next_contact_at) ? p.next_contact_at : null
+    const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)
+    const { error: e } = await db.from('leads').update({
+      stage: prevStage, attempts, last_attempt_at: iso(p.last_attempt_at), reason_id: reasonId,
+      reason_note: typeof p.reason_note === 'string' ? p.reason_note.slice(0, 1000) : null,
+      next_contact_at: date, first_contact_at: iso(p.first_contact_at), updated_at: now,
+    }).eq('id', id)
+    if (e) return bad(e.message, 500)
+    await leadEvent({ leadId: id, actorId: me, type: 'stage', fromStage: lead.stage, toStage: prevStage, note: 'Xato köçiriş qaytarildi' })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Arxivga (qölda; asosan "Bekor" lidlar — egasi 28.11: avtomatik arxiv yöq, L13) va arxivdan qaytariş
+  if (action === 'archive' || action === 'unarchive') {
+    // Menejer faqat "Bekor" lidni arxivlaydi — ishdagi lidni arxivga yashirib bo'lmaydi (nazorat). Admin — istalganini
+    if (action === 'archive' && lead.stage !== 'lost' && !seesAllLeads(actor!)) {
+      return bad("Arxivga faqat «Bekor» lid ötkaziladi. Avval natijani belgilang", 403)
+    }
+    const { error: e } = await db.from('leads').update({ archived_at: action === 'archive' ? now : null, updated_at: now }).eq('id', id)
+    if (e) return bad(e.message, 500)
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note: action === 'archive' ? 'Arxivga ötkazildi' : 'Arxivdan qaytarildi' })
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Bosqiçni özgartiriş (sudraş yoki menyu)
+  if (action === 'move') {
+    const to = String(body.toStage || '') as LeadStage
+    if (!(LEAD_STAGES as readonly string[]).includes(to)) return bad('Bosqiç notöğri')
+    const reasonId = body.reasonId ? String(body.reasonId) : null
+    const reasonNote = String(body.reasonNote ?? '').trim().slice(0, 1000) || null
+    const note = String(body.note ?? '').trim().slice(0, 2000) || null
+    const patch: Record<string, unknown> = { stage: to, updated_at: now, first_contact_at: lead.first_contact_at ?? (to !== 'new' ? now : null), ...claim }
+
+    if (to === 'thinking' || to === 'lost') {
+      if (!reasonId || !UUID_RE.test(reasonId)) return bad(to === 'lost' ? 'Bekor sababini tanlang' : 'Sababni tanlang')
+      const { data: reason } = await db.from('lead_reasons').select('id, kind').eq('id', reasonId).maybeSingle()
+      if (!reason || reason.kind !== to) return bad('Sabab bu bosqiçga mos emas')
+      patch.reason_id = reasonId
+      patch.reason_note = reasonNote
+    } else {
+      patch.reason_id = null
+      patch.reason_note = null
+    }
+    if (to === 'thinking') {
+      const d = String(body.nextContactAt || '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return bad("Keyingi aloqa sanasini tanlang")
+      patch.next_contact_at = d
+    } else {
+      patch.next_contact_at = null
+    }
+    // Telefonni ko'tarmadi — har ötkaziş bitta urinish, lekin oldingisidan kamida 2 soat ötgan bo'lsa (nazorat).
+    // "Kötarmadi"da turgan lidga 2 soat içida qayta bosilsa — rad etiladi; boşqa bosqiçdan kelsa — bosqiç özgaradi, urinish sanalmaydi
+    if (to === 'no_answer') {
+      if (attemptCounts(lead.last_attempt_at)) {
+        patch.attempts = (Number(lead.attempts) || 0) + 1
+        patch.last_attempt_at = now
+      } else if (lead.stage === 'no_answer') {
+        return bad(`Keyingi uriniş oldingisidan ${LEAD_RULES.minAttemptGapHours} soat ötgaç sanaladi`, 409)
+      }
+    }
+    // Aloqa belgisi: natijadan oldin "Qönğiroq"/Telegram/Instagram tugmasi bosilganmi yoki saytdan yozilganmi (oxirgi 24 soat).
+    // Telefoniya yöq — qönğiroqni tekşirib bo'lmaydi; hisobotda "tasdiqlanmagan aloqa" sifatida körinadi (nazorat reja, 2-bölim)
+    const since = new Date(Date.now() - 86_400_000).toISOString()
+    const { count: calls } = await db.from('lead_events').select('id', { count: 'exact', head: true })
+      .eq('lead_id', id).eq('type', 'call').gte('created_at', since)
+    const wrote = ((lead.messages as { from?: string; at?: string }[]) || []).some((m) => m.from === 'manager' && (m.at || '') >= since)
+    const contacted = (calls || 0) > 0 || wrote
+    const { error: e } = await db.from('leads').update(patch).eq('id', id)
+    if (e) return bad(e.message, 500)
+    await leadEvent({
+      leadId: id, actorId: me, type: 'stage', fromStage: lead.stage, toStage: to,
+      note: [reasonNote, note].filter(Boolean).join(' — ') || null,
+      details: { reasonId, nextContactAt: patch.next_contact_at ?? null, attempts: patch.attempts ?? null, contacted },
+    })
+    return NextResponse.json({ ok: true })
+  }
+
+  return bad("Notöğri amal")
+}

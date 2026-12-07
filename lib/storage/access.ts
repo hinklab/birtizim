@@ -1,0 +1,115 @@
+import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/server'
+
+// 'chat' — dizayn chatidagi ilova (2026-12-02): muqova/bosma hisob-kitoblariga kirmaydi
+export const FILE_KINDS = ['pdf', 'cover', 'approval', 'photo', 'design', 'other', 'preview', 'chat'] as const
+export type FileKind = (typeof FILE_KINDS)[number]
+
+export type FileActor = {
+  userId: string
+  /** employees.id (agar xodim yozuvi bo'lsa) */
+  employeeId: string | null
+  email: string | null
+  role: string | null
+  /** admin/manager — fayllarni o'chira oladi */
+  canDelete: boolean
+}
+
+let adminClient: SupabaseClient | null = null
+
+/** Service-role klient: RLS ni chetlab o'tadi, faqat serverda va actor tekshirilgandan keyin ishlatiladi. */
+export function serviceClient() {
+  if (adminClient) return adminClient
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY sozlanmagan')
+  adminClient = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: noStoreFetch },
+  })
+  return adminClient
+}
+
+/**
+ * Bazaga so'rovlar Next.js ma'lumot keshiga HECH QACHON tushmaydi. Next serverda fetch'ni keshlaydi va
+ * sahifa eski ma'lumot bilan tayyorlanib qolardi: Mijozlar sahifasi bir ochilishda 2 ta, boshqasida 5 ta
+ * donalik mijoz ko'rsatardi, Reytingda kechagi ballar chiqardi.
+ */
+export const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' })
+
+// Tekshirilgan token → xodim. Har bir API so'rovida Supabase Auth'ga borish (~0.4 s) o'rniga
+// bir marta tekshirilgan token natijasi qisqa muddat xotirada saqlanadi.
+const ACTOR_TTL_MS = 60_000
+const actorCache = new Map<string, { actor: FileActor; until: number }>()
+
+/** JWT ichidan sub va exp ni o'qiydi (IMZO TEKSHIRILMAYDI — faqat tezlashtirish uchun, natija keyin tekshiriladi) */
+export function peekJwt(token: string): { sub?: string; exp?: number } {
+  try {
+    const part = token.split('.')[1]
+    return JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'))
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * So'rov egasini aniqlaydi: tizimga kirgan va faol xodim (employees.auth_user_id)
+ * yoki app_metadata.role = 'admin' bo'lishi kerak. Aks holda null.
+ *
+ * Tezlik: token Supabase Auth orqali tekshiriladi (getUser) va xodim yozuvi PARALLEL olinadi;
+ * natija shu token uchun 60 soniya (yoki token muddati tugaguncha) xotirada saqlanadi.
+ */
+export async function getFileActor(): Promise<FileActor | null> {
+  const supabase = createClient()
+  // Cookie'dagi sessiya (tarmoqsiz o'qiladi; muddati o'tgan bo'lsa kutubxona yangilaydi)
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  const token = session?.access_token
+  if (!token) return null
+
+  const now = Date.now()
+  const hit = actorCache.get(token)
+  if (hit && hit.until > now) return hit.actor
+
+  const peek = peekJwt(token)
+  const empQuery = (uid: string) =>
+    serviceClient().from('employees').select('id, role, is_active, auth_user_id').eq('auth_user_id', uid).maybeSingle()
+
+  const [{ data: userData }, empGuess] = await Promise.all([
+    supabase.auth.getUser(token), // haqiqiy tekshiruv — imzo va bekor qilinganligi Supabase'da tekshiriladi
+    peek.sub ? empQuery(peek.sub) : Promise.resolve({ data: null }),
+  ])
+  const user = userData?.user
+  if (!user) return null
+
+  // Taxminiy sub tekshirilgan foydalanuvchiga mos kelmasa — qayta olamiz
+  let emp = empGuess.data as { id: string; role: string | null; is_active: boolean | null; auth_user_id: string } | null
+  if (emp?.auth_user_id !== user.id) emp = (await empQuery(user.id)).data as typeof emp
+
+  const isAppAdmin = user.app_metadata?.role === 'admin'
+  if (!isAppAdmin && (!emp || emp.is_active === false)) return null
+
+  const role = (emp?.role as string | undefined) ?? (isAppAdmin ? 'admin' : null)
+  const actor: FileActor = {
+    userId: user.id,
+    employeeId: (emp?.id as string | undefined) ?? null,
+    email: user.email ?? null,
+    role,
+    canDelete: isAppAdmin || role === 'admin' || role === 'manager',
+  }
+
+  if (actorCache.size > 500) {
+    actorCache.forEach((v, k) => { if (v.until <= now) actorCache.delete(k) })
+    if (actorCache.size > 500) actorCache.clear()
+  }
+  const expMs = peek.exp ? peek.exp * 1000 : now + ACTOR_TTL_MS
+  actorCache.set(token, { actor, until: Math.min(now + ACTOR_TTL_MS, expMs) })
+  return actor
+}
+
+export async function orderExists(orderId: string) {
+  const { data } = await serviceClient().from('orders').select('id').eq('id', orderId).maybeSingle()
+  return Boolean(data)
+}
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

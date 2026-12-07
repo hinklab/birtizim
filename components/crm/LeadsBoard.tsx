@@ -1,0 +1,1443 @@
+'use client'
+
+// CRM: Call center lidlari — kanban (5 bosqich). Reja: REJA-call-center-crm.md (2026-11-26).
+// Ma'lumot: /api/leads (server), jonli yangilanish — Supabase Realtime (leads jadvali).
+//
+// Tezlik (qotmasin):
+//  • Ustun — kanban-glass-col (bitta xiralashtirish); karta — liquid-glass, ustun ichida o'z xiralashtirishi o'chiq (globals.css).
+//  • Kartalar memo: yangilanishda o'zgarmagan lid eski obyekt bo'lib qoladi — uning kartasi qayta chizilmaydi.
+//  • Har ustun o'z ichida aylanadi — sahifa cho'zilmaydi, xira yuza kichik.
+//  • Harakat faqat bitta joyda: yangi lid kelganda karta ohista paydo bo'ladi (CSS, transform/opacity).
+
+import { useDashboardUser } from '@/components/layout/dashboard-shell'
+import { usePersistentState } from '@/lib/hooks/usePersistentState'
+import { DateInput } from '@/components/ui/date-input'
+import { PhoneInput } from '@/components/ui/phone-input'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { RequestForm } from '@/components/design/RequestForm'
+import { ChatPanel, chOf, type ChannelSpec, type ChatChannel, type ChatMsg } from '@/components/crm/ChatPanel'
+import { SplitWindow, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
+import { MotionProvider } from '@/components/motion/MotionProvider'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { DndContext, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { LeftMouseSensor } from '@/lib/dnd/LeftMouseSensor'
+import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
+import { showToast, showUndoToast } from '@/components/ui/undo-toast'
+import { formatDayTime, formatNumber } from '@/lib/utils/format'
+import {
+  AlertTriangle, Archive, CalendarClock, Loader2, MoreVertical, Phone, Plus, RefreshCw,
+  Search, ShieldCheck, UserRound, X,
+} from 'lucide-react'
+import Link from 'next/link'
+import { cn } from '@/lib/utils'
+import { createClient } from '@/lib/supabase/client'
+import { Modal } from '@/components/ui/modal'
+import { SelectMenu } from '@/components/ui/select-menu'
+import { DateRangePicker } from '@/components/activity/DateRangePicker'
+import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
+import { LEAD_RULES, LEAD_STAGES, LEAD_STAGE_LABELS, ORDER_STAGE_FOR_LEAD, attemptCounts, type LeadStage } from '@/lib/crm/stages'
+import { durationText, leadObligations, obligationState, workDayEnd, type Obligation } from '@/lib/crm/obligations'
+
+type Reason = { id: string; kind: 'thinking' | 'lost'; label: string; sort: number; active: boolean }
+type Manager = { id: string; full_name: string; role: string }
+type Lead = {
+  id: string
+  /** 'factory' | 'uv' — UV Instagram profilidan kelgan lid (2026-12-07) */
+  line?: 'factory' | 'uv' | null
+  created_at: string
+  source: string
+  phone: string | null
+  telegram: string | null
+  instagram: string | null
+  contact_raw: string | null
+  first_message: string | null
+  messages: { text: string; at: string; from?: 'client' | 'bot' | 'manager'; channel?: 'telegram' | 'instagram' }[]
+  updated_at?: string | null
+  /** Joriy bosqiçga qaçon tuşgan (server, aloqa tarixidan) — majburiyat muddati uçun */
+  stage_since?: string | null
+  request: { book_type?: string | null; copies?: number | null; format?: string | null; amount?: number | null }
+  stage: LeadStage
+  reason_id: string | null
+  reason_note: string | null
+  next_contact_at: string | null
+  attempts: number
+  last_attempt_at: string | null
+  first_contact_at: string | null
+  assigned_to: string | null
+  repeat_count: number
+  last_inbound_at: string
+  order_id: string | null
+  archived_at: string | null
+  result: string | null
+  /** Telegram Business chati (L23) — bor bo'lsa saytdan yozish mumkin */
+  telegram_chat_id?: number | null
+  /** ManyChat kontakti (Instagram suhbati, L23) va bot jim turgan vaqt (menejer suhbatni olgan) */
+  manychat_contact_id?: string | null
+  /** Mijozning Telegram / Instagram'dagi ismi (suhbat sarlavhasida) */
+  tg_name?: string | null
+  ig_name?: string | null
+  bot_paused_until?: string | null
+  reason: { id: string; kind: string; label: string } | null
+  assignee: { id: string; full_name: string } | null
+  order: { id: string; order_number: string; order_name: string | null; stage: string } | null
+  client: { id: string } | null
+  client_label: string | null
+  client_orders: number
+}
+type LeadEvent = { id: string; created_at: string; type: string; from_stage: string | null; to_stage: string | null; note: string | null; actor: { full_name: string } | null }
+
+/** Ustun rangi — buyurtmalar Kanbani bilan bir xil shisha uslubida */
+const COLUMN_STYLE: Record<LeadStage, { tint: string; head: string; dot: string }> = {
+  new: { tint: 'bg-sky-50/45', head: 'text-sky-700', dot: 'bg-sky-500' },
+  no_answer: { tint: 'bg-amber-50/45', head: 'text-amber-700', dot: 'bg-amber-500' },
+  thinking: { tint: 'bg-violet-50/45', head: 'text-violet-700', dot: 'bg-violet-500' },
+  in_progress: { tint: 'bg-emerald-50/45', head: 'text-emerald-700', dot: 'bg-emerald-500' },
+  lost: { tint: 'bg-slate-100/45', head: 'text-slate-600', dot: 'bg-slate-400' },
+}
+const EMPTY_HINT: Record<LeadStage, string> = {
+  new: "Instagram'dan kelgan lidlar şu yerga tuşadi",
+  no_answer: "Javob bermaganlarni şu yerga sudrang",
+  thinking: "Öylab körayotganlar — sabab va aloqa sanasi bilan",
+  in_progress: "Rozi bölganlar — buyurtma yozilgan lidlar",
+  lost: 'Töğri kelmaganlar — sabab bilan',
+}
+
+type Period = 'all' | 'today' | 'week' | 'month' | 'custom'
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'all', label: 'Hamma vaqt' },
+  { value: 'today', label: 'Bugun' },
+  { value: 'week', label: 'Oxirgi 7 kun' },
+  { value: 'month', label: 'Oxirgi 30 kun' },
+  { value: 'custom', label: 'Oraliqni tanlaş' },
+]
+
+const tashkentDay = (d: Date | string | number) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' })
+const tashkentToday = () => tashkentDay(new Date())
+const plusDays = (n: number) => tashkentDay(new Date(Date.now() + n * 86_400_000))
+const fmtPhone = (p: string) => p.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4')
+const fmtDate = (d: string) => d.split('-').reverse().join('.')
+const leadTitle = (l: Lead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || '—')
+/** Sörov qisqaça (L8): "Ertak · A5 · 200 nusxa · ~3 000 000 söm" */
+function requestLine(r: Lead['request']) {
+  const parts: string[] = []
+  if (r?.book_type) parts.push(String(r.book_type))
+  if (r?.format) parts.push(String(r.format))
+  if (r?.copies) parts.push(`${formatNumber(r.copies)} nusxa`)
+  if (r?.amount) parts.push(`~${formatNumber(r.amount)} söm`)
+  return parts.join(' · ')
+}
+/** Aloqadan keyingi natija tugmalari (L5) — bosqiç bilan bir xil */
+const OUTCOMES: { stage: LeadStage; label: string }[] = [
+  { stage: 'no_answer', label: 'Kötarmadi' },
+  { stage: 'thinking', label: 'Öylab köradi' },
+  { stage: 'in_progress', label: 'Jarayon' },
+  { stage: 'lost', label: 'Bekor' },
+]
+/** "Natija kutilmoqda" — aloqa tugmasi bosilgan, lekin natija hali belgilanmagan lidlar (şu kompyuterda, 12 soat) */
+const AWAIT_KEY = 'leads.awaiting'
+function readAwaiting(): Record<string, number> {
+  try {
+    const o = JSON.parse(localStorage.getItem(AWAIT_KEY) || '{}') as Record<string, unknown>
+    const now = Date.now()
+    return Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => typeof e[1] === 'number' && now - e[1] < 12 * 3600_000))
+  } catch { return {} }
+}
+/** Kompyuterda `tel:` hech narsa qilmaydi — menejer raqamni körib, öz telefonidan qönğiroq qiladi (egasi, 28.11) */
+const isTouchPhone = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+function ago(iso: string, now: number) {
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000))
+  if (m < 1) return 'hozirgina'
+  if (m < 60) return `${m} daq.`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} soat`
+  return `${Math.round(h / 24)} kun`
+}
+const stamp = (iso: string) => formatDayTime(iso)
+/** Raqamni nusxalaş — natija bildirişnomada (oldin hech qanday javob yöq edi) */
+function copyText(text: string, done = 'Raqam nusxalandi') {
+  if (!navigator.clipboard) { showToast("Nusxalab bölmadi — raqamni qölda belgilang"); return }
+  navigator.clipboard.writeText(text).then(() => showToast(done), () => showToast("Nusxalab bölmadi — raqamni qölda belgilang"))
+}
+
+/** Muddat vaqti: bugun bo'lsa "14:35", boşqa kun — "01.12, 09:15" */
+function dueClock(due: number, now: number) {
+  const s = stamp(new Date(due).toISOString())
+  return tashkentDay(due) === tashkentDay(now) ? s.slice(-5) : s
+}
+const OBL_TONE = {
+  overdue: 'bg-rose-100 text-rose-700',
+  soon: 'bg-amber-100 text-amber-800',
+  ok: 'bg-slate-100 text-slate-600',
+} as const
+/** Majburiyat (nazorat, 1-bosqiç): "Aloqa va natija — 14:35 gaça" / "… — 25 daq. kechikdi" */
+function ObligationChip({ o, now, big }: { o: Obligation; now: number; big?: boolean }) {
+  const s = obligationState(o, now)
+  const left = o.due - now
+  return (
+    <span title={`Muddat: ${stamp(new Date(o.due).toISOString())} (ish vaqti bo'yiça)`}
+      className={cn('inline-flex items-center gap-1 rounded-md font-medium tabular-nums', OBL_TONE[s], big ? 'px-2 py-1 text-xs' : 'px-1.5 py-0.5 text-2xs')}>
+      <CalendarClock className={big ? 'w-3.5 h-3.5' : 'w-3 h-3'} aria-hidden="true" />
+      {o.label} — {s === 'overdue' ? `${durationText(left)} kechikdi` : `${dueClock(o.due, now)} gaça${s === 'soon' ? `, ${durationText(left)} qoldi` : ''}`}
+    </span>
+  )
+}
+
+async function api(body: Record<string, unknown>): Promise<string | null> {
+  try {
+    const r = await fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const j = await r.json().catch(() => ({}))
+    return r.ok ? null : j?.error || `Xato (${r.status})`
+  } catch (e: any) {
+    return e?.message || 'Tarmoq xatosi'
+  }
+}
+
+/** Yangilanişda o'zgarmagan lid — eski obyekt (memo qilingan kartasi qayta çizilmaydi) */
+function shareUnchanged(prev: Lead[] | null, next: Lead[]): Lead[] {
+  if (!prev) return next
+  const old = new Map(prev.map((l) => [l.id, l]))
+  return next.map((l) => {
+    const p = old.get(l.id)
+    return p && JSON.stringify(p) === JSON.stringify(l) ? p : l
+  })
+}
+
+export function LeadsBoard() {
+  const [leads, setLeads] = useState<Lead[] | null>(null)
+  const [reasons, setReasons] = useState<Reason[]>([])
+  const [managers, setManagers] = useState<Manager[]>([])
+  const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'factory' | 'uv'; uv?: boolean }>({ id: null, all: false })
+  // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
+  const [crmLine, setCrmLine] = usePersistentState<'factory' | 'uv'>('leads.line', 'factory',
+    (v): v is 'factory' | 'uv' => v === 'factory' || v === 'uv')
+  const isUvUser = (useDashboardUser()?.role || '').toLowerCase() === 'uv'
+  const isAdminCrm = me.all && !me.uv && !isUvUser
+  const [archived, setArchived] = useState(false)
+  const [loadErr, setLoadErr] = useState('')
+  // Filtrlar
+  const [q, setQ] = useState('')
+  // Filtrlar eslab qolinadi (qidiruv matni — yöq)
+  const [fManager, setFManager] = usePersistentState('leads.manager', '')
+  const [fSource, setFSource] = usePersistentState('leads.source', '')
+  const [fReason, setFReason] = usePersistentState('leads.reason', '')
+  const [period, setPeriod] = usePersistentState<Period>('leads.period', 'all')
+  const [range, setRange] = useState<{ from: string; to: string }>(() => ({ from: plusDays(-6), to: tashkentToday() }))
+  const [onlyOverdue, setOnlyOverdue] = usePersistentState('leads.overdue', false)
+  // Oynalar
+  const [moving, setMoving] = useState<{ lead: Lead; to: LeadStage } | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  // Har daqiqada: "15 daqiqa", "bugun", "muddati o'tgan" belgilari yangilansin
+  const [now, setNow] = useState(() => Date.now())
+  // Birinçi yuklanişdagi lidlar — ular "kelib tuşiş" harakatisiz körinadi
+  const seenRef = useRef<Set<string> | null>(null)
+  const [arrived, setArrived] = useState<Set<string>>(new Set())
+
+  const load = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams()
+      if (archived) qs.set('archived', '1')
+      if (crmLine === 'uv') qs.set('line', 'uv')
+      const r = await fetch(`/api/leads${qs.size ? `?${qs}` : ''}`, { cache: 'no-store' })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
+      const list = j.leads as Lead[]
+      if (seenRef.current) {
+        const fresh = list.filter((l) => !seenRef.current!.has(l.id)).map((l) => l.id)
+        if (fresh.length) setArrived(new Set(fresh))
+      }
+      seenRef.current = new Set(list.map((l) => l.id))
+      setLeads((prev) => shareUnchanged(prev, list))
+      setReasons(j.reasons)
+      setManagers(j.managers)
+      setMe(j.me)
+      setLoadErr('')
+    } catch (e: any) {
+      setLoadErr(e?.message || 'Yuklanmadi')
+    }
+  }, [archived, crmLine])
+
+  useEffect(() => { seenRef.current = null; setLeads(null); void load() }, [load])
+  useEffect(() => {
+    const supabase = createClient()
+    let t: ReturnType<typeof setTimeout> | null = null
+    const ch = supabase.channel('crm_leads')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => {
+        if (t) clearTimeout(t)
+        t = setTimeout(() => void load(), 600)
+      })
+      .subscribe()
+    return () => { if (t) clearTimeout(t); supabase.removeChannel(ch) }
+  }, [load])
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(i) }, [])
+
+  const today = tashkentDay(now)
+  const sources = useMemo(() => Array.from(new Set((leads || []).map((l) => l.source))).sort(), [leads])
+  const [pFrom, pTo] = useMemo((): [string, string] => {
+    if (period === 'today') return [today, today]
+    if (period === 'week') return [tashkentDay(now - 6 * 86_400_000), today]
+    if (period === 'month') return [tashkentDay(now - 29 * 86_400_000), today]
+    if (period === 'custom') return [range.from, range.to]
+    return ['', '']
+  }, [period, range, today, now])
+
+  // Bugungi ishlar (nazorat, 1-bosqiç): barcha majburiyatlar — muddati bugun ish oxirigaça yoki ötib ketgan, eng şoşilinçi tepada.
+  // Menejerda — o'zining va biriktirilmaganlar (server şularni beradi), adminda — hammasi, mas'ul ismi bilan
+  const tasks = useMemo(() => {
+    if (archived) return []
+    const end = workDayEnd(today)
+    return (leads || []).flatMap((l) => leadObligations(l, now).map((o) => ({ l, o })))
+      .filter((t) => t.o.due <= end).sort((a, b) => a.o.due - b.o.due)
+  }, [leads, now, today, archived])
+  const overdueIds = useMemo(() => new Set(tasks.filter((t) => obligationState(t.o, now) === 'overdue').map((t) => t.l.id)), [tasks, now])
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase().replace(/^[@+]/, '').replace(/\s/g, '')
+    return (leads || []).filter((l) => {
+      if (fManager && (l.assigned_to || '') !== fManager) return false
+      if (fSource && l.source !== fSource) return false
+      if (fReason && l.reason_id !== fReason) return false
+      if (pFrom) {
+        const day = tashkentDay(l.created_at)
+        if (day < pFrom || day > pTo) return false
+      }
+      if (onlyOverdue && !overdueIds.has(l.id)) return false
+      if (!s) return true
+      return [l.phone, l.telegram, l.instagram, l.contact_raw, l.first_message, l.client_label, ...(l.messages || []).map((m) => m.text)]
+        .some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))
+    })
+  }, [leads, q, fManager, fSource, fReason, pFrom, pTo, onlyOverdue, overdueIds])
+  const byStage = useMemo(() => {
+    const m = Object.fromEntries(LEAD_STAGES.map((s) => [s, [] as Lead[]])) as Record<LeadStage, Lead[]>
+    for (const l of filtered) m[l.stage]?.push(l)
+    return m
+  }, [filtered])
+
+  const waitingNew = useMemo(() => (leads || []).filter((l) => l.stage === 'new' && !l.first_contact_at).length, [leads])
+
+  // Sichqoncha — faqat çap tugma; barmoq — kechikish bilan (telefonda ustunni surish kartani sudrab ketmasin, L3)
+  const sensors = useSensors(useSensor(LeftMouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }))
+
+  // Taxta balandligi = oynaning taxtadan pastdagi qismi: sahifa aylanmaydi, ustunlar öz içida aylanadi (L16).
+  // Tepadagi panel (filtrlar, "Bugun boğlaniş kerak") özgarsa ham qayta hisoblanadi
+  const pageRootRef = useRef<HTMLDivElement>(null)
+  const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null)
+  const [boardHeight, setBoardHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (!boardEl) return
+    const measure = () => {
+      const r = boardEl.getBoundingClientRect()
+      const top = r.top + window.scrollY
+      const root = pageRootRef.current
+      const below = root ? Math.max(0, root.getBoundingClientRect().bottom - r.bottom) : 16
+      const minH = window.innerWidth < 640 ? 320 : 360
+      const h = Math.max(minH, Math.floor(window.innerHeight - top - below))
+      setBoardHeight((prev) => (prev === h ? prev : h))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (pageRootRef.current) ro.observe(pageRootRef.current)
+    window.addEventListener('resize', measure)
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
+  }, [boardEl])
+
+  // Kartalarga barqaror funksiyalar (memo buzilmasin)
+  const leadsRef = useRef(leads)
+  leadsRef.current = leads
+  // Aloqa tugmasi bosilgan, natija hali yöq lidlar (L5) — kartada "Natija qanday?" qatori
+  const [awaiting, setAwaiting] = useState<Record<string, number>>({})
+  useEffect(() => { setAwaiting(readAwaiting()) }, [])
+  const setAwait = useCallback((id: string, on: boolean) => {
+    setAwaiting((a) => {
+      if (on === Boolean(a[id])) return a
+      const next = { ...a }
+      if (on) next[id] = Date.now(); else delete next[id]
+      try { localStorage.setItem(AWAIT_KEY, JSON.stringify(next)) } catch { /* jim */ }
+      return next
+    })
+  }, [])
+  /** Aloqa: tarixga yoziladi va natija sörovi oçiladi. Kompyuterda "Qönğiroq" raqamni nusxalaydi (L2) */
+  const contact = useCallback((l: Lead, via: 'phone' | 'telegram' | 'instagram', e?: React.MouseEvent) => {
+    if (via === 'phone' && l.phone && !isTouchPhone()) {
+      e?.preventDefault()
+      copyText(l.phone, `${fmtPhone(l.phone)} — nusxalandi. Telefoningizdan qönğiroq qiling`)
+    }
+    logContact(l.id, via)
+    setAwait(l.id, true)
+  }, [setAwait])
+
+  const doMove = useCallback(async (lead: Lead, to: LeadStage, extra: Record<string, unknown>) => {
+    const prev = leadsRef.current
+    const counted = to === 'no_answer' && attemptCounts(lead.last_attempt_at)
+    setLeads((ls) => (ls || []).map((l) => (l.id === lead.id ? { ...l, stage: to, attempts: counted ? l.attempts + 1 : l.attempts } : l)))
+    const err = await api({ action: 'move', id: lead.id, toStage: to, ...extra })
+    if (err) { setLeads(prev); void alertDialog({ title: "Köçirib bölmadi", message: err, tone: 'error' }); return false }
+    setAwait(lead.id, false)
+    void load()
+    // Xato köçiriş (tasodifiy sudraş ham) 10 soniya içida qaytariladi: bosqiç, urinişlar soni, sabab, sana (L10)
+    const snap = { stage: lead.stage, attempts: lead.attempts, last_attempt_at: lead.last_attempt_at, reason_id: lead.reason_id,
+      reason_note: lead.reason_note, next_contact_at: lead.next_contact_at, first_contact_at: lead.first_contact_at }
+    showUndoToast({
+      message: `${leadTitle(lead)} → ${LEAD_STAGE_LABELS[to]}`,
+      onUndo: async () => { const e = await api({ action: 'undo_move', id: lead.id, prev: snap }); void load(); return e },
+    })
+    return true
+  }, [load, setAwait])
+  const requestMove = useCallback((lead: Lead, to: LeadStage) => {
+    // "Kötarmadi" qayta bosilsa — yana bitta uriniş (bosqiç özgarmaydi)
+    // "Kötarmadi" — yana bitta uriniş; "Öylab köraman" — aloqadan keyin yangi sana (qayta aloqa majburiyati yopiladi)
+    if (lead.stage === to && to !== 'no_answer' && to !== 'thinking') return
+    // Urinişlar orasida kamida 2 soat (nazorat): sanoqni bir daqiqada töldirib bo'lmaydi
+    if (lead.stage === 'no_answer' && to === 'no_answer' && !attemptCounts(lead.last_attempt_at)) {
+      showToast(`Keyingi uriniş ${LEAD_RULES.minAttemptGapHours} soatdan keyin sanaladi (oxirgisi ${stamp(lead.last_attempt_at!)})`)
+      return
+    }
+    // Sabab/sana kerak bo'lgan bosqiçlar va Jarayon — oyna; qolgani darhol
+    if (to === 'thinking' || to === 'lost' || to === 'in_progress') { setMoving({ lead, to }); return }
+    void doMove(lead, to, {})
+  }, [doMove])
+  const onDragEnd = useCallback((e: DragEndEvent) => {
+    const lead = (leadsRef.current || []).find((l) => l.id === e.active.id)
+    const to = e.over?.id as LeadStage | undefined
+    // Öz ustuniga qaytib tuşsa — hech narsa (urinişlar soni oşib ketmasin)
+    if (lead && to && to !== lead.stage && (LEAD_STAGES as readonly string[]).includes(to)) requestMove(lead, to)
+  }, [requestMove])
+  /** Arxivga (qölda, asosan "Bekor" lidlar — L13), 10 soniya qaytariş bilan */
+  const archiveLead = useCallback(async (l: Lead, back = false) => {
+    const err = await api({ action: back ? 'unarchive' : 'archive', id: l.id })
+    if (err) { void alertDialog({ title: back ? 'Arxivdan qaytmadi' : 'Arxivga ötmadi', message: err, tone: 'error' }); return }
+    setOpenId(null)
+    void load()
+    if (back) { showToast(`${leadTitle(l)} — arxivdan qaytarildi`); return }
+    showUndoToast({
+      message: `${leadTitle(l)} — arxivga ötkazildi`,
+      onUndo: async () => { const e = await api({ action: 'unarchive', id: l.id }); void load(); return e },
+    })
+  }, [load])
+
+  /** Lidni butunlay öçiriş — qaytarib bo'lmaydi, shuning uçun aniq tasdiq (nima öçadi va qaytmasligi) */
+  const deleteLead = useCallback(async (l: Lead) => {
+    if (l.order) { void alertDialog({ title: "Öçirib bo'lmaydi", message: `Bu lidga ${l.order.order_number} buyurtmasi boğlangan. Kerak bo'lmasa arxivga ötkazing.`, tone: 'warning' }); return }
+    const ok = await confirmDialog({
+      title: `${leadTitle(l)} — lidni öçiriş`,
+      message: "Lid, uning aloqa tarixi va izohlari butunlay öçiriladi. Buni qaytarib bo'lmaydi. Faqat keraksiz yoki spam lidlarni öçiring — qolganini arxivga ötkazing.",
+      tone: 'danger', confirmLabel: 'Öçiriş', cancelLabel: 'Bekor qiliş',
+    })
+    if (!ok) return
+    const err = await api({ action: 'delete', id: l.id })
+    if (err) { void alertDialog({ title: 'Öçirilmadi', message: err, tone: 'error' }); return }
+    setOpenId((cur) => (cur === l.id ? null : cur))
+    setAwait(l.id, false)
+    void load()
+    showToast(`${leadTitle(l)} — lid öçirildi`)
+  }, [load, setAwait])
+
+  // Oçiq lid manzilda (L11): /leads?lead=<id> — yangilansa ham, bildirişnomadan kelsa ham öşa lid oçiladi
+  const searchParams = useSearchParams()
+  const urlLead = searchParams.get('lead')
+  useEffect(() => { if (urlLead) setOpenId(urlLead) }, [urlLead])
+  const firstUrlSync = useRef(true)
+  useEffect(() => {
+    // Birinçi çizişda openId hali URL'dan olinmagan — manzildagi ?lead= öçirib yuborilmasin
+    if (firstUrlSync.current) { firstUrlSync.current = false; if (!openId) return }
+    const want = openId ? `?lead=${openId}` : ''
+    if (window.location.search !== want) window.history.replaceState(null, '', `${window.location.pathname}${want}`)
+  }, [openId])
+
+  const openLead = (leads || []).find((l) => l.id === openId) || null
+  const openAdd = useCallback(() => setAdding(true), [])
+  // Klaviatura: "+" (asosiy qator yoki raqamlar paneli) — yangi lid (Mijozlar sahifasidagi kabi).
+  // Matn yozilayotganda, ochiq oyna/menyu bo'lsa yoki Ctrl/Alt bilan (masshtab) bosilsa — ishlamaydi.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '+' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return
+      const t = e.target instanceof HTMLElement ? e.target : null
+      if (t?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
+      e.preventDefault()
+      setAdding(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const hasFilters = !!(q || fManager || fSource || fReason || period !== 'all' || onlyOverdue)
+  const resetFilters = () => { setQ(''); setFManager(''); setFSource(''); setFReason(''); setPeriod('all'); setOnlyOverdue(false) }
+
+  return (
+    <MotionProvider>
+    <div ref={pageRootRef} className="p-4 sm:p-6 space-y-4">
+      {/* Sarlavha: nima kutilyapti — menejer birinçi navbatda şuni körsin */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 flex items-center gap-2">
+            CRM
+            {me.line === 'uv' && <span className="rounded-md bg-fuchsia-100 px-2 py-0.5 text-sm font-bold text-fuchsia-800">UV</span>}
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {leads === null ? 'Yuklanmoqda…' : archived ? `Arxivda ${filtered.length} ta lid` : (
+              <>
+                {waitingNew > 0 ? <span className="font-medium text-sky-700">{waitingNew} ta lid qönğiroqni kutyapti</span> : 'Hamma yangi lidlar bilan boğlanilgan'}
+                {overdueIds.size > 0 && <>, <span className="font-medium text-rose-700">{overdueIds.size} ta lidda muddat ötgan</span></>}
+                {!me.all && <span className="text-slate-400"> (faqat sizga biriktirilganlar)</span>}
+                {me.line === 'uv' && <span className="text-slate-400"> · UV Instagram profilidan kelgan lidlar</span>}
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {/* Zavod / UV CRM — admin (2026-12-07). UV lidlari zavod menejerlariga körinmaydi */}
+          {isAdminCrm && (
+            <div role="radiogroup" aria-label="CRM" className="inline-flex rounded-xl border border-slate-200 bg-white/70 p-0.5">
+              {([['factory', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => (
+                <button key={k} type="button" role="radio" aria-checked={crmLine === k} onClick={() => setCrmLine(k)}
+                  className={cn('h-9 px-3 rounded-lg text-sm font-medium transition-colors',
+                    crmLine === k ? (k === 'uv' ? 'bg-fuchsia-600 text-white' : 'bg-slate-900 text-white') : 'text-slate-600 hover:text-slate-900')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {/* Instagram natijasi (admin): bot suhbatlari, qoldirilgan raqamlar, eslatma, buyurtmalar */}
+          {isAdminCrm && me.line !== 'uv' && (
+            <Link href="/leads/instagram" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
+              <InstagramLogo className="w-4 h-4" /> Natija
+            </Link>
+          )}
+          {/* Nazorat (4-bosqiç): admin — menejerlar hisoboti va jarimalar; menejer — öz natijasi */}
+          {!isUvUser && me.line !== 'uv' && <Link href="/leads/nazorat" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
+            <ShieldCheck className="w-4 h-4" aria-hidden="true" /> {me.all ? 'Nazorat' : 'Mening natijam'}
+          </Link>}
+          <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
+            className={cn('h-10 px-3.5 rounded-xl border text-sm font-medium inline-flex items-center gap-1.5 transition-colors',
+              archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white')}>
+            <Archive className="w-4 h-4" aria-hidden="true" /> Arxiv
+          </button>
+          <button type="button" onClick={() => setAdding(true)} title="Lid qöşiş (+)" aria-keyshortcuts="+"
+            className="h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Lid qöşiş
+          </button>
+        </div>
+      </div>
+
+      {/* Filtrlar — bitta shisha panel */}
+      <div className="rounded-2xl border bg-white shadow-sm p-2.5 flex flex-wrap items-center gap-2">
+        <label className="relative flex-1 min-w-[220px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Telefon, @username yoki xabar matni"
+            aria-label="Qidiriş" className="h-10 w-full pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none" />
+        </label>
+        {isAdminCrm && (
+          <SelectMenu value={fManager} onChange={setFManager} ariaLabel="Menejer" className="h-10 min-w-[170px]"
+            options={[{ value: '', label: 'Hamma menejerlar' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
+        )}
+        <SelectMenu value={fSource} onChange={setFSource} ariaLabel="Manba" className="h-10 min-w-[150px]"
+          options={[{ value: '', label: 'Hamma manbalar' }, ...sources.map((s) => ({ value: s, label: s }))]} />
+        <SelectMenu value={fReason} onChange={setFReason} ariaLabel="Sabab" className="h-10 min-w-[170px]"
+          options={[{ value: '', label: 'Hamma sabablar' }, ...reasons.map((r) => ({ value: r.id, label: `${r.kind === 'lost' ? 'Bekor' : 'Öylab'}: ${r.label}` }))]} />
+        <SelectMenu value={period} onChange={setPeriod} ariaLabel="Davr" className="h-10 min-w-[150px]" options={PERIODS} />
+        {period === 'custom' && <DateRangePicker from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />}
+        <button type="button" onClick={() => setOnlyOverdue((v) => !v)} aria-pressed={onlyOverdue}
+          className={cn('h-10 px-3 rounded-lg border text-sm font-medium inline-flex items-center gap-1.5 transition-colors',
+            onlyOverdue ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50')}>
+          <CalendarClock className="w-4 h-4" aria-hidden="true" /> Muddati ötgan
+        </button>
+        {hasFilters && (
+          <button type="button" onClick={resetFilters} className="h-10 px-2.5 rounded-lg text-sm text-slate-500 hover:text-slate-900">Tozalaş</button>
+        )}
+      </div>
+
+      {loadErr && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+          <span>Lidlar yuklanmadi: {loadErr}</span>
+          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 font-medium"><RefreshCw className="w-4 h-4" aria-hidden="true" /> Qayta uriniş</button>
+        </div>
+      )}
+
+      {/* Bugun qayta bog'laniş kerak bo'lganlar — eng muhim ro'yxat, bitta bosişda lid oçiladi */}
+      {!archived && tasks.length > 0 && (
+        <section aria-label="Bugungi ishlar" className="relative overflow-hidden rounded-2xl border bg-white shadow-sm pl-4 pr-3 py-3">
+          <span className={cn('absolute inset-y-0 left-0 w-1', overdueIds.size ? 'bg-rose-500' : 'bg-amber-400')} aria-hidden="true" />
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <CalendarClock className="w-4 h-4" aria-hidden="true" /> {me.all ? 'Bugungi ishlar' : 'Mening bugungi ishlarim'}
+            <span className="font-normal text-slate-500 tabular-nums">· {tasks.length} ta{overdueIds.size ? `, ${overdueIds.size} ta lidda kechikiş` : ''}</span>
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-2 max-h-[5.5rem] overflow-y-auto">
+            {tasks.map(({ l, o }) => {
+              const s = obligationState(o, now)
+              return (
+                <li key={`${l.id}:${o.kind}`}>
+                  <button type="button" onClick={() => setOpenId(l.id)} title={`Muddat: ${stamp(new Date(o.due).toISOString())}`}
+                    className={cn('h-8 px-2.5 rounded-lg text-xs font-medium border tabular-nums transition-colors',
+                      s === 'overdue' ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                        : s === 'soon' ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100')}>
+                    {leadTitle(l)} · {o.label} · {s === 'overdue' ? `${durationText(o.due - now)} kechikdi` : dueClock(o.due, now)}
+                    {me.all && <span className="opacity-60"> · {l.assignee?.full_name || "mas'ul yöq"}</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {leads === null ? (
+        <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label="Yuklanmoqda">
+          {LEAD_STAGES.map((s) => (
+            <div key={s} className={cn('w-[288px] shrink-0 h-[360px] rounded-2xl kanban-glass-col animate-pulse', COLUMN_STYLE[s].tint)} />
+          ))}
+        </div>
+      ) : (
+        <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+          <div ref={setBoardEl} style={boardHeight ? { height: boardHeight } : undefined}
+            className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x min-h-[320px]">
+            {LEAD_STAGES.map((stage) => (
+              <Column key={stage} stage={stage} leads={byStage[stage]} today={today} now={now} arrived={arrived}
+                showAssignee={me.all} onOpen={setOpenId} onMove={requestMove} readOnly={archived} filtered={hasFilters}
+                awaiting={awaiting} onContact={contact} onDismissAwait={setAwait} onArchive={archiveLead} onDelete={deleteLead}
+                onAdd={stage === 'new' && !archived ? openAdd : undefined} />
+            ))}
+          </div>
+        </DndContext>
+      )}
+
+      {moving && (
+        <MoveDialog lead={moving.lead} to={moving.to} reasons={reasons.filter((r) => r.kind === (moving.to === 'lost' ? 'lost' : 'thinking') && r.active)}
+          onClose={() => setMoving(null)}
+          onSubmit={async (extra) => { const ok = await doMove(moving.lead, moving.to, extra); if (ok) setMoving(null); return ok }} />
+      )}
+      {openLead && (
+        <LeadDetail key={openLead.id} lead={openLead} managers={managers} canAssign={isAdminCrm} onClose={() => setOpenId(null)} onChanged={() => void load()}
+          onMove={(to) => requestMove(openLead, to)} awaiting={Boolean(awaiting[openLead.id])} onContact={contact}
+          onDismissAwait={setAwait} onArchive={archiveLead} />
+      )}
+      {adding && <AddLeadDialog line={me.line === 'uv' ? 'uv' : 'factory'} onClose={() => setAdding(false)} onDone={(id, existing) => {
+        setAdding(false)
+        void load()
+        // Şu kontakt bilan lid allaqaçon bor (L4) — ikkinçi karta oçilmaydi, borini körsatamiz
+        if (existing) { setArchived(false); setOpenId(id); showToast('Bu lid allaqaçon bor — öşa karta oçildi') }
+      }} />}
+    </div>
+    </MotionProvider>
+  )
+}
+
+type CardActions = {
+  onOpen: (id: string) => void; onMove: (l: Lead, to: LeadStage) => void
+  onContact: (l: Lead, via: 'phone' | 'telegram' | 'instagram', e?: React.MouseEvent) => void
+  onDismissAwait: (id: string, on: boolean) => void
+  onArchive: (l: Lead, back?: boolean) => void
+  /** Butunlay öçiriş (tasdiq bilan) — öng tugma menyusidan */
+  onDelete: (l: Lead) => void
+}
+const Column = memo(function Column({ stage, leads, today, now, arrived, showAssignee, onOpen, onMove, readOnly, filtered, onAdd, awaiting, onContact, onDismissAwait, onArchive, onDelete }: CardActions & {
+  stage: LeadStage; leads: Lead[]; today: string; now: number; arrived: Set<string>; showAssignee: boolean; readOnly: boolean; filtered: boolean
+  awaiting: Record<string, number>
+  /** "Yangi so'rov" ustunida: qo'lda lid qo'shish — saqlangan lid shu ustunga tushadi */
+  onAdd?: () => void
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: stage, disabled: readOnly })
+  const st = COLUMN_STYLE[stage]
+  // Bo'sh ustun — tor tik chiziq (L15): kiçik ekranda (MacBook) taxta eni behuda band bo'lmaydi. Karta unga ham tashlanadi
+  if (leads.length === 0) {
+    return (
+      <section ref={setNodeRef} aria-label={`${LEAD_STAGE_LABELS[stage]}: böş`} title={filtered ? 'Filtrga mos lid yöq' : EMPTY_HINT[stage]}
+        className={cn('kanban-glass-col flex-none w-14 min-h-0 rounded-2xl py-3 flex flex-col items-center gap-3 transition-[box-shadow] duration-150', st.tint,
+          isOver && 'ring-2 ring-blue-400 ring-offset-1')}>
+        <span className="bg-white/70 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center ring-1 ring-white/80 text-slate-500 tabular-nums" aria-hidden="true">0</span>
+        {onAdd && (
+          <button type="button" onClick={onAdd} title="Yangi lid qöşiş" aria-label="Yangi lid qöşiş"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-full bg-white/70 ring-1 ring-white/80 text-slate-700 hover:bg-white transition-colors">
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
+        <h2 className={cn('flex items-center gap-2 text-sm font-bold whitespace-nowrap [writing-mode:vertical-rl] rotate-180', st.head)}>
+          <span className={cn('w-2 h-2 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[stage]}
+        </h2>
+      </section>
+    )
+  }
+  return (
+    <section ref={setNodeRef} aria-label={LEAD_STAGE_LABELS[stage]}
+      className={cn('kanban-glass-col flex-1 min-w-[240px] max-w-[360px] min-h-0 snap-start rounded-2xl p-2.5 flex flex-col transition-[box-shadow] duration-150', st.tint,
+        isOver && 'ring-2 ring-blue-400 ring-offset-1')}>
+      <header className="flex items-center justify-between gap-2 px-1 pb-2.5">
+        <h2 className={cn('flex items-center gap-2 text-sm font-bold', st.head)}>
+          <span className={cn('w-2 h-2 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[stage]}
+        </h2>
+        <span className="flex items-center gap-1.5">
+          {onAdd && (
+            <button type="button" onClick={onAdd} title="Yangi lid qöşiş" aria-label="Yangi lid qöşiş"
+              className="h-6 w-6 inline-flex items-center justify-center rounded-full bg-white/70 ring-1 ring-white/80 text-slate-700 hover:bg-white transition-colors">
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <span className="bg-white/70 px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ring-1 ring-white/80 text-slate-700" aria-label={`${leads.length} ta lid`}>{leads.length}</span>
+        </span>
+      </header>
+      {/* Ustun öz içida aylanadi: sahifa çözilmaydi, xira yuza kiçik qoladi.
+          overscroll-Y-contain: faqat tik aylanish ushlanadi — trackpad'da yonga surish taxtaga ötadi (oldin overscroll-contain
+          ikkala yönalişni ham yutib, MacBook'da taxtani surib bo'lmasdi) */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain space-y-2 -mr-1 pr-1">
+        {leads.map((l) => (
+          <LeadCard key={l.id} lead={l} today={today} now={now} fresh={arrived.has(l.id)} showAssignee={showAssignee} onOpen={onOpen} onMove={onMove} readOnly={readOnly}
+            awaiting={Boolean(awaiting[l.id])} onContact={onContact} onDismissAwait={onDismissAwait} onArchive={onArchive} onDelete={onDelete} />
+        ))}
+      </div>
+    </section>
+  )
+})
+
+/** ManyChat sahifasi (Book Factory Poligrafiya) — Instagram kontaktining ManyChat'dagi suhbati shu manzilda */
+const MANYCHAT_PAGE = 'fb584419868088718'
+/**
+ * Instagram havolasi: username bo'lsa — profil; bo'lmasa (Instagram ko'p yangi mijozning username'ini ManyChat'ga
+ * bermaydi — 2026-11-28 tekshirildi, ManyChat'da ham null) — ManyChat'dagi shu mijoz bilan suhbat (yozishma, ovoz, rasm)
+ */
+const instagramLink = (l: Lead) => (l.instagram ? `https://instagram.com/${l.instagram}`
+  : l.manychat_contact_id ? `https://app.manychat.com/${MANYCHAT_PAGE}/chat/${l.manychat_contact_id}` : null)
+function contactActions(l: Lead) {
+  return {
+    tel: l.phone ? `tel:${l.phone}` : null,
+    tg: l.telegram ? `https://t.me/${l.telegram}` : l.phone ? `https://t.me/${l.phone}` : null,
+    ig: instagramLink(l),
+  }
+}
+const logContact = (id: string, via: string) => { void api({ action: 'contact', id, via }) }
+
+/** "Natija qanday?" — aloqadan keyin bir bosişda bosqiç (L5). Bloklamaydi: yopib qöysa ham böladi */
+function OutcomeRow({ lead: l, onMove, onDismiss, big }: { lead: Lead; onMove: (l: Lead, to: LeadStage) => void; onDismiss: () => void; big?: boolean }) {
+  return (
+    <div className="mt-2 rounded-lg bg-amber-50 ring-1 ring-amber-200 p-1.5" role="group" aria-label="Aloqa natijasi">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <p className={cn('font-semibold text-amber-900', big ? 'text-sm' : 'text-xs')}>Natija qanday?</p>
+        <button type="button" onClick={onDismiss} aria-label="Natija sörovini yopiş" title="Keyinroq"
+          className="h-6 w-6 inline-flex items-center justify-center rounded-md text-amber-800/70 hover:bg-amber-100"><X className="w-3.5 h-3.5" aria-hidden="true" /></button>
+      </div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {OUTCOMES.filter((o) => o.stage !== l.stage || o.stage === 'no_answer' || o.stage === 'thinking').map((o) => (
+          <button key={o.stage} type="button" onClick={() => onMove(l, o.stage)}
+            className={cn('grow rounded-md bg-white ring-1 ring-slate-200 hover:bg-slate-50 font-medium text-slate-800 inline-flex items-center justify-center gap-1.5 px-2 whitespace-nowrap transition-colors',
+              big ? 'h-10 text-sm' : 'h-8 text-xs')}>
+            <span className={cn('w-2 h-2 rounded-full shrink-0', COLUMN_STYLE[o.stage].dot)} aria-hidden="true" />{o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssignee, onOpen, onMove, readOnly, awaiting, onContact, onDismissAwait, onArchive, onDelete }: CardActions & {
+  lead: Lead; today: string; now: number; fresh: boolean; showAssignee: boolean; readOnly: boolean; awaiting: boolean
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: l.id, disabled: readOnly })
+  // Bosqiç menyusi — body'ga portal (L1): karta içida bo'lsa umumiy "shisha panel" qoidasi (globals.css) unga
+  // position: relative berib, kartani 2 barobar çözib, "Qönğiroq"ni siqib qöyardi; ustun overflow'i ham kesardi
+  const [menu, setMenu] = useState<{ left: number; top: number; up: boolean } | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    const close = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!menuRef.current?.contains(t) && !popRef.current?.contains(t)) setMenu(null)
+    }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null) }
+    // Ustun yoki sahifa aylansa menyu tugmadan ajralib qolmasin — yopiladi
+    const off = (e: Event) => { if (!popRef.current?.contains(e.target as Node)) setMenu(null) }
+    const offResize = () => setMenu(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    window.addEventListener('scroll', off, true)
+    window.addEventListener('resize', offResize)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+      window.removeEventListener('scroll', off, true)
+      window.removeEventListener('resize', offResize)
+    }
+  }, [menu])
+  // Öng tugma menyusi: lid haqida qisqa ma'lumot va amallar (oçiş, bosqiç, nusxa, arxiv, öçiriş)
+  const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null)
+  const ctxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!ctx) return
+    const close = (e: MouseEvent) => { if (!ctxRef.current?.contains(e.target as Node)) setCtx(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setCtx(null) }
+    const off = (e: Event) => { if (!ctxRef.current?.contains(e.target as Node)) setCtx(null) }
+    const offResize = () => setCtx(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    window.addEventListener('scroll', off, true)
+    window.addEventListener('resize', offResize)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+      window.removeEventListener('scroll', off, true)
+      window.removeEventListener('resize', offResize)
+    }
+  }, [ctx])
+  const openCtx = (e: React.MouseEvent) => {
+    e.preventDefault()
+    setMenu(null)
+    const W = 288, H = 460
+    setCtx({ x: Math.max(8, Math.min(e.clientX, window.innerWidth - W - 8)), y: Math.max(8, Math.min(e.clientY, window.innerHeight - H - 8)) })
+  }
+  const toggleMenu = () => {
+    if (menu) { setMenu(null); return }
+    const r = menuRef.current?.getBoundingClientRect()
+    if (!r) return
+    const H = (LEAD_STAGES.length - (l.stage === 'lost' ? 0 : 1)) * 37 + 10 // menyu balandligi (bandlar soni bo'yiça)
+    const up = window.innerHeight - r.bottom < H + 12 && r.top > H + 12
+    const W = 224
+    setMenu({ left: Math.max(8, Math.min(window.innerWidth - W - 8, r.right - W)), top: up ? r.top - 6 : r.bottom + 6, up })
+  }
+
+  const a = contactActions(l)
+  // Majburiyatlar (nazorat, 1-bosqiç) — ish vaqti bo'yiça muddat; eng yaqini kartada
+  const obls = readOnly ? [] : leadObligations(l, now)
+  const late = obls.some((o) => obligationState(o, now) === 'overdue')
+  const due = l.stage === 'thinking' && l.next_contact_at ? (l.next_contact_at < today ? 'over' : l.next_contact_at === today ? 'today' : null) : null
+  const stale = l.stage === 'thinking' && now - new Date(l.last_attempt_at || l.first_contact_at || l.created_at).getTime() > LEAD_RULES.staleDays * 86_400_000
+  const urgent = late || due === 'over'
+
+  return (
+    <article ref={setNodeRef} onContextMenu={openCtx}
+      style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
+      className={cn('liquid-glass relative rounded-xl border pl-3.5 pr-2.5 py-2.5 text-sm select-none',
+        isDragging ? 'z-50 shadow-xl cursor-grabbing' : fresh && 'lead-arrive')}>
+      {/* Shoşilinç: 15 daqiqadan oşdi yoki aloqa muddati ötdi — çap tomonda qizil çiziq */}
+      {urgent && <span className="absolute inset-y-2 left-0 w-1 rounded-r bg-rose-500" aria-hidden="true" />}
+      <div {...listeners} {...attributes} role="button" tabIndex={0} aria-label={`${leadTitle(l)} — oçiş`}
+        onClick={() => onOpen(l.id)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(l.id) }}
+        className={cn('outline-none rounded-md focus-visible:ring-2 focus-visible:ring-blue-400', !readOnly && 'cursor-grab')}>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-sm font-semibold tracking-tight text-slate-900 tabular-nums break-all">{leadTitle(l)}</p>
+          {!late && <span className="text-2xs text-slate-400 whitespace-nowrap tabular-nums" title={stamp(l.last_inbound_at)}>{ago(l.last_inbound_at, now)}</span>}
+        </div>
+        {/* Instagram username (egasi: ism örniga) — sarlavha telefon bo'lsa, ostida */}
+        {l.instagram && l.phone && (
+          <p className="mt-0.5 text-xs font-medium text-pink-700 inline-flex items-center gap-1 break-all"><InstagramLogo className="w-3.5 h-3.5 shrink-0" />{l.instagram}</p>
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-2xs">
+          <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 inline-flex items-center gap-1">
+            {/instagram/i.test(l.source) ? <InstagramLogo className="w-3 h-3" /> : /telegram/i.test(l.source) ? <TelegramLogo className="w-3 h-3" /> : null}{l.source}
+          </span>
+          {l.repeat_count > 0 && <span className="px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-800 font-medium">qayta yozdi{l.repeat_count > 1 ? ` ${l.repeat_count} marta` : ''}</span>}
+        </div>
+        {obls.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">{obls.slice(0, 2).map((o) => <ObligationChip key={o.kind} o={o} now={now} />)}</div>
+        )}
+        {requestLine(l.request) && <p className="mt-1.5 text-xs font-medium text-slate-700 break-words">{requestLine(l.request)}</p>}
+        {l.first_message && <p className="mt-1.5 text-xs leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
+        {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}, {l.client_orders} ta buyurtma</p>}
+
+        {l.stage === 'no_answer' && (
+          <p className="mt-1.5 text-xs font-medium text-amber-700 tabular-nums">{l.attempts}-uriniş{l.last_attempt_at ? `, ${stamp(l.last_attempt_at)}` : ''}</p>
+        )}
+        {l.stage === 'thinking' && (
+          <p className={cn('mt-1.5 text-xs', due === 'over' ? 'text-rose-700 font-semibold' : due === 'today' ? 'text-amber-700 font-semibold' : 'text-violet-700')}>
+            {l.reason?.label}{l.next_contact_at ? `, aloqa: ${due === 'today' ? 'bugun' : fmtDate(l.next_contact_at)}` : ''}
+            {stale && ', 30 kundan beri aloqasiz'}
+          </p>
+        )}
+        {l.stage === 'lost' && l.reason && <p className="mt-1.5 text-xs text-slate-500">{l.reason.label}</p>}
+        {l.order && (
+          <p className="mt-1.5 text-xs text-slate-700"><span className="font-semibold tabular-nums">{l.order.order_number}</span>: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>
+        )}
+        {l.stage === 'in_progress' && !l.order && <p className="mt-1.5 text-xs font-medium text-amber-700">Buyurtma hali yozilmagan</p>}
+        {showAssignee && (
+          <p className="mt-1.5 text-2xs text-slate-400 inline-flex items-center gap-1"><UserRound className="w-3 h-3" aria-hidden="true" />{l.assignee?.full_name || 'Biriktirilmagan'}</p>
+        )}
+      </div>
+
+      {l.stage === 'no_answer' && l.attempts >= LEAD_RULES.maxAttempts && !readOnly && (
+        <button type="button" onClick={() => onMove(l, 'lost')}
+          className="mt-2 w-full inline-flex items-center justify-center gap-1.5 h-8 rounded-lg bg-slate-900/5 text-xs font-medium text-slate-700 hover:bg-slate-900/10">
+          <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" /> {l.attempts} marta javob yöq. Bekor qilinsinmi?
+        </button>
+      )}
+
+      {awaiting && !readOnly && <OutcomeRow lead={l} onMove={onMove} onDismiss={() => onDismissAwait(l.id, false)} />}
+
+      {/* Aloqa tugmalari: asosiysi — qönğiroq (kompyuterda — raqamni nusxalaydi, L2) */}
+      <div className="mt-2.5 flex items-center gap-1">
+        {a.tel && (
+          <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)}
+            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition-colors">
+            <Phone className="w-4 h-4 shrink-0" aria-hidden="true" /> Qönğiroq
+          </a>
+        )}
+        {a.tg && (a.tel ? (
+          <IconLink href={a.tg} title="Telegram'da yoziş" tone="sky" onClick={() => onContact(l, 'telegram')}><TelegramLogo className="w-5 h-5" /></IconLink>
+        ) : (
+          <a href={a.tg} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'telegram')}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition-colors">
+            <TelegramLogo className="w-5 h-5 rounded-full ring-1 ring-white/70" /> Telegram'da yoziş
+          </a>
+        ))}
+        {a.ig && (a.tel || a.tg ? (
+          <IconLink href={a.ig} title="Instagram'da oçiş" tone="pink" onClick={() => onContact(l, 'instagram')}><InstagramLogo className="w-5 h-5" /></IconLink>
+        ) : (
+          <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold transition-colors">
+            <InstagramLogo className="w-5 h-5 rounded-md ring-1 ring-white/70" /> Instagram'da oçiş
+          </a>
+        ))}
+        {!readOnly && (
+          <div className="relative" ref={menuRef}>
+            <IconBtn title="Bosqiçga ötkaziş" onClick={toggleMenu} expanded={!!menu}><MoreVertical className="w-4 h-4" aria-hidden="true" /></IconBtn>
+            {menu && createPortal(
+              <div ref={popRef} role="menu" aria-label="Bosqiçga ötkaziş"
+                style={{ position: 'fixed', left: menu.left, top: menu.top, transform: menu.up ? 'translateY(-100%)' : undefined }}
+                className="z-[60] w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                {LEAD_STAGES.filter((s) => s !== l.stage).map((s) => (
+                  <button key={s} role="menuitem" type="button" onClick={() => { setMenu(null); onMove(l, s) }}
+                    className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                    <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[s].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[s]}
+                  </button>
+                ))}
+                {/* Bekor lid — arxivga faqat qölda (egasi 28.11, L13) */}
+                {l.stage === 'lost' && (
+                  <button role="menuitem" type="button" onClick={() => { setMenu(null); onArchive(l) }}
+                    className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">
+                    <Archive className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />Arxivga ötkaziş
+                  </button>
+                )}
+              </div>,
+              document.body,
+            )}
+          </div>
+        )}
+      </div>
+      {ctx && createPortal(
+        <div ref={ctxRef} role="menu" aria-label={`${leadTitle(l)} — amallar`} style={{ position: 'fixed', left: ctx.x, top: ctx.y }}
+          className="z-[60] w-72 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-sm"
+          onContextMenu={(e) => e.preventDefault()}>
+          {/* Ma'lumot */}
+          <div className="px-3.5 py-3 border-b border-slate-100 bg-slate-50/70 space-y-1">
+            <p className="font-semibold text-slate-900 tabular-nums break-all">{leadTitle(l)}</p>
+            <p className="text-xs text-slate-500 inline-flex items-center gap-1.5 flex-wrap">
+              <span className={cn('inline-flex items-center gap-1 font-medium', COLUMN_STYLE[l.stage].head)}><span className={cn('w-1.5 h-1.5 rounded-full', COLUMN_STYLE[l.stage].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[l.stage]}</span>
+              <span>· {l.source} · {stamp(l.created_at)}</span>
+            </p>
+            {(l.phone || l.instagram || l.telegram) && (
+              <p className="text-xs text-slate-600 break-all">
+                {[l.phone && fmtPhone(l.phone), l.instagram && `IG @${l.instagram}`, l.telegram && `TG @${l.telegram}`].filter(Boolean).join(' · ')}
+              </p>
+            )}
+            {requestLine(l.request) && <p className="text-xs text-slate-700">{requestLine(l.request)}</p>}
+            <p className="text-xs text-slate-500">Mas'ul: {l.assignee?.full_name || 'Biriktirilmagan'}{l.attempts ? ` · ${l.attempts}-uriniş` : ''}</p>
+            {l.reason && <p className="text-xs text-slate-500">Sabab: {l.reason.label}{l.next_contact_at ? ` · aloqa: ${fmtDate(l.next_contact_at)}` : ''}</p>}
+            {(l.messages?.length ? l.messages[l.messages.length - 1]?.text : l.first_message) && (
+              <p className="text-xs text-slate-600 line-clamp-2 break-words">«{l.messages?.length ? l.messages[l.messages.length - 1].text : l.first_message}»</p>
+            )}
+          </div>
+          {/* Amallar */}
+          <div className="py-1">
+            <button role="menuitem" type="button" onClick={() => { setCtx(null); onOpen(l.id) }} className="w-full text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50">Kartani oçiş</button>
+            {!readOnly && LEAD_STAGES.filter((s2) => s2 !== l.stage).map((s2) => (
+              <button key={s2} role="menuitem" type="button" onClick={() => { setCtx(null); onMove(l, s2) }}
+                className="w-full flex items-center gap-2 text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50">
+                <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[s2].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[s2]} — ötkaziş
+              </button>
+            ))}
+            {/* Menejer — faqat "Bekor"ni arxivlaydi, öçirmaydi (nazorat); admin (showAssignee) — hammasi */}
+            {!readOnly && (l.stage === 'lost' || showAssignee) && (
+              <button role="menuitem" type="button" onClick={() => { setCtx(null); onArchive(l) }} className="w-full flex items-center gap-2 text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50 border-t border-slate-100">
+                <Archive className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />Arxivga ötkaziş
+              </button>
+            )}
+            {showAssignee && (
+              <button role="menuitem" type="button" onClick={() => { setCtx(null); onDelete(l) }} className="w-full text-left px-3.5 py-2 font-medium text-rose-600 hover:bg-rose-50 border-t border-slate-100">
+                Lidni öçiriş…
+              </button>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </article>
+  )
+})
+
+function IconBtn({ title, onClick, expanded, children }: { title: string; onClick: () => void; expanded?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" title={title} aria-label={title} onClick={onClick} {...(expanded !== undefined ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': expanded } : {})}
+      className="h-9 w-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white/60 text-slate-600 hover:bg-white transition-colors">
+      {children}
+    </button>
+  )
+}
+function IconLink({ href, title, tone, onClick, children }: { href: string; title: string; tone: 'sky' | 'pink'; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" title={title} aria-label={title} onClick={onClick}
+      className={cn('h-9 w-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white/60 hover:bg-white transition-colors', tone === 'sky' ? 'text-sky-600' : 'text-pink-600')}>
+      {children}
+    </a>
+  )
+}
+
+/** Oyna qobig'i: sarlavha, yopiş, mazmun — hamma oynalarda bir xil */
+function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, footer, side, closing }: {
+  title: string; subtitle?: React.ReactNode; width?: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode
+  /** Yonidagi suhbat (lid oynasi, L22) — keng ekranda ekran teng ikkiga: chapda karta, o'ngda suhbat (SplitWindow) */
+  side?: React.ReactNode
+  /** Yopilmoqda — keng ekranda karta chapga, suhbat o'ngga siljib ketadi (keyin oyna yopiladi) */
+  closing?: boolean
+}) {
+  const body = (
+    <>
+      <div className={cn('flex justify-between gap-3 px-5 border-b border-slate-100', side ? cn(SPLIT_HEAD_H, 'shrink-0 items-center') : 'items-start pt-5 pb-3')}>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900 break-words">{title}</h2>
+          {subtitle && <div className="mt-0.5 text-sm text-slate-500">{subtitle}</div>}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Yopiş" className="p-1.5 -mr-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-5 h-5" /></button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+      {footer && <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex flex-wrap justify-end gap-2">{footer}</div>}
+    </>
+  )
+  if (!side) {
+    return <Modal isOpen onClose={onClose} contentClassName={cn('bg-white rounded-2xl w-full shadow-2xl max-h-[90vh] flex flex-col overflow-hidden', width)}>{body}</Modal>
+  }
+  return <SplitWindow left={body} right={side} onClose={onClose} closing={closing} narrowWidth={width} />
+}
+
+/**
+ * Lid suhbati (L22, egasi 28.11): lid oynasining o'ng yarmida. Kanallar — Instagram va (lid Telegram'da yozişgan
+ * bo'lsa yoki Telegram username'i bo'lsa) Telegram. Ma'lumot — `leads.messages`; panel — umumiy ChatPanel.
+ */
+function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }) {
+  const all: ChatMsg[] = (l.messages?.length ? l.messages : l.first_message ? [{ text: l.first_message, at: l.created_at }] : []) as ChatMsg[]
+  const has = (c: ChatChannel) => all.some((m) => chOf(m) === c)
+  // Kanal körinadi: yozişma bor bo'lsa yoki lidda şu kanal username'i bo'lsa (Instagram — manbasi Instagram bo'lsa ham)
+  const ids = (['instagram', 'telegram'] as ChatChannel[]).filter((c) => has(c)
+    || (c === 'instagram' ? Boolean(l.instagram) || /instagram/i.test(l.source) : Boolean(l.telegram)))
+  if (!ids.length) ids.push('instagram')
+  // Instagram boti: menejer yozsa 12 soat jim; qölda ham töxtatib/yoqib qöysa böladi
+  const botPausedUntil = l.bot_paused_until && new Date(l.bot_paused_until).getTime() > Date.now() ? l.bot_paused_until : null
+  const [botBusy, setBotBusy] = useState(false)
+  const [botErr, setBotErr] = useState('')
+  async function toggleBot(paused: boolean) {
+    setBotBusy(true); setBotErr('')
+    const err = await api({ action: 'bot', id: l.id, paused })
+    setBotBusy(false)
+    if (err) { setBotErr(err); return }
+    onSent()
+  }
+  // Instagram suhbati bog'lanmagan (suhbat yozilishidan oldin tushgan lid) — menejer ManyChat'dagi suhbat manzilini qo'yadi
+  const [mcLink, setMcLink] = useState('')
+  const [mcBusy, setMcBusy] = useState(false)
+  const [mcErr, setMcErr] = useState('')
+  async function linkManychat() {
+    if (!mcLink.trim() || mcBusy) return
+    setMcBusy(true); setMcErr('')
+    const err = await api({ action: 'link_manychat', id: l.id, contact: mcLink.trim() })
+    setMcBusy(false)
+    if (err) { setMcErr(err); return }
+    setMcLink('')
+    onSent()
+  }
+  const channels: ChannelSpec[] = ids.map((c) => c === 'instagram'
+    ? {
+        id: c, name: l.ig_name, handle: l.instagram,
+        openHref: instagramLink(l), openTitle: l.instagram ? undefined : "ManyChat'dagi suhbatni oçiş (Instagram username yo'q)",
+        canWrite: Boolean(l.manychat_contact_id),
+        cantWriteNote: l.manychat_contact_id ? undefined : (
+          <span className="block space-y-2">
+            <span className="block">
+              Bu lidning Instagram suhbati saytga hali boğlanmagan. <a href={`https://app.manychat.com/${MANYCHAT_PAGE}/chat`} target="_blank" rel="noreferrer" className="font-medium text-pink-700 hover:underline">ManyChat</a>'da
+              shu mijoz suhbatini oching va manzilini shu yerga qöying — keyin yozişma va javob yoziş şu yerda.
+            </span>
+            <span className="flex items-center gap-2">
+              <input value={mcLink} onChange={(e) => setMcLink(e.target.value)} placeholder="app.manychat.com/…/chat/…" aria-label="ManyChat suhbati manzili"
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void linkManychat() } }}
+                className="flex-1 min-w-0 h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none" />
+              <button type="button" onClick={() => void linkManychat()} disabled={!mcLink.trim() || mcBusy}
+                className="h-9 px-3 shrink-0 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">
+                {mcBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}Boğlaş
+              </button>
+            </span>
+            {mcErr && <span role="alert" className="block font-medium text-rose-600">{mcErr}</span>}
+          </span>
+        ),
+        hint: "Instagram'da boradi; bot shu mijozga 12 soat jim turadi.",
+        extra: l.manychat_contact_id ? (
+          <div className="px-4 py-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            <span className={cn('inline-flex items-center gap-1.5', botErr ? 'text-rose-600' : botPausedUntil ? 'text-amber-700' : 'text-emerald-700')}>
+              <span className={cn('w-1.5 h-1.5 rounded-full', botPausedUntil ? 'bg-amber-500' : 'bg-emerald-500')} aria-hidden="true" />
+              {botErr || (botPausedUntil ? `Bot jim — ${stamp(botPausedUntil)} gaça (menejer yozişyapti)` : 'Bot javob beryapti')}
+            </span>
+            <button type="button" disabled={botBusy} onClick={() => void toggleBot(!botPausedUntil)}
+              className="h-7 px-2 rounded-md border border-slate-200 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              {botPausedUntil ? 'Botni yoqiş' : "Botni töxtatiş"}
+            </button>
+          </div>
+        ) : undefined,
+      }
+    : {
+        id: c, name: l.tg_name, handle: l.telegram,
+        openHref: l.telegram ? `https://t.me/${l.telegram}` : null,
+        canWrite: Boolean(l.telegram_chat_id),
+        composeHref: l.telegram ? (t: string) => `https://t.me/${l.telegram}?text=${encodeURIComponent(t)}` : undefined,
+        cantWriteNote: "Mijoz kompaniyaning Telegram akkauntiga yozgaç, suhbat şu yerda körinadi va saytdan javob yozsa böladi.",
+        hint: "Kompaniya akkaunti nomidan Telegram'da boradi.",
+      })
+  return (
+    <ChatPanel messages={all} channels={channels} onSent={onSent} forward={{ clientId: l.client?.id ?? null, orderId: l.order_id ?? null }}
+      onSend={(ch, text) => api({ action: 'send_message', id: l.id, channel: ch, text })}
+      emptyText={(label) => `Bu lid bilan ${label}'da yozişma yöq`} />
+  )
+}
+const btnGhost = 'h-10 px-4 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50'
+const btnPrimary = 'h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium disabled:opacity-50 inline-flex items-center gap-1.5'
+const inputCls = 'mt-1 w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none'
+
+function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
+  lead: Lead; to: LeadStage; reasons: Reason[]; onClose: () => void; onSubmit: (extra: Record<string, unknown>) => Promise<boolean>
+}) {
+  const router = useRouter()
+  // UV xodim buyurtma yozmaydi — buyurtmani menejer/admin yozadi (2026-12-07)
+  const isUvUser = (useDashboardUser()?.role || '').toLowerCase() === 'uv'
+  const [reasonId, setReasonId] = useState('')
+  const [note, setNote] = useState('')
+  const [date, setDate] = useState(plusDays(1))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  // "Dizayn kerak" — lid Jarayon'ga ötgach dizayn sörovi formasi (buyurtmasiz dizayn, A)
+  const [designFor, setDesignFor] = useState(false)
+  const needsReason = to === 'thinking' || to === 'lost'
+
+  async function submit(extra: Record<string, unknown>, after?: () => void) {
+    setErr('')
+    if (needsReason && !reasonId) { setErr('Sababni tanlang'); return }
+    if (to === 'thinking' && !date) { setErr('Keyingi aloqa sanasini tanlang'); return }
+    setBusy(true)
+    const ok = await onSubmit(extra)
+    setBusy(false)
+    // Köçiriş bölmasa — buyurtma formasiga ötilmaydi (oldin xato bölsa ham ötib ketardi)
+    if (ok) after?.()
+  }
+
+  if (designFor) {
+    return <RequestForm leadId={lead.id} clientId={lead.client?.id ?? null} contactLabel={leadTitle(lead)} onClose={onClose} />
+  }
+  return (
+    <DialogShell title={lead.stage === to && to === 'thinking' ? 'Yangi aloqa sanasi' : `«${LEAD_STAGE_LABELS[to]}» ga ötkaziş`} subtitle={<span className="tabular-nums">{leadTitle(lead)}</span>} onClose={onClose}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} className={btnGhost}>Bekor qiliş</button>
+          {to === 'in_progress' ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => void submit({ note })} className={btnGhost}>Faqat ötkaziş</button>
+              {/* Buyurtmasiz dizayn (A): avval dizayn, mijoz rozi bölsa — buyurtma. Buyurtma yozib keyin bekor qiliş shart emas */}
+              {/* UV lidi: dizayn sörovi yöq; buyurtmani menejer/admin UV formada yozadi (UV xodim yozmaydi, 2026-12-07) */}
+              {lead.line !== 'uv' && (
+              <button type="button" disabled={busy} onClick={() => void submit({ note }, () => setDesignFor(true))} className={btnGhost}
+                title="Mijoz avval dizaynni körmoqçi — buyurtma yozilmasdan dizaynerga">
+                Dizayn kerak
+              </button>
+              )}
+              {!isUvUser && (
+              <button type="button" disabled={busy} onClick={() => void submit({ note }, () => router.push(lead.line === 'uv' ? `/orders/new?kind=uv&lead=${lead.id}` : `/orders/new?lead=${lead.id}`))} className={btnPrimary}>
+                <Plus className="w-4 h-4" aria-hidden="true" /> Buyurtma yoziş
+              </button>
+              )}
+            </>
+          ) : (
+            <button type="button" disabled={busy}
+              onClick={() => void submit({ reasonId: reasonId || undefined, reasonNote: note, nextContactAt: to === 'thinking' ? date : undefined })}
+              className={btnPrimary}>
+              {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}Ötkaziş
+            </button>
+          )}
+        </>
+      )}>
+      <div className="space-y-4">
+        {needsReason && (
+          <fieldset>
+            <legend className="text-sm font-medium text-slate-800 mb-2">Sabab <span className="text-rose-600">*</span></legend>
+            <div className="grid gap-1.5">
+              {reasons.map((r) => (
+                <label key={r.id} className={cn('flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm cursor-pointer transition-colors',
+                  reasonId === r.id ? 'border-slate-900 bg-slate-50 text-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50')}>
+                  <input type="radio" name="reason" value={r.id} checked={reasonId === r.id} onChange={() => setReasonId(r.id)} className="accent-slate-900" />
+                  {r.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {to === 'thinking' && (
+          <div className="block">
+            <span className="text-sm font-medium text-slate-800">Keyingi aloqa sanasi <span className="text-rose-600">*</span></span>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {[['Ertaga', 1], ['3 kundan keyin', 3], ['Bir haftadan keyin', 7]].map(([lab, n]) => (
+                <button key={lab} type="button" onClick={() => setDate(plusDays(n as number))}
+                  className={cn('h-8 px-2.5 rounded-lg border text-xs font-medium', date === plusDays(n as number) ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50')}>{lab}</button>
+              ))}
+            </div>
+            <DateInput value={date} min={tashkentToday()} onChange={setDate} aria-label="Keyingi aloqa sanasi" className={inputCls} />
+          </div>
+        )}
+        {to === 'in_progress' && (
+          <p className="text-sm leading-relaxed text-slate-600">
+            Mijoz rozi böldi. Buyurtma yozing: u şu lidga boğlanadi, holati (dizayn, çop etiş) kartada avtomatik körinadi.
+          </p>
+        )}
+        <label className="block">
+          <span className="text-sm font-medium text-slate-800">Izoh <span className="text-slate-400 font-normal">(ixtiyoriy)</span></span>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={cn(inputCls, 'h-auto py-2')} />
+        </label>
+        {err && <p role="alert" className="text-sm font-medium text-rose-600">{err}</p>}
+      </div>
+    </DialogShell>
+  )
+}
+
+function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, awaiting, onContact, onDismissAwait, onArchive }: {
+  lead: Lead; managers: Manager[]; canAssign: boolean; onClose: () => void; onChanged: () => void; onMove: (to: LeadStage) => void
+  awaiting: boolean; onContact: CardActions['onContact']; onDismissAwait: CardActions['onDismissAwait']; onArchive: CardActions['onArchive']
+}) {
+  const [events, setEvents] = useState<LeadEvent[] | null>(null)
+  // Yopiliş — avval siljib ketiş harakati, keyin oyna yopiladi; harakatni kamaytirish yoqilgan bo'lsa — darhol
+  const { closing, close } = useSplitClose(onClose)
+  const [note, setNote] = useState('')
+  // Kontakt tahriri (L7): telefon, Instagram username (egasi: ism örniga), Telegram
+  const contactInit = { phone: l.phone || '', instagram: l.instagram || '', telegram: l.telegram || '' }
+  const [cnt, setCnt] = useState(contactInit)
+  const cntDirty = (['phone', 'instagram', 'telegram'] as const).some((k) => k === 'phone'
+    ? cnt.phone.replace(/\D/g, '') !== contactInit.phone.replace(/\D/g, '')
+    : cnt[k].trim().replace(/^@/, '') !== contactInit[k])
+  const [req, setReq] = useState({ book_type: l.request?.book_type || '', copies: l.request?.copies ? String(l.request.copies) : '', format: l.request?.format || '', amount: l.request?.amount ? String(l.request.amount) : '' })
+  const [saving, setSaving] = useState(false)
+  // Tarix yuklanmasa — "bo'sh" emas, xato va "Qayta uriniş" (HOLAT.md I2)
+  const [eventsErr, setEventsErr] = useState(false)
+  const loadEvents = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/leads?id=${l.id}`, { cache: 'no-store' })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(String(r.status))
+      setEvents(j.events || [])
+      setEventsErr(false)
+    } catch {
+      setEventsErr(true)
+      setEvents((prev) => prev ?? [])
+    }
+  }, [l.id])
+  useEffect(() => { void loadEvents() }, [loadEvents, l.stage, l.attempts])
+
+  const a = contactActions(l)
+  // Oyna oçiq turganda ham muddat yangilanib tursin
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(i) }, [])
+  const obls = leadObligations(l, now)
+  async function act(body: Record<string, unknown>) {
+    setSaving(true)
+    const err = await api({ id: l.id, ...body })
+    setSaving(false)
+    if (err) { void alertDialog({ title: 'Saqlanmadi', message: err, tone: 'error' }); return false }
+    onChanged(); void loadEvents()
+    return true
+  }
+  const EVENT_LABEL: Record<string, string> = { created: 'Lid tuşdi', repeat: 'Qayta yozdi', call: 'Aloqa', note: 'Izoh', stage: 'Bosqiç', assign: 'Biriktirildi', order_link: 'Buyurtmaga boğlandi', won: 'Yakunlandi', reminder: 'Eslatma', violation: 'Qoidabuzarlik', penalty_cancel: 'Jarima bekor qilindi' }
+  const st = COLUMN_STYLE[l.stage]
+
+  return (
+    <DialogShell width="max-w-3xl" onClose={close} closing={closing} title={leadTitle(l)} side={<LeadChat lead={l} onSent={onChanged} />}
+      subtitle={(
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={cn('inline-flex items-center gap-1.5 font-medium', st.head)}><span className={cn('w-2 h-2 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[l.stage]}</span>
+          <span>{l.source}, {stamp(l.created_at)}</span>
+        </span>
+      )}>
+      <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
+        {/* Çap: kontakt, buyurtma, sörov */}
+        <div className="space-y-4 min-w-0">
+          <div className="flex flex-wrap gap-2">
+            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Phone className="w-4 h-4" />Qönğiroq qiliş</a>}
+            {/* "Nusxalaş" örniga — Instagram (egasi, 2026-11-28). Username yöq bo'lsa — kulrang, Kontakt'da kiritiladi */}
+            {a.ig
+              ? <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-pink-700')}><InstagramLogo className="w-5 h-5" />Instagram</a>
+              : <button type="button" disabled title="Instagram username ham, ManyChat suhbati ham yo'q — pastda Kontakt'da username yozing" className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-slate-400 cursor-not-allowed')}><InstagramLogo className="w-5 h-5 opacity-50" />Instagram</button>}
+            {a.tg && <a href={a.tg} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'telegram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-sky-700')}><TelegramLogo className="w-5 h-5" />Telegram</a>}
+          </div>
+          {awaiting && !l.archived_at && <OutcomeRow big lead={l} onMove={(_, to) => onMove(to)} onDismiss={() => onDismissAwait(l.id, false)} />}
+          {/* Majburiyat (nazorat): nima va qaçongaça qilinişi kerak — ish vaqti bo'yiça */}
+          {obls.length > 0 && (
+            <div className="rounded-xl border border-slate-200 p-3">
+              <p className="text-sm font-medium text-slate-800 mb-1.5">Majburiyat</p>
+              <div className="flex flex-wrap gap-1.5">{obls.map((o) => <ObligationChip key={o.kind} big o={o} now={now} />)}</div>
+            </div>
+          )}
+
+          <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3">
+            <legend className="px-1 text-sm font-medium text-slate-800">Kontakt</legend>
+            <div className="grid gap-2">
+              <label className="block text-xs text-slate-500">Telefon
+                <PhoneInput value={cnt.phone} onValueChange={(v) => setCnt((c) => ({ ...c, phone: v }))} className={cn(inputCls, 'h-9 tabular-nums')} />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-xs text-slate-500">Instagram username
+                  <input value={cnt.instagram} onChange={(e) => setCnt((c) => ({ ...c, instagram: e.target.value }))} placeholder="username" className={cn(inputCls, 'h-9')} />
+                </label>
+                <label className="block text-xs text-slate-500">Telegram
+                  <input value={cnt.telegram} onChange={(e) => setCnt((c) => ({ ...c, telegram: e.target.value }))} placeholder="username" className={cn(inputCls, 'h-9')} />
+                </label>
+              </div>
+            </div>
+            {cntDirty && (
+              <div className="mt-2.5 flex justify-end gap-2">
+                <button type="button" onClick={() => setCnt(contactInit)} className={cn(btnGhost, 'h-9 px-3 text-xs')}>Qaytariş</button>
+                <button type="button" disabled={saving} onClick={() => void act({ action: 'update', phone: cnt.phone, instagram: cnt.instagram, telegram: cnt.telegram })}
+                  className={cn(btnPrimary, 'h-9 px-3 text-xs')}>Kontaktni saqlaş</button>
+              </div>
+            )}
+          </fieldset>
+
+          {(l.client_label || l.order) && (
+            <div className="rounded-xl border border-slate-200 p-3 space-y-1 text-sm">
+              {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>, {l.client_orders} ta buyurtma</p>}
+              {l.order && <p className="text-slate-700">Buyurtma <b className="tabular-nums">{l.order.order_number}</b>{l.order.order_name ? `, ${l.order.order_name}` : ''}: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>}
+            </div>
+          )}
+
+          <div>
+            <p className="text-sm font-medium text-slate-800 mb-1.5">Bosqiçni özgartiriş</p>
+            <div className="flex flex-wrap gap-1.5">
+              {LEAD_STAGES.filter((s) => s !== l.stage || s === 'thinking').map((s) => (
+                <button key={s} type="button" onClick={() => onMove(s)}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                  <span className={cn('w-1.5 h-1.5 rounded-full', COLUMN_STYLE[s].dot)} aria-hidden="true" />{s === l.stage ? 'Yangi aloqa sanasi' : LEAD_STAGE_LABELS[s]}
+                </button>
+              ))}
+              {l.stage === 'lost' && !l.archived_at && (
+                <button type="button" onClick={() => onArchive(l)}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />Arxivga ötkaziş
+                </button>
+              )}
+              {l.archived_at && !l.result && (
+                <button type="button" onClick={() => onArchive(l, true)}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />Arxivdan qaytariş
+                </button>
+              )}
+            </div>
+          </div>
+
+          {canAssign && (
+            <div>
+              <p className="text-sm font-medium text-slate-800 mb-1.5">Mas'ul menejer</p>
+              <SelectMenu value={l.assigned_to || ''} onChange={(v) => void act({ action: 'assign', employeeId: v || null })} ariaLabel="Mas'ul menejer" className="h-10 w-full"
+                options={[{ value: '', label: 'Biriktirilmagan' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
+            </div>
+          )}
+
+          <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3">
+            <legend className="px-1 text-sm font-medium text-slate-800">Sörov tafsiloti</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([['book_type', 'Kitob turi'], ['copies', 'Tiraj'], ['format', 'Format'], ['amount', 'Taxminiy summa']] as const).map(([k, label]) => (
+                <label key={k} className="block text-xs text-slate-500">{label}
+                  <input value={req[k]} inputMode={k === 'copies' || k === 'amount' ? 'numeric' : undefined}
+                    onChange={(e) => setReq((r) => ({ ...r, [k]: e.target.value }))} className={cn(inputCls, 'h-9')} />
+                </label>
+              ))}
+            </div>
+            <div className="mt-2.5 flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void act({ action: 'update', request: req })} className={cn(btnPrimary, 'h-9 px-3 text-xs')}>Saqlaş</button>
+            </div>
+          </fieldset>
+        </div>
+
+        {/* Öng: aloqa tarixi (mijoz yozganlari — yondagi Instagram panelida, L22) */}
+        <div className="space-y-4 min-w-0">
+          <div>
+            <p className="text-sm font-medium text-slate-800 mb-1.5">Aloqa tarixi</p>
+            <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && await act({ action: 'note', note })) setNote('') }}>
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Izoh yozing" aria-label="Izoh" className={cn(inputCls, 'mt-0 h-9')} />
+              <button type="submit" disabled={!note.trim() || saving} className={cn(btnPrimary, 'h-9 px-3 text-xs shrink-0')}>Qöşiş</button>
+            </form>
+            {eventsErr && (
+              <p role="alert" className="mt-3 text-sm text-rose-700">
+                Aloqa tarixi yuklanmadi.{' '}
+                <button type="button" onClick={() => void loadEvents()} className="font-semibold underline underline-offset-2">Qayta uriniş</button>
+              </p>
+            )}
+            {events === null ? (
+              <div className="py-6 flex justify-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin" aria-label="Yuklanmoqda" /></div>
+            ) : (
+              <ol className="mt-3 space-y-2.5 border-l border-slate-200 ml-1">
+                {events.map((e) => (
+                  <li key={e.id} className="relative pl-4 text-sm">
+                    <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-slate-300" aria-hidden="true" />
+                    <p className="text-slate-800">
+                      <span className="font-medium">{EVENT_LABEL[e.type] || e.type}</span>
+                      {e.type === 'stage' && e.to_stage && <span className="text-slate-600">: {LEAD_STAGE_LABELS[e.to_stage as LeadStage] || e.to_stage}</span>}
+                      {e.note && <span className="text-slate-600">. {e.note}</span>}
+                    </p>
+                    <p className="text-xs text-slate-400 tabular-nums">{stamp(e.created_at)}{e.actor?.full_name ? `, ${e.actor.full_name}` : ''}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+      </div>
+    </DialogShell>
+  )
+}
+
+function AddLeadDialog({ line, onClose, onDone }: { line: 'factory' | 'uv'; onClose: () => void; onDone: (id: string, existing: boolean) => void }) {
+  const [phone, setPhone] = useState('')
+  const [telegram, setTelegram] = useState('')
+  const [instagram, setInstagram] = useState('')
+  const [message, setMessage] = useState('')
+  const [source, setSource] = useState("Qönğiroq")
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function save() {
+    setErr(''); setBusy(true)
+    try {
+      const r = await fetch('/api/leads', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', phone, telegram, instagram, message, source, line }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { setErr(j?.error || `Xato (${r.status})`); return }
+      onDone(String(j.id), j.existing === true)
+    } catch (e: any) {
+      setErr(e?.message || 'Tarmoq xatosi')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <DialogShell title="Lid qöşiş" subtitle="Telefon, Telegram yoki Instagram'dan kamida bittasi" onClose={onClose}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} className={btnGhost}>Bekor qiliş</button>
+          <button type="button" disabled={busy} onClick={() => void save()} className={btnPrimary}>{busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}Qöşiş</button>
+        </>
+      )}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <label className="block text-sm font-medium text-slate-800">Telefon<PhoneInput autoFocus value={phone} onValueChange={setPhone} className={cn(inputCls, 'tabular-nums')} /></label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm font-medium text-slate-800">Telegram<input value={telegram} onChange={(e) => setTelegram(e.target.value)} placeholder="@username" className={inputCls} /></label>
+          <label className="block text-sm font-medium text-slate-800">Instagram<input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="username" className={inputCls} /></label>
+        </div>
+        <div>
+          <span className="block text-sm font-medium text-slate-800">Qayerdan keldi</span>
+          <SelectMenu value={source} onChange={setSource} ariaLabel="Manba" className="mt-1 h-10 w-full"
+            options={["Qönğiroq", 'Instagram DM', 'Telegram', 'Tanişlar orqali', 'Ofisga keldi', 'Boşqa'].map((s) => ({ value: s, label: s }))} />
+        </div>
+        <label className="block text-sm font-medium text-slate-800">Mijoz nima dedi<textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className={cn(inputCls, 'h-auto py-2')} /></label>
+        {err && <p role="alert" className="text-sm font-medium text-rose-600">{err}</p>}
+        <button type="submit" className="hidden" />
+      </form>
+    </DialogShell>
+  )
+}

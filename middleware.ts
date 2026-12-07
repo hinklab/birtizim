@@ -1,0 +1,80 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { updateSession } from '@/lib/supabase/middleware'
+import { isDemo } from '@/lib/dev/demo'
+
+const PUBLIC_ROUTES = [
+  '/login',
+  // Mijozlar Telegram boti — o'z maxfiy kaliti (CLIENT_BOT_WEBHOOK_SECRET) bilan tekşiriladi
+  '/api/client-bot/webhook',
+  // CRM: tashqi manbadan lid (Cloudflare ko'prigi) — o'z maxfiy kaliti (LEADS_INGEST_SECRET) bilan tekshiriladi
+  '/api/leads/ingest',
+  // CRM: ManyChat → sayt → Worker (Instagram yozishmasi, L23) — Worker'ning x-bot-secret kaliti (MANYCHAT_BOT_SECRET) bilan
+  '/api/leads/manychat',
+  // CRM nazorati: Supabase pg_cron → eslatmalar — o'z kaliti (CRM_TICK_SECRET) bilan; GET (sinov) — ichida admin tekshiriladi
+  '/api/crm/tick',
+  // Instagram eslatmasi: pg_cron `ig-followup` — o'sha kalit (crm_tick_secret); GET (sinov) — ichida admin tekshiriladi
+  '/api/crm/ig-followup',
+]
+
+// DEV ONLY: .env.local da DEV_BYPASS_AUTH=1 bo'lsa, login o'rniga /api/dev/login orqali avtomatik kiriladi
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+  // Foydalanuvchi o'zi "Chiqish" bosgan bo'lsa (pf_logged_out) — lokal avtomatik kirish to'xtaydi, login sahifasi ochiladi
+  const DEV_ENV = process.env.NODE_ENV !== 'production' && process.env.DEV_BYPASS_AUTH === '1'
+  const DEV_BYPASS = DEV_ENV && request.cookies.get('pf_logged_out')?.value !== '1'
+
+  // /api/dev/login ni qo'lda ochsa — chiqqan bo'lsa ham yana avtomatik kiradi (route belgini o'chiradi)
+  if (DEV_ENV && pathname === '/api/dev/login') {
+    return NextResponse.next()
+  }
+  if (DEV_BYPASS && pathname === '/login') {
+    return NextResponse.redirect(new URL('/api/dev/login', request.url))
+  }
+
+  // Kanban Dashboard'ga ko'chdi: eski /orders havolalari (?highlight, ?tab) /dashboard ga o'tadi.
+  // /orders/new (yangi buyurtma formasi) joyida qoladi.
+  if (pathname === '/orders') {
+    const target = new URL('/dashboard', request.url)
+    target.search = request.nextUrl.search
+    return NextResponse.redirect(target)
+  }
+
+  // Bazasiz ko'rish (demo) rejimi — kirish tekshirilmaydi. Haqiqiy baza ulangan saytda o'zi o'chadi (lib/dev/demo.ts)
+  if (isDemo()) {
+    // Login sahifasi ham chetlab o'tiladi — to'g'ri bosh ekranga
+    if (pathname === '/login') return NextResponse.redirect(new URL('/', request.url))
+    // Demo — faqat ko'rish: API hech narsa bajarmaydi (hamma so'rov rad etiladi)
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Demo rejim: baza ulanmagan' }, { status: 401 })
+    return NextResponse.next()
+  }
+
+  const isPublic = PUBLIC_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(route + '/')
+  )
+
+  if (isPublic) {
+    return NextResponse.next()
+  }
+
+  const { response, user } = await updateSession(request)
+
+  if (!user) {
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (DEV_BYPASS) {
+      const devLogin = new URL('/api/dev/login', request.url)
+      devLogin.searchParams.set('next', pathname + request.nextUrl.search)
+      return NextResponse.redirect(devLogin)
+    }
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  return response
+}
+
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|woff|ttf|css|js|mjs)$).*)',
+  ],
+}

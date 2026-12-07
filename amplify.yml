@@ -1,0 +1,25 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci --no-audit --no-fund
+    build:
+      commands:
+        # Demo rejim: baza hali ulanmagan — sayt login'siz, bo'sh ma'lumot bilan ochiladi (lib/dev/demo.ts).
+        # Bu qiymatlar maxfiy emas (soxta, lokal manzil). Haqiqiy Supabase ulanganda shu to'rt qator olib
+        # tashlanadi va kalitlar Amplify konsolidagi Environment variables orqali beriladi.
+        - echo "DEV_DEMO=1" >> .env.production
+        - echo "DEMO_PUBLIC=1" >> .env.production
+        - echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" >> .env.production
+        - echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=demo" >> .env.production
+        - echo "SUPABASE_SERVICE_ROLE_KEY=demo" >> .env.production
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*

@@ -1,0 +1,708 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --chart-tick: #6b7280;
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-size: 110%;
+    scrollbar-gutter: stable;
+    overflow-y: scroll;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-onest), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  /* Global icon alignment: ensure SVGs in flex containers align with text */
+  svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* Klaviatura bilan ishlaganda fokus doim ko'rinsin (sichqoncha bosganda chiqmaydi).
+     Ko'p komponentlarda `outline-none` bor — shu sababli !important. */
+  :focus-visible {
+    outline: 2px solid #2563eb !important;
+    outline-offset: 2px;
+  }
+  /* Matn maydonlarida halqa maydonning o'ziga yopishsin */
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline-offset: 0;
+  }
+
+  /* Matn maydonlari atrofida KO'K RAMKA YO'Q (rahbar talabi, 2026-11-26) — butun saytda, yangi oynalarda ham.
+     Fokus faqat chegaraning neytral to'qroq rangi bilan ko'rinadi. Tailwind'dagi focus:border-blue / focus:ring
+     klasslari ham shu yerda bekor bo'ladi. Belgilash katakchalari (checkbox, radio) klaviatura halqasini saqlaydi. */
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):not(.search-underline):not(.tk-pop-input):is(:focus, :focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: #94a3b8 !important;
+  }
+  html.dark :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):not(.search-underline):not(.tk-pop-input):is(:focus, :focus-visible) {
+    border-color: rgba(148, 163, 184, 0.55) !important;
+  }
+  /* Telefon maydoni (components/ui/phone-input.tsx): qobig'i maydon kabi fokuslanadi */
+  .phone-field:focus-within { outline: none !important; box-shadow: none !important; border-color: #94a3b8 !important; }
+  html.dark .phone-field:focus-within { border-color: rgba(148, 163, 184, 0.55) !important; }
+
+  /* Minimal qidiruv maydoni (Xodimlar, Mijozlar, Buyurtmalar): ko'k ramka o'rniga fokusni tagidagi chiziq
+     ko'rsatadi (to'q rangga o'tadi). Bosilganda yordamchi matn so'nib yo'qoladi, chiqilganda qaytadi. */
+  .search-underline {
+    border-bottom: 1px solid transparent;
+    transition: border-color 200ms ease;
+  }
+  .search-underline:hover { border-bottom-color: #cbd5e1; }
+  .search-underline:focus,
+  .search-underline:focus-visible {
+    outline: none !important;
+    border-bottom-color: #0f172a;
+  }
+  .search-underline::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+    transition: opacity 220ms ease, color 220ms ease;
+  }
+  .search-underline:focus::placeholder {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .search-underline, .search-underline::placeholder { transition: none; }
+  }
+
+  /* Kanban kartasi amallar menyusi — kelib chiqqan nuqtadan yengil kattalashib ochiladi (faqat opacity/scale) */
+  @keyframes card-menu-in {
+    from { opacity: 0; transform: scale(0.94) translateY(-2px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .card-menu-in { animation: card-menu-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @media (prefers-reduced-motion: reduce) {
+    .card-menu-in { animation: none; }
+  }
+}
+
+/* Chop etish (texnik karta): menyu va tugmalar chiqmaydi, sahifa to'liq kenglikda */
+.print-only { display: none; }
+@media print {
+  #app-sidebar,
+  [aria-controls="app-sidebar"],
+  .no-print,
+  .no-print-inline { display: none !important; }
+  .print-only { display: inline !important; }
+  main { margin-left: 0 !important; padding-top: 0 !important; }
+  body { background: #fff !important; }
+  .tech-card { border-radius: 0; break-inside: avoid; }
+  .tech-card + .tech-card { break-before: page; } /* har bir kitob — alohida varaq */
+}
+
+/* Harakatni kamaytirish so'ralgan qurilmalarda animatsiyalarni o'chiramiz */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Orqa fon va "liquid glass" ── */
+.dashboard-bg {
+  background-image:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(248, 250, 252, 0.76) 140px, rgba(248, 250, 252, 0.64) 50%, rgba(248, 250, 252, 0.78) 100%),
+    var(--dash-bg, url('/bg/dashboard-bg.jpg'));
+  background-size: cover;
+  background-position: center;
+}
+.kanban-glass-col {
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+/* Sichqoncha bilan bosilgan tugmada Shift, tezkor harf yoki raqam bosilganda Chrome ko'k fokus ramkasini yoqadi —
+   oxirgi harakat sichqoncha bo'lsa (app/layout.tsx: html[data-input]) ramka chiqmaydi. Tab/strelkalar bilan
+   yurganda avvalgidek ko'rinadi. Matn maydonlari bundan mustasno. */
+/* Oyna yopilgach fokus qatorga qaytadi; sichqoncha bilan ishlayotganda Shift/raqam bosilsa qator "oq" bo'lib
+   yonmasin — fokus foni faqat klaviatura (Tab, strelkalar) bilan yurganda ko'rinadi */
+html[data-input="pointer"] [class*="focus-visible:bg-"]:focus-visible:not(:hover) {
+  background-color: transparent !important;
+}
+html[data-input="pointer"] :focus-visible:not(input):not(textarea):not(select):not([contenteditable]) {
+  outline: none !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Doska aylantirilayotganda (Shift+g'ildirak, aylantirish chizig'i): kartalar kursor ostidan o'tganda
+   hover (ochiqroq fon, soya) yonib-o'chmasin — siljish paytida kartalar sichqonchani sezmaydi.
+   Faqat ichki elementlarga: g'ildirak hodisasi doskaning o'ziga kelaveradi (aylantirish to'xtamaydi).
+   Ranglar o'zgarmaydi (oldin xiralashtirish o'chib-yonardi — ustun ranglari "o'ynardi"). */
+.board-scrolling > * {
+  pointer-events: none;
+}
+
+/* Kanban ustuni o'z ichida aylanadi (HOLAT.md I1): ingichka, ko'zga tashlanmaydigan aylantirish chizig'i */
+.kanban-col-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+/* Ekrandan tashqaridagi kartalar chizilmaydi — yuzlab kartali taxta tez ochiladi va aylanadi.
+   "auto 220px": bir marta chizilgan karta o'z haqiqiy balandligini eslab qoladi (aylantirish sakramaydi) */
+.kanban-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+/* Texnik karta — doim oq qog'oz: qorong'i rejimda ham brauzer kiritish maydonlari va belgilarni oq rejimda chizadi
+   (aks holda maydon foni to'q, matni ham to'q bo'lib qolardi) */
+.tech-card {
+  color-scheme: light;
+}
+/* Liquid glass — Kanban kartasi va barcha bo'limlardagi oq panellar uchun umumiy ko'rinish */
+.liquid-glass,
+.app-glass :is(div, section, article, aside, form, nav, header, ul)[class*="rounded-"].bg-white:is(.border, [class*="shadow"]):not(.tech-card) {
+  position: relative;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.72) 55%, rgba(255, 255, 255, 0.78) 100%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(30px) saturate(190%) brightness(1.04);
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 30px -14px rgba(15, 23, 42, 0.22);
+  transition: box-shadow 0.25s ease, background 0.25s ease;
+}
+/* Yuqoridagi yumshoq yorug'lik aksi — shisha hissi (faqat Kanban kartasida: panellarda ichki joylashuvga tegmaydi) */
+.liquid-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(140% 70% at 0% 0%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(90% 60% at 100% 100%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 60%);
+}
+.liquid-glass:hover {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.68) 55%, rgba(255, 255, 255, 0.76) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.4),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 16px 36px -14px rgba(15, 23, 42, 0.3);
+}
+/* Shisha panel ichidagi kulrang sarlavha/qator fonlari ham yarim shaffof bo'lsin */
+.app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.bg-slate-50, .bg-gray-50) {
+  background-color: rgba(248, 250, 252, 0.45);
+}
+/* Panel ichidagi oq qatorlar (ro'yxat/jadval) shishani yopib qo'ymasin; ustiga kelganda — yengil oq */
+.app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(li, tr, td, a, div, section).bg-white:not([class*="rounded-"]) {
+  background-color: transparent;
+}
+.app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.hover\:bg-slate-50, .hover\:bg-gray-50, .hover\:bg-slate-50\/60, .hover\:bg-slate-50\/70):hover {
+  background-color: rgba(255, 255, 255, 0.5);
+}
+.app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.border-slate-100, .border-slate-200, .divide-slate-100 > *) {
+  border-color: rgba(226, 232, 240, 0.7);
+}
+/* Bo'lim tablari qatori (Buyurtmalar/Arxiv, Sozlamalar, Moliya, Mijozlar...) — fon ustida o'qilishi uchun shisha chiziq */
+.app-glass .border-b:has(> [role="tablist"], > .tab-strip, > div > [role="tablist"]):not([class*="rounded-"].bg-white .border-b) {
+  padding: 0.4rem 0.9rem 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.68) 100%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 24px -14px rgba(15, 23, 42, 0.22);
+}
+/* To'q elementlar (sarlavha ikonkasi, asosiy tugmalar, faol filtrlar) — chap menyu bilan bir xil to'q ko'k.
+   Kichik elementlar yorug' fon ustida qora bo'lib ko'rinmasligi uchun menyu rangiga yengil ko'k yorug'lik qo'shiladi */
+.app-glass .bg-slate-900,
+.app-glass .bg-gray-900 {
+  background-color: #0f172a;
+  background-image: linear-gradient(180deg, rgba(96, 165, 250, 0.16) 0%, rgba(59, 130, 246, 0.06) 55%, rgba(15, 23, 42, 0) 100%);
+  box-shadow: inset 0 1px 0 rgba(148, 197, 255, 0.18);
+}
+.app-glass .hover\:bg-slate-700:hover,
+.app-glass .hover\:bg-slate-800:hover,
+.app-glass .hover\:bg-gray-800:hover {
+  background-color: #1b2a4a;
+}
+.app-glass .border-slate-900 { border-color: #0f172a; }
+/* Pastga yopishgan amal paneli (masalan "Buyurtma yaratiş") — shisha chiziq; position'ga tegmaydi (sticky qoladi) */
+.glass-bar {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.64) 100%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 12px 32px -14px rgba(15, 23, 42, 0.3);
+}
+/* Ustun ichidagi karta: orqasi ustun tomonidan xiralashtirilgan — kartaning o'z xiralashtirishi ortiqcha
+   (ichma-ich xiralashtirish aylantirishni sezilarli sekinlashtiradi) */
+.kanban-glass-col .liquid-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.72) 100%);
+}
+/* Kuchsiz kompyuter (app/layout.tsx belgilaydi): xiralashtirish yo'q, panellar zichroq — aylantirish silliq */
+html.lite-glass .liquid-glass,
+html.lite-glass .kanban-glass-col,
+html.lite-glass .glass-bar,
+html.lite-glass .app-glass [class*="rounded-"].bg-white,
+html.lite-glass .app-glass .border-b:has(> [role="tablist"], > .tab-strip, > div > [role="tablist"]),
+html.lite-glass [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Yengil rejimda kartalar oddiy: yorug'lik aksi (::after, 2 ta radial gradient) yo'q, soya bitta va mayda —
+   yuzlab kartada ko'p qatlamli soya va gradient har aylantirishda qayta chiziladi */
+html.lite-glass .liquid-glass::after { display: none; }
+html.lite-glass .liquid-glass,
+html.lite-glass .liquid-glass:hover {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  transition: none !important;
+}
+html.lite-glass:not(.dark) .liquid-glass,
+html.lite-glass:not(.dark) .glass-bar,
+html.lite-glass:not(.dark) .app-glass [class*="rounded-"].bg-white:not(.tech-card) { background: rgba(255, 255, 255, 0.93) !important; }
+html.lite-glass:not(.dark) .kanban-glass-col { background-color: rgba(248, 250, 252, 0.85) !important; }
+
+/* Shaffoflik o'chirilgan tizimlarda va chop etishda — oddiy oq */
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass, .kanban-glass-col,
+  .app-glass [class*="rounded-"].bg-white { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: #fff !important; }
+  .dashboard-bg { background-image: none; background-color: #f8fafc; }
+}
+@media print {
+  .dashboard-bg { display: none; }
+  .liquid-glass, .app-glass [class*="rounded-"].bg-white { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: #fff !important; box-shadow: none !important; }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* Reyting: xodim qatori ochilganda ishlar ro'yxati ketma-ket ohista chiqadi (components/kpi/RatingClient.tsx).
+   Faqat transform + opacity — qayta joylashuv yo'q; kechikish har qatorda style orqali */
+@keyframes rating-item-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rating-item { animation: rating-item-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .rating-item { animation: none; } }
+
+/* Xabar paneli kafellari (components/orders/OrdersTicker.tsx): faqat CSS animatsiya — yarim yo'lda qotib qolmaydi.
+   fill-mode "both": kechikish paytida boshlang'ich holatda, tugagach (yoki kadr berilmasa ham) yakuniy holatda turadi */
+@keyframes tk-flip-in {
+  0% { transform: perspective(440px) rotateX(-95deg); opacity: 0; }
+  60% { transform: perspective(440px) rotateX(8deg); opacity: 1; }
+  100% { transform: perspective(440px) rotateX(0deg); opacity: 1; }
+}
+@keyframes tk-flip-out {
+  from { transform: perspective(440px) rotateX(0deg); opacity: 1; }
+  to { transform: perspective(440px) rotateX(95deg); opacity: 0; }
+}
+@keyframes tk-tile-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes tk-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.tk-flip-in { animation: tk-flip-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; backface-visibility: hidden; }
+.tk-flip-out { animation: tk-flip-out 0.2s cubic-bezier(0.4, 0, 1, 1) both; backface-visibility: hidden; pointer-events: none; }
+.tk-tile-in { animation: tk-tile-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+.tk-fade-in { animation: tk-fade-in 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .tk-flip-in, .tk-tile-in, .tk-fade-in { animation: tk-fade-in 0.2s ease-out both; }
+  .tk-flip-out { animation: none; opacity: 0; }
+}
+
+/* Yangi xabar kelganda shisha ustidan o'tadigan yaltirash */
+@keyframes ticker-glint {
+  from { transform: translateX(-130%) skewX(-18deg); }
+  to { transform: translateX(520%) skewX(-18deg); }
+}
+/* Panel ranglari: oq mavzuda — oq shisha, to'q yozuv; qorong'ida — to'q shisha, och yozuv.
+   Xabar turi (data-tone) faqat --tk-* o'zgaruvchilarini almashtiradi */
+[data-tone="red"]   { --tk-num: #be123c; --tk-tile-a: #ffe4e6; --tk-tile-b: rgba(255, 241, 242, 0.7); --tk-aura: rgba(244, 63, 94, 0.16); }
+[data-tone="amber"] { --tk-num: #b45309; --tk-tile-a: #fef3c7; --tk-tile-b: rgba(255, 251, 235, 0.7); --tk-aura: rgba(245, 158, 11, 0.17); }
+[data-tone="blue"]  { --tk-num: #0369a1; --tk-tile-a: #e0f2fe; --tk-tile-b: rgba(240, 249, 255, 0.7); --tk-aura: rgba(14, 165, 233, 0.15); }
+[data-tone="violet"] { --tk-num: #6d28d9; --tk-tile-a: #ede9fe; --tk-tile-b: rgba(245, 243, 255, 0.7); --tk-aura: rgba(139, 92, 246, 0.15); }
+[data-tone="slate"] { --tk-num: #334155; --tk-tile-a: #e2e8f0; --tk-tile-b: rgba(241, 245, 249, 0.7); --tk-aura: rgba(100, 116, 139, 0.14); }
+[data-tone="green"] { --tk-num: #047857; --tk-tile-a: #d1fae5; --tk-tile-b: rgba(236, 253, 245, 0.7); --tk-aura: rgba(16, 185, 129, 0.15); }
+html.dark [data-tone="red"]   { --tk-num: #ffe4e6; --tk-tile-a: rgba(253, 164, 175, 0.25); --tk-tile-b: rgba(244, 63, 94, 0.1); --tk-aura: rgba(244, 63, 94, 0.3); }
+html.dark [data-tone="amber"] { --tk-num: #fffbeb; --tk-tile-a: rgba(253, 230, 138, 0.25); --tk-tile-b: rgba(245, 158, 11, 0.1); --tk-aura: rgba(245, 158, 11, 0.24); }
+html.dark [data-tone="blue"]  { --tk-num: #f0f9ff; --tk-tile-a: rgba(186, 230, 253, 0.25); --tk-tile-b: rgba(14, 165, 233, 0.1); --tk-aura: rgba(14, 165, 233, 0.26); }
+html.dark [data-tone="violet"] { --tk-num: #f5f3ff; --tk-tile-a: rgba(221, 214, 254, 0.24); --tk-tile-b: rgba(139, 92, 246, 0.12); --tk-aura: rgba(139, 92, 246, 0.28); }
+html.dark [data-tone="slate"] { --tk-num: #f1f5f9; --tk-tile-a: rgba(203, 213, 225, 0.22); --tk-tile-b: rgba(100, 116, 139, 0.1); --tk-aura: rgba(148, 163, 184, 0.22); }
+html.dark [data-tone="green"] { --tk-num: #ecfdf5; --tk-tile-a: rgba(167, 243, 208, 0.25); --tk-tile-b: rgba(16, 185, 129, 0.1); --tk-aura: rgba(16, 185, 129, 0.26); }
+
+.tk-frame {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(148, 163, 184, 0.28) 55%, rgba(255, 255, 255, 0.85));
+  box-shadow: 0 12px 32px -18px rgba(15, 23, 42, 0.35);
+}
+.tk-glass { background-color: rgba(255, 255, 255, 0.72); }
+.tk-text { color: #1e293b; }
+.tk-aura { background: radial-gradient(closest-side, var(--tk-aura), transparent); }
+.tk-glint { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent); }
+.tk-edge { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent); }
+.tk-tile {
+  background: linear-gradient(180deg, var(--tk-tile-a), var(--tk-tile-b));
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.07), inset 0 -6px 10px -8px rgba(15, 23, 42, 0.25);
+}
+.tk-num { color: var(--tk-num); }
+.tk-split { background-color: rgba(15, 23, 42, 0.1); }
+.tk-shine { background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), transparent); }
+
+html.dark .tk-frame {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 18px 40px -20px rgba(2, 6, 23, 0.75);
+}
+html.dark .tk-glass { background-color: rgba(2, 6, 23, 0.7); }
+html.dark .tk-text { color: rgba(255, 255, 255, 0.88); }
+html.dark .tk-glint { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent); }
+html.dark .tk-edge { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent); }
+html.dark .tk-tile { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), inset 0 -6px 10px -6px rgba(0, 0, 0, 0.5); }
+html.dark .tk-split { background-color: rgba(0, 0, 0, 0.4); }
+html.dark .tk-shine { background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent); }
+
+/* Kuchsiz kompyuterda xiralashtirish yo'q — shisha zichroq bo'ladi, matn o'qilishi saqlanadi */
+html.lite-glass .ticker-glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: rgba(255, 255, 255, 0.94);
+}
+html.lite-glass.dark .ticker-glass { background-color: rgba(2, 6, 23, 0.88); }
+
+/* Skeleton animation */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 0.375rem;
+}
+
+/* Micro-animations */
+.btn-scale {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-scale:hover {
+  transform: scale(1.02);
+}
+.btn-scale:active {
+  transform: scale(0.98);
+}
+
+/* Fade in */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-in {
+  animation: fadeIn 0.25s ease forwards;
+}
+
+/* Modal scale-in */
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.modal-in {
+  animation: scaleIn 0.2s ease forwards;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* =========================================================================
+   120 FPS Ultra-Smooth Hardware-Accelerated Animations
+   Optimized for high refresh rate displays (90Hz, 120Hz, 144Hz, ProMotion)
+   Zero layout thrashing, GPU compositor layer promotion, fluid spring curves
+   ========================================================================= */
+
+.gpu-accelerated,
+.fps-120 {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+  -webkit-font-smoothing: subpixel-antialiased;
+}
+
+/* Smooth Accordion / Slide Disclosure (0fr -> 1fr CSS Grid GPU interpolation) */
+.smooth-slide-banner {
+  display: grid;
+  transition: grid-template-rows 360ms cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+              margin-bottom 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: grid-template-rows, opacity, margin-bottom;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
+.smooth-slide-banner[data-state='closed'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-bottom: 0px !important;
+  pointer-events: none;
+}
+
+.smooth-slide-banner[data-state='open'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.smooth-slide-banner-inner {
+  min-height: 0;
+  overflow: hidden;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.smooth-slide-banner[data-state='closed'] .smooth-slide-banner-inner {
+  transform: translate3d(0, -10px, 0);
+}
+
+.smooth-slide-banner[data-state='open'] .smooth-slide-banner-inner {
+  transform: translate3d(0, 0, 0);
+}
+
+/* PIN qulfi: vkladka hali ochilmagan — sahifa mazmuni ko'rinmaydi (faqat PIN oynasi) */
+html.pin-locked .pf-shell > :not(.pin-gate) { visibility: hidden; }
+
+/* ── Oq mavzu kontrasti ──
+   Xira kulrang va och rangli yozuvlar shisha/oq fonda 4,5:1 dan past edi — bir pog'ona to'qroq.
+   Specifiklik utilita bilan teng (:where) — hover:/focus: variantlari ishlashda davom etadi.
+   Chap menyu va to'q tugmalar ichidagi yozuvlarga tegilmaydi. */
+:where(html:not(.dark)) :is(.text-slate-400, .text-gray-400):where(:not(#app-sidebar *):not(:is(.bg-slate-950, .bg-slate-900, .bg-slate-800, .bg-gray-900, .bg-gray-800, .tk-glass) *)) { color: #5c6b80; }
+:where(html:not(.dark)) :is(.text-slate-500, .text-gray-500):where(:not(#app-sidebar *):not(:is(.bg-slate-950, .bg-slate-900, .bg-slate-800, .bg-gray-900, .bg-gray-800) *)) { color: #536175; }
+:where(html:not(.dark)) :is(.text-amber-500, .text-amber-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #b45309; }
+:where(html:not(.dark)) :is(.text-orange-500, .text-orange-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #c2410c; }
+:where(html:not(.dark)) :is(.text-yellow-500, .text-yellow-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #a16207; }
+:where(html:not(.dark)) :is(.text-emerald-500, .text-emerald-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #047857; }
+:where(html:not(.dark)) :is(.text-green-500, .text-green-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #15803d; }
+:where(html:not(.dark)) :is(.text-sky-500, .text-sky-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #0369a1; }
+:where(html:not(.dark)) :is(.text-cyan-500, .text-cyan-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #0e7490; }
+:where(html:not(.dark)) :is(.text-teal-500, .text-teal-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #0f766e; }
+:where(html:not(.dark)) :is(.text-red-500, .text-rose-500):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #dc2626; }
+/* Rangli (tusli) karta va ustun fonlarida — muddat sanasi va ustun nomlari bir pog'ona to'qroq */
+:where(html:not(.dark)) :is(.text-red-600, .text-rose-600):where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900, .bg-red-600, .bg-red-500) *)) { color: #c21a1a; }
+:where(html:not(.dark)) .text-orange-700:where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #a3360b; }
+:where(html:not(.dark)) .text-green-700:where(:not(:is(.bg-slate-900, .bg-slate-800, .bg-gray-900) *)) { color: #166534; }
+/* Kanban guruh ramkalari (shaffof oq) — orqadagi rasm yozuvlarni xiralashtirmasin */
+html:not(.dark) .app-glass :is(.bg-white\/25, .bg-white\/30) { background-color: rgba(255, 255, 255, 0.42); }
+/* Sahifa sarlavhasi ostidagi izoh to'g'ridan-to'g'ri fon rasmi ustida turadi — bir pog'ona to'qroq */
+:where(html:not(.dark)) :where(h1) + :is(.text-slate-500, .text-gray-500) { color: #475569; }
+
+/* ── Bosma soyasi: bir qismi bosilib bo'lgan buyurtma kartasi o'z joyida xira turadi (Kanban qatorlari siljimaydi) ── */
+.print-shadow-body {
+  opacity: 0.38;
+  filter: grayscale(0.9);
+  border-style: dashed;
+}
+.print-shadow-tag {
+  color: #334155;
+  background-color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 6px 16px -8px rgba(15, 23, 42, 0.35);
+}
+.print-shadow-tag svg { color: #047857; }
+html.dark .print-shadow-tag {
+  color: #e2e8f0;
+  background-color: rgba(17, 26, 46, 0.94);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.6);
+}
+html.dark .print-shadow-tag svg { color: #6ee7b7; }
+
+/* Xabar paneli tugmalari ("+" va o'chirish) va xabar qo'shish oynasi */
+.tk-btn {
+  color: #334155;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.74));
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08), 0 8px 20px -14px rgba(15, 23, 42, 0.4);
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.tk-btn:hover:not(:disabled) { color: #0f172a; background: #fff; }
+.tk-btn:active:not(:disabled) { transform: scale(0.96); }
+.tk-btn:focus-visible { box-shadow: 0 0 0 2px #3b82f6; }
+.tk-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+html.dark .tk-btn {
+  color: #e2e8f0;
+  background: linear-gradient(150deg, rgba(30, 41, 66, 0.86), rgba(17, 26, 46, 0.78));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 24px -14px rgba(0, 0, 0, 0.7);
+}
+html.dark .tk-btn:hover:not(:disabled) { color: #fff; background: rgba(44, 66, 114, 0.95); }
+.tk-pop {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 20px 44px -18px rgba(15, 23, 42, 0.45);
+}
+.tk-pop-label { color: #475569; }
+.tk-pop .tk-pop-input { color: #0f172a; background: #f8fafc; box-shadow: inset 0 0 0 1px #cbd5e1; }
+.tk-pop .tk-pop-input:focus, .tk-pop .tk-pop-input:focus-visible { outline: none !important; box-shadow: inset 0 0 0 1.5px #64748b; background: #fff; }
+.tk-pop-ghost { color: #334155; }
+.tk-pop-ghost:hover { background: #f1f5f9; }
+.tk-pop-primary { color: #fff; background: #0f172a; }
+.tk-pop-primary:hover:not(:disabled) { background: #1e293b; }
+.tk-pop button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+html.dark .tk-pop { color: #e2e8f0; background: rgba(17, 26, 46, 0.98); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 20px 44px -18px rgba(0, 0, 0, 0.8); }
+html.dark .tk-pop-label { color: #9eabbe; }
+html.dark .tk-pop .tk-pop-input { color: #f1f5f9; background: rgba(11, 17, 32, 0.8); box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.3); }
+html.dark .tk-pop .tk-pop-input:focus, html.dark .tk-pop .tk-pop-input:focus-visible { outline: none !important; box-shadow: inset 0 0 0 1.5px #94a3b8; }
+html.dark .tk-pop-ghost { color: #cbd5e1; }
+html.dark .tk-pop-ghost:hover { background: rgba(148, 163, 184, 0.12); }
+html.dark .tk-pop-primary { color: #0f172a; background: #e2e8f0; }
+html.dark .tk-pop-primary:hover:not(:disabled) { background: #fff; }
+/* Xabar qo'shish oynasidagi maydonlar: umumiy ko'k fokus halqasi o'rniga chegaraning o'zi to'qlashadi
+   (umumiy qoida @layer base ichida !important — bekor qilish ham shu qatlamda bo'lishi kerak) */
+@layer base {
+  .tk-pop .tk-pop-input:focus-visible { outline: none !important; }
+}
+
+/* Mavzu almashishi: yangi rang bosilgan ikonkadan doira bo'lib yoyiladi (components/layout/ThemeToggle.tsx).
+   Brauzerning odatiy "so'nib almashish"i o'chiriladi — eski surat o'z joyida turadi, yangisi doira ichida ochiladi */
+html.theme-reveal::view-transition-old(root),
+html.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-reveal::view-transition-new(root) { z-index: 2; }
+html.theme-reveal::view-transition-old(root) { z-index: 1; }
+/* Qorong'i → yorug': eski (qorong'i) surat ustda — doira bo'lib ikonkaga yig'iladi, ostidan yorug'i ochiladi */
+html.theme-reveal-out::view-transition-old(root) { z-index: 2; }
+html.theme-reveal-out::view-transition-new(root) { z-index: 1; }
+
+/* "Qaytariş" bildirişnomasi — qolgan vaqt çizig'i (components/ui/undo-toast.tsx) */
+.undo-toast-bar { width: 100%; animation-name: undo-toast-shrink; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes undo-toast-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .undo-toast-bar { animation: none; } }
+
+/* CRM: yangi lid kelganda karta ohista paydo bo'ladi (components/crm/LeadsBoard.tsx) — faqat transform + opacity */
+.lead-arrive { animation: lead-arrive 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lead-arrive { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lead-arrive { animation: none; } }
+/* Lid oynasi yonidagi Instagram suhbati öngdan siljib oçiladi (L22) */
+.lead-chat-in { animation: lead-chat-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both; }
+@keyframes lead-chat-in { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lead-chat-in { animation: none; } }
+/* Lid oynasi (keng ekran) harakati — components/crm/LeadsBoard.tsx da motion/react bilan (CSS emas) */
+
+/* Oynalar (Modal — body'ga chiqadi, .app-glass tashqarisida) — asosiy to'q tugma qorong'i rejimda sahifadagi kabi
+   ko'k bo'lsin (theme-dark.css dagi .app-glass qoidasi bilan bir xil). Shunda butun saytda asosiy tugma BITTA ko'rinishda */
+html.dark [role="dialog"] :is(.bg-slate-900, .bg-gray-900):not(.tech-card *) {
+  background-color: #22345c;
+  background-image: linear-gradient(180deg, rgba(147, 197, 253, 0.16) 0%, rgba(59, 130, 246, 0.04) 60%, rgba(15, 23, 42, 0) 100%);
+  box-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.18), 0 0 0 1px rgba(147, 197, 253, 0.12);
+}
+html.dark [role="dialog"] :is(.hover\:bg-slate-700, .hover\:bg-slate-800):hover { background-color: #2c4272; }
+html.dark [role="dialog"] .border-slate-900:not(.tech-card *) { border-color: #93c5fd; }
+
+/* ══ birtizim: minimalist ko'rinish (2026-12-07) ══════════════════════════════════════════════════════
+   Asos — logodagi to'q kulrang #373435, oq fon, ingichka chiziqlar. Orqa fon rasmi, shisha effekti va
+   ko'p qatlamli soyalar yorug' rejimda o'chirilgan. Qorong'i rejim (theme-dark.css) o'zgarmagan. */
+:root {
+  --ink: #373435;
+  --paper: #ffffff;
+  --surface: #f5f5f4;
+  --line: #e4e4e2;
+  --quiet: #8a8887;
+}
+
+/* Bosh ekran: kartochkalar butun ekranni to'ldiradi (sarlavha 4rem), qisqa nom ekran kengligiga qarab o'sadi */
+.hub-short { font-size: clamp(3.25rem, 7vw, 6.5rem); }
+@media (min-width: 1024px) {
+  .hub-grid { grid-auto-rows: calc((100vh - 4rem - 3px) / 2); }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .hub-grid { grid-auto-rows: minmax(15rem, calc((100vh - 4rem - 4px) / 3)); }
+}
+/* Toq sonli kartochkada bo'sh katak chiziq rangida qolmasin */
+.hub-grid { background: var(--line); }
+.hub { background: var(--paper) !important; }
+
+/* Tekis fon: rasm va gradient yo'q */
+html:not(.dark) .dashboard-bg { background-image: none; background-color: var(--surface); }
+
+/* Panellar: shisha o'rniga oq fon va bitta ingichka chiziq */
+html:not(.dark) .liquid-glass,
+html:not(.dark) .glass-bar,
+html:not(.dark) .app-glass :is(div, section, article, aside, form, nav, header, ul)[class*="rounded-"].bg-white:is(.border, [class*="shadow"]):not(.tech-card) {
+  background: var(--paper) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: var(--line);
+  box-shadow: none !important;
+  transition: border-color 0.15s ease;
+}
+html:not(.dark) .liquid-glass::after { display: none; }
+html:not(.dark) .liquid-glass:hover { border-color: #c9c9c6; }
+html:not(.dark) .kanban-glass-col {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: #efefed !important;
+  border-color: transparent;
+  box-shadow: none;
+}
+/* Bo'lim tablari qatori — ramkasiz, faqat tagidagi chiziq */
+html:not(.dark) .app-glass .border-b:has(> [role="tablist"], > .tab-strip, > div > [role="tablist"]):not([class*="rounded-"].bg-white .border-b) {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* To'q elementlar (asosiy tugmalar, faol filtrlar) — logo rangi, yaltirashsiz */
+html:not(.dark) .app-glass :is(.bg-slate-900, .bg-gray-900) {
+  background-color: var(--ink);
+  background-image: none;
+  box-shadow: none;
+}
+html:not(.dark) .app-glass :is(.hover\:bg-slate-700, .hover\:bg-slate-800, .hover\:bg-gray-800):hover { background-color: #4a4748; }
+html:not(.dark) .app-glass .border-slate-900 { border-color: var(--ink); }

@@ -1,0 +1,9 @@
+{
+  "name": "tg-history",
+  "private": true,
+  "description": "Bir martalik: kompaniya Telegram akkauntidan lid/mijoz chatlarining oxirgi xabarlarini CRM'ga yuklash (asosiy ilovaga kirmaydi)",
+  "type": "module",
+  "dependencies": {
+    "telegram": "2.26.22"
+  }
+}
