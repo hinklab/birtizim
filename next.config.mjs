@@ -2,6 +2,8 @@
 const nextConfig = {
   // Lokal tekshiruv uchun alohida papkaga build (dev server .next ni ishlatib turganda): NEXT_DIST_DIR=.next-build
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // GitHub Pages demo nusxasi sayt ildizida emas, /birtizim ostida turadi (scripts/pages-demo.sh)
+  basePath: process.env.NEXT_BASE_PATH || undefined,
   eslint: {
     ignoreDuringBuilds: true,
   },
