@@ -38,7 +38,7 @@ function minutesText(m: number | null) {
   if (h < 24) return m % 60 ? `${h} s ${m % 60} daq.` : `${h} soat`
   return `${Math.round(h / 24)} kun`
 }
-const BLOCK = 'rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden'
+const BLOCK = 'rounded-xl border border-slate-200 bg-white overflow-hidden'
 const INPUT = 'h-9 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none'
 const BTN_SM = 'h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50'
 
@@ -85,9 +85,9 @@ export function ControlReport() {
     <div className="p-4 sm:p-6 space-y-4 w-full">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <Link href="/leads" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft className="w-4 h-4" aria-hidden="true" />CRM</Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{all ? 'CRM nazorati' : 'Mening natijam'}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <Link href="/leads" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft className="w-4 h-4" aria-hidden="true" />Lidlar</Link>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{all ? 'Nazorat' : 'Mening natijam'}</h1>
+          <p className="mt-1 text-[15px] text-slate-600">
             {all ? 'Menejerlar majburiyatlari, eslatmalar, qoidabuzarliklar va jarimalar' : "Majburiyatlarim, eslatmalar va jarimalarim"}
           </p>
         </div>
@@ -128,7 +128,7 @@ export function ControlReport() {
           <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
           {/* Menejerlar */}
           <section className={BLOCK}>
-            <div className="px-5 py-3.5 border-b border-slate-100"><h2 className="text-base font-semibold text-slate-900">{all ? 'Menejerlar' : 'Mening körsatkiçlarim'}</h2></div>
+            <div className="px-5 py-3.5 border-b border-slate-100"><h2 className="text-lg font-bold tracking-tight text-slate-900">{all ? 'Menejerlar' : 'Mening körsatkiçlarim'}</h2></div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50/80 text-xs text-slate-500">
@@ -173,7 +173,7 @@ export function ControlReport() {
           {/* Jarimalar */}
           <section className={BLOCK}>
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
                 {all ? 'Jarimalar' : 'Mening jarimalarim'} <span className="font-normal text-slate-500 tabular-nums">· {pens.length}</span>
               </h2>
               {fEmp && <button type="button" onClick={() => setFEmp('')} className="text-sm text-slate-500 hover:text-slate-900">Hammasini körsatiş</button>}
@@ -241,13 +241,13 @@ function TelegramCard({ onLinked }: { onLinked: (s: Set<string>) => void }) {
   }
   if (me === undefined) return null
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+    <section className="rounded-xl border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0 text-sm">
-        <p className="font-semibold text-slate-900">Telegram xabarlari</p>
+        <p className="text-base font-bold tracking-tight text-slate-900">Telegram xabarlari</p>
         <p className="text-slate-500">
           {me
             ? <>Ulangan{me.tg_username ? <> — <span className="font-medium text-sky-700">@{me.tg_username}</span></> : me.tg_name ? ` — ${me.tg_name}` : ''}. Yangi lid, eslatma, kechikiş va jarima telefonga ham keladi.</>
-            : "Ulanmagan. Ulasangiz — yangi lid, eslatma va kechikiş haqidagi xabarlar telefoningizga ham keladi (@BFxabarchi_bot)."}
+            : "Ulanmagan. Ulasangiz — yangi lid, eslatma va kechikiş haqidagi xabarlar telefoningizga ham keladi."}
         </p>
         {msg && <p role="status" className="mt-0.5 text-xs font-medium text-slate-700">{waiting && <Loader2 className="inline w-3 h-3 mr-1 animate-spin" />}{msg}</p>}
       </div>
@@ -258,7 +258,7 @@ function TelegramCard({ onLinked }: { onLinked: (s: Set<string>) => void }) {
             <button type="button" disabled={busy} onClick={() => void act('unlink')} className={cn(BTN_SM, 'h-9 px-3 text-slate-500 hover:text-rose-600')}>Uziş</button>
           </>
         ) : (
-          <button type="button" disabled={busy} onClick={() => void act('link')} className={cn(BTN_SM, 'h-9 px-3.5 bg-sky-500 hover:bg-sky-600 text-white')}>
+          <button type="button" disabled={busy} onClick={() => void act('link')} className={cn(BTN_SM, 'h-10 px-4 bg-[#373435] hover:bg-[#4a4748] text-white font-bold')}>
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Telegram'ni ulaş
           </button>
         )}
@@ -269,9 +269,9 @@ function TelegramCard({ onLinked }: { onLinked: (s: Set<string>) => void }) {
 
 function Stat({ label, value, tone }: { label: string; value: string; tone: 'rose' | 'amber' | 'slate' }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className={cn('mt-1 text-xl font-semibold tabular-nums', tone === 'rose' ? 'text-rose-700' : tone === 'amber' ? 'text-amber-700' : 'text-slate-900')}>{value}</p>
+    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
+      <p className="text-[13px] font-medium text-slate-600">{label}</p>
+      <p className={cn('mt-1 text-3xl font-bold tracking-tight tabular-nums', tone === 'rose' ? 'text-rose-700' : tone === 'amber' ? 'text-amber-700' : 'text-slate-900')}>{value}</p>
     </div>
   )
 }

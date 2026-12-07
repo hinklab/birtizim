@@ -775,21 +775,21 @@ function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = 
 
           <dl className="mt-6 rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
             <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <dt className="text-slate-500">Mijoz ID</dt>
-              <dd className="font-mono text-slate-900 truncate">{savedClient.code}</dd>
+              <dt className="font-medium text-slate-600">Mijoz ID</dt>
+              <dd className="font-bold tabular-nums text-slate-900 truncate">{savedClient.code}</dd>
             </div>
             <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <dt className="text-slate-500">Telefon</dt>
+              <dt className="font-medium text-slate-600">Telefon</dt>
               <dd className="text-slate-900 tabular-nums">{savedClient.phone}</dd>
             </div>
             {savedClient.telegram && (
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-slate-500">Telegram</dt>
+                <dt className="font-medium text-slate-600">Telegram</dt>
                 <dd className="text-slate-900">@{savedClient.telegram.replace(/^@/, '')}</dd>
               </div>
             )}
             <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <dt className="text-slate-500">Manzil</dt>
+              <dt className="font-medium text-slate-600">Manzil</dt>
               <dd className="text-slate-900 truncate">{savedClient.address}</dd>
             </div>
           </dl>
@@ -817,7 +817,7 @@ function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = 
         <form onSubmit={handleSubmit} noValidate className="flex-1 flex flex-col min-h-0">
           <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">{retail ? 'Yangi donalik mijoz' : 'Yangi mijoz'}</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">{retail ? 'Yangi donalik mijoz' : 'Yangi mijoz'}</h2>
               <p className="mt-0.5 text-sm text-slate-500">{retail ? 'Kod: ism + tartib raqami + D (masalan #Ali_001D)' : 'Mijoz maʼlumotlarini kiriting'}</p>
             </div>
             <button
@@ -920,7 +920,7 @@ function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = 
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="h-10 px-4 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-300 outline-none disabled:opacity-50"
+              className="h-11 px-4 rounded-lg text-[15px] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
             >
               Bekor qiliş
             </button>
@@ -1361,7 +1361,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
         <form onSubmit={handleSaveEdit} noValidate className="flex-1 flex flex-col min-h-0">
           <div className={cn('flex justify-between gap-4 px-6', split ? cn(SPLIT_HEAD_H, 'shrink-0 items-center border-b border-slate-100') : 'items-start pt-6 pb-4')}>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold text-slate-900">Mijozni tahrirlaş</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Mijozni tahrirlaş</h2>
               <p className="mt-0.5 text-sm text-slate-500 truncate">{clientName}</p>
             </div>
             {closeButton}
@@ -1493,7 +1493,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 setFormError(null)
               }}
               disabled={loading}
-              className="h-10 px-4 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-300 outline-none disabled:opacity-50"
+              className="h-11 px-4 rounded-lg text-[15px] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
             >
               Bekor qiliş
             </button>
@@ -1519,7 +1519,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 {initials || <User className="w-5 h-5 text-slate-400" />}
               </span>
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold text-slate-900 truncate">{clientName}</h2>
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 truncate">{clientName}</h2>
                 <p className="mt-0.5 text-sm text-slate-500 flex items-center gap-2 flex-wrap">
                   <span>{shown.type === 'company' ? 'Taşkilot' : 'Jismoniy şaxs'}</span>
                   {shown.customer_segment && (
@@ -1548,29 +1548,29 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
               </div>
             )}
 
-            <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
+            <dl className="rounded-lg border border-slate-200 divide-y divide-slate-200 text-[15px]">
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-slate-500">Mijoz ID</dt>
-                <dd className="font-mono text-slate-900 truncate">{idCode || '—'}</dd>
+                <dt className="font-medium text-slate-600">Mijoz ID</dt>
+                <dd className="font-bold tabular-nums text-slate-900 truncate">{idCode || '—'}</dd>
               </div>
               {contactPerson && (
                 <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="text-slate-500">Mijoz ismi</dt>
+                  <dt className="font-medium text-slate-600">Mijoz ismi</dt>
                   <dd className="text-slate-900 truncate">{contactPerson}</dd>
                 </div>
               )}
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-slate-500">Telefon</dt>
+                <dt className="font-medium text-slate-600">Telefon</dt>
                 <dd className="text-slate-900 tabular-nums">{formatDisplayPhone(shown.phone_primary)}</dd>
               </div>
               {shown.phone_secondary && (
                 <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="text-slate-500">Qöşimça telefon</dt>
+                  <dt className="font-medium text-slate-600">Qöşimça telefon</dt>
                   <dd className="text-slate-900 tabular-nums">{formatDisplayPhone(shown.phone_secondary)}</dd>
                 </div>
               )}
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-slate-500">Telegram</dt>
+                <dt className="font-medium text-slate-600">Telegram</dt>
                 <dd className="text-slate-900 truncate">
                   {shown.telegram_username ? (
                     <a
@@ -1586,30 +1586,30 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
               </div>
               {shown.email && (
                 <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="text-slate-500">Email</dt>
+                  <dt className="font-medium text-slate-600">Email</dt>
                   <dd className="text-slate-900 truncate" title={shown.email}>{shown.email}</dd>
                 </div>
               )}
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-slate-500">Manzil</dt>
+                <dt className="font-medium text-slate-600">Manzil</dt>
                 <dd className="text-slate-900 text-right">{shown.address || '—'}</dd>
               </div>
             </dl>
 
-            <dl className="grid grid-cols-3 rounded-xl border border-slate-200 divide-x divide-slate-200">
+            <dl className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
               <div className="px-4 py-3">
-                <dt className="text-xs font-medium text-slate-500">Buyurtmalar</dt>
-                <dd className="mt-1 text-base font-semibold text-slate-900 tabular-nums">{shown.total_orders || 0} ta</dd>
+                <dt className="text-[13px] font-medium text-slate-600">Buyurtmalar</dt>
+                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">{shown.total_orders || 0} ta</dd>
               </div>
               <div className="px-4 py-3">
-                <dt className="text-xs font-medium text-slate-500">Oxirgi buyurtma</dt>
-                <dd className="mt-1 text-base font-semibold text-slate-900 tabular-nums">
+                <dt className="text-[13px] font-medium text-slate-600">Oxirgi buyurtma</dt>
+                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
                   {shown.last_order_date ? formatDate(shown.last_order_date) : '—'}
                 </dd>
               </div>
               <div className="px-4 py-3 min-w-0">
-                <dt className="text-xs font-medium text-slate-500">Jami xarid</dt>
-                <dd className="mt-1 text-base font-semibold text-slate-900 tabular-nums truncate">
+                <dt className="text-[13px] font-medium text-slate-600">Jami xarid</dt>
+                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">
                   {formatCurrency(shown.total_spent || 0)}
                 </dd>
               </div>
@@ -1623,14 +1623,14 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 {/* Balans: minus — qarz, plyus — oldindan to'lov (qarz va avans bitta raqamda) */}
                 <dl className="grid grid-cols-2 rounded-xl border border-slate-200 divide-x divide-slate-200">
                   <div className="px-4 py-3 min-w-0">
-                    <dt className="text-xs font-medium text-slate-500">Balans</dt>
+                    <dt className="text-[13px] font-medium text-slate-600">Balans</dt>
                     <dd className="mt-1 text-base font-semibold tabular-nums truncate">
                       <BalanceValue debt={fin.summary.debt} credit={fin.summary.credit} zero="0 söm" />
                     </dd>
                   </div>
                   <div className="px-4 py-3 min-w-0">
-                    <dt className="text-xs font-medium text-slate-500">Tölangan</dt>
-                    <dd className="mt-1 text-base font-semibold text-slate-900 tabular-nums truncate">{formatCurrency(fin.summary.paid)}</dd>
+                    <dt className="text-[13px] font-medium text-slate-600">Tölangan</dt>
+                    <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">{formatCurrency(fin.summary.paid)}</dd>
                   </div>
                 </dl>
                 {fin.debtOrders.length > 0 && (
@@ -1664,7 +1664,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
 
             {extraNotes && (
               <div>
-                <p className="text-xs font-medium text-slate-500">Izoh</p>
+                <p className="text-base font-bold tracking-tight text-slate-900">Izoh</p>
                 <p className="mt-1 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{extraNotes}</p>
               </div>
             )}
@@ -1685,7 +1685,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 type="button"
                 onClick={onClose}
                 disabled={loading}
-                className="h-10 px-4 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-300 outline-none disabled:opacity-50"
+                className="h-11 px-4 rounded-lg text-[15px] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
               >
                 Yopiş
               </button>
@@ -1693,7 +1693,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 type="button"
                 onClick={startEditing}
                 disabled={loading}
-                className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 outline-none disabled:opacity-50"
+                className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none disabled:opacity-50"
               >
                 <Pencil className="w-4 h-4" aria-hidden="true" />
                 Tahrirlaş
@@ -2177,7 +2177,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
         <button
           onClick={() => setIsAddModalOpen(true)}
           aria-keyshortcuts="+"
-          className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 outline-none"
+          className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none"
         >
           <Plus className="w-4 h-4" aria-hidden="true" /> {kind === 'retail' ? 'Yangi donalik mijoz' : 'Yangi mijoz'}
         </button>
