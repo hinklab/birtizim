@@ -4,6 +4,7 @@
 // Tepada kanal tanlovi (logo + mijozning o'sha tarmoqdagi ismi + @username), o'rtada xabarlar (mijozniki — chapda,
 // bot va menejerniki — o'ngda; ovoz, rasm, video, fayl), pastda yozish maydoni. Qaysi kanal ochiq — oxirgi xabar kelgani.
 
+import { CRM_LEGACY_PANELS } from '@/lib/crm/fields'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Palette, Paperclip, Send, X } from 'lucide-react'
 import { alertDialog } from '@/components/ui/app-dialog'
@@ -206,7 +207,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
             )
           })}
         </div>
-        {canForward && !picking && (
+        {CRM_LEGACY_PANELS && canForward && !picking && (
           <button type="button" onClick={() => void startPick()} title="Mijoz xabarlarini (ovoz, video, fayl) dizaynerga yuboriş"
             className="h-8 px-2.5 shrink-0 rounded-lg border border-slate-200 text-xs font-medium inline-flex items-center gap-1 text-violet-700 hover:bg-violet-50">
             <Palette className="w-3.5 h-3.5" aria-hidden="true" /> Dizaynerga
@@ -237,7 +238,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
                 </span>
               )}
               <div className={cn('max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-snug break-words whitespace-pre-wrap',
-                ours ? 'bg-slate-900 text-white rounded-br-md' : 'bg-white ring-1 ring-slate-200 text-slate-800 rounded-bl-md')}>
+                ours ? 'bg-[#373435] text-white rounded-br-md' : 'bg-white ring-1 ring-slate-200 text-slate-800 rounded-bl-md')}>
                 {m.from === 'bot' && <p className="text-2xs font-medium opacity-70 mb-0.5">Bot</p>}
                 {m.from === 'manager' && m.by && <p className="text-2xs font-medium opacity-70 mb-0.5">{m.by}</p>}
                 {m.media && <ChatMediaView md={m.media} ours={ours} onOpenImage={() => setViewer(images.indexOf(m.media as ChatMedia))} />}

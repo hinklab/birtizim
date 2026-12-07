@@ -1044,8 +1044,8 @@ function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, f
     <>
       <div className={cn('flex justify-between gap-3 px-5 border-b border-slate-100', side ? cn(SPLIT_HEAD_H, 'shrink-0 items-center') : 'items-start pt-5 pb-3')}>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900 break-words">{title}</h2>
-          {subtitle && <div className="mt-0.5 text-sm text-slate-500">{subtitle}</div>}
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums break-words">{title}</h2>
+          {subtitle && <div className="mt-1 text-[15px] text-slate-600">{subtitle}</div>}
         </div>
         <button type="button" onClick={onClose} aria-label="Yopiş" className="p-1.5 -mr-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-5 h-5" /></button>
       </div>
@@ -1145,9 +1145,9 @@ function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }) {
       emptyText={(label) => `Bu lid bilan ${label}'da yozişma yöq`} />
   )
 }
-const btnGhost = 'h-10 px-4 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50'
-const btnPrimary = 'h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium disabled:opacity-50 inline-flex items-center gap-1.5'
-const inputCls = 'mt-1 w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none'
+const btnGhost = 'h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50'
+const btnPrimary = 'h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold disabled:opacity-50 inline-flex items-center gap-2'
+const inputCls = 'mt-1 w-full h-11 rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 outline-none'
 
 function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
   lead: Lead; to: LeadStage; reasons: Reason[]; onClose: () => void; onSubmit: (extra: Record<string, unknown>) => Promise<boolean>
@@ -1188,7 +1188,7 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
               <button type="button" disabled={busy} onClick={() => void submit({ note })} className={btnGhost}>Faqat ötkaziş</button>
               {/* Buyurtmasiz dizayn (A): avval dizayn, mijoz rozi bölsa — buyurtma. Buyurtma yozib keyin bekor qiliş shart emas */}
               {/* UV lidi: dizayn sörovi yöq; buyurtmani menejer/admin UV formada yozadi (UV xodim yozmaydi, 2026-12-07) */}
-              {lead.line !== 'uv' && (
+              {CRM_LEGACY_PANELS && lead.line !== 'uv' && (
               <button type="button" disabled={busy} onClick={() => void submit({ note }, () => setDesignFor(true))} className={btnGhost}
                 title="Mijoz avval dizaynni körmoqçi — buyurtma yozilmasdan dizaynerga">
                 Dizayn kerak
@@ -1307,7 +1307,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
     <DialogShell width="max-w-3xl" onClose={close} closing={closing} title={leadTitle(l)} side={<LeadChat lead={l} onSent={onChanged} />}
       subtitle={(
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={cn('inline-flex items-center gap-1.5 font-medium', st.head)}><span className={cn('w-2 h-2 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[l.stage]}</span>
+          <span className={cn('inline-flex items-center gap-1.5 font-bold', st.head)}><span className={cn('w-2.5 h-2.5 rounded-full', st.dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[l.stage]}</span>
           <span>{l.source}, {stamp(l.created_at)}</span>
         </span>
       )}>
@@ -1315,7 +1315,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
         {/* Çap: kontakt, buyurtma, sörov */}
         <div className="space-y-4 min-w-0">
           <div className="flex flex-wrap gap-2">
-            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Phone className="w-4 h-4" />Qönğiroq qiliş</a>}
+            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-11 px-5 inline-flex items-center gap-2 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold"><Phone className="w-5 h-5" />Qönğiroq qiliş</a>}
             {/* "Nusxalaş" örniga — Instagram (egasi, 2026-11-28). Username yöq bo'lsa — kulrang, Kontakt'da kiritiladi */}
             {a.ig
               ? <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-pink-700')}><InstagramLogo className="w-5 h-5" />Instagram</a>
@@ -1325,24 +1325,24 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           {awaiting && !l.archived_at && <OutcomeRow big lead={l} onMove={(_, to) => onMove(to)} onDismiss={() => onDismissAwait(l.id, false)} />}
           {/* Majburiyat (nazorat): nima va qaçongaça qilinişi kerak — ish vaqti bo'yiça */}
           {obls.length > 0 && (
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-sm font-medium text-slate-800 mb-1.5">Majburiyat</p>
+            <div className="rounded-lg border border-slate-200 p-4">
+              <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Majburiyat</p>
               <div className="flex flex-wrap gap-1.5">{obls.map((o) => <ObligationChip key={o.kind} big o={o} now={now} />)}</div>
             </div>
           )}
 
-          <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3">
-            <legend className="px-1 text-sm font-medium text-slate-800">Kontakt</legend>
+          <fieldset className="min-w-0 rounded-lg border border-slate-200 p-4">
+            <legend className="px-1.5 text-base font-bold tracking-tight text-slate-900">Kontakt</legend>
             <div className="grid gap-2">
-              <label className="block text-xs text-slate-500">Telefon
-                <PhoneInput value={cnt.phone} onValueChange={(v) => setCnt((c) => ({ ...c, phone: v }))} className={cn(inputCls, 'h-9 tabular-nums')} />
+              <label className="block text-[13px] font-medium text-slate-600">Telefon
+                <PhoneInput value={cnt.phone} onValueChange={(v) => setCnt((c) => ({ ...c, phone: v }))} className={cn(inputCls, 'tabular-nums')} />
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <label className="block text-xs text-slate-500">Instagram username
-                  <input value={cnt.instagram} onChange={(e) => setCnt((c) => ({ ...c, instagram: e.target.value }))} placeholder="username" className={cn(inputCls, 'h-9')} />
+                <label className="block text-[13px] font-medium text-slate-600">Instagram username
+                  <input value={cnt.instagram} onChange={(e) => setCnt((c) => ({ ...c, instagram: e.target.value }))} placeholder="username" className={inputCls} />
                 </label>
-                <label className="block text-xs text-slate-500">Telegram
-                  <input value={cnt.telegram} onChange={(e) => setCnt((c) => ({ ...c, telegram: e.target.value }))} placeholder="username" className={cn(inputCls, 'h-9')} />
+                <label className="block text-[13px] font-medium text-slate-600">Telegram
+                  <input value={cnt.telegram} onChange={(e) => setCnt((c) => ({ ...c, telegram: e.target.value }))} placeholder="username" className={inputCls} />
                 </label>
               </div>
             </div>
@@ -1356,14 +1356,14 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           </fieldset>
 
           {(l.client_label || l.order) && (
-            <div className="rounded-xl border border-slate-200 p-3 space-y-1 text-sm">
+            <div className="rounded-lg border border-slate-200 p-4 space-y-1 text-sm">
               {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>, {l.client_orders} ta buyurtma</p>}
               {l.order && <p className="text-slate-700">Buyurtma <b className="tabular-nums">{l.order.order_number}</b>{l.order.order_name ? `, ${l.order.order_name}` : ''}: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>}
             </div>
           )}
 
           <div>
-            <p className="text-sm font-medium text-slate-800 mb-1.5">Bosqiçni özgartiriş</p>
+            <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Bosqiçni özgartiriş</p>
             <div className="flex flex-wrap gap-1.5">
               {orderedStages().filter((s) => s !== l.stage || s === 'thinking').map((s) => (
                 <button key={s} type="button" onClick={() => onMove(s)}
@@ -1388,19 +1388,19 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
 
           {canAssign && (
             <div>
-              <p className="text-sm font-medium text-slate-800 mb-1.5">Mas'ul menejer</p>
+              <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Mas'ul menejer</p>
               <SelectMenu value={l.assigned_to || ''} onChange={(v) => void act({ action: 'assign', employeeId: v || null })} ariaLabel="Mas'ul menejer" className="h-10 w-full"
                 options={[{ value: '', label: 'Biriktirilmagan' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
             </div>
           )}
 
-          <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3">
-            <legend className="px-1 text-sm font-medium text-slate-800">Sörov tafsiloti</legend>
+          <fieldset className="min-w-0 rounded-lg border border-slate-200 p-4">
+            <legend className="px-1.5 text-base font-bold tracking-tight text-slate-900">Sörov tafsiloti</legend>
             <div className="grid grid-cols-2 gap-2">
               {LEAD_REQUEST_FIELDS.map(({ key: k, label, numeric }) => (
-                <label key={k} className="block text-xs text-slate-500">{label}
+                <label key={k} className="block text-[13px] font-medium text-slate-600">{label}
                   <input value={req[k]} inputMode={numeric ? 'numeric' : undefined}
-                    onChange={(e) => setReq((r) => ({ ...r, [k]: e.target.value }))} className={cn(inputCls, 'h-9')} />
+                    onChange={(e) => setReq((r) => ({ ...r, [k]: e.target.value }))} className={inputCls} />
                 </label>
               ))}
             </div>
@@ -1413,7 +1413,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
         {/* Öng: aloqa tarixi (mijoz yozganlari — yondagi Instagram panelida, L22) */}
         <div className="space-y-4 min-w-0">
           <div>
-            <p className="text-sm font-medium text-slate-800 mb-1.5">Aloqa tarixi</p>
+            <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Aloqa tarixi</p>
             <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && await act({ action: 'note', note })) setNote('') }}>
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Izoh yozing" aria-label="Izoh" className={cn(inputCls, 'mt-0 h-9')} />
               <button type="submit" disabled={!note.trim() || saving} className={cn(btnPrimary, 'h-9 px-3 text-xs shrink-0')}>Qöşiş</button>
