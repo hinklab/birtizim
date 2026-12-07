@@ -12,6 +12,8 @@ import {
   ShieldAlert,
   Trophy,
   History,
+  BarChart3,
+  ShieldCheck,
   Warehouse,
   Megaphone,
 } from 'lucide-react'
@@ -78,6 +80,10 @@ export const NAV_ITEMS: NavItem[] = [
   { module: 'crm', label: 'Lidlar', href: '/leads', icon: PhoneCall, roles: ['admin', 'manager', 'uv'], hotkey: 'L' },
   // Mijozlar bazasi — admin, menejer, sotuvchi, hisobchi
   { module: 'crm', label: 'Mijozlar', href: '/clients', icon: Users, roles: ['admin', 'manager', 'sales', 'accountant'], hotkey: 'M' },
+  // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
+  { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
+  // Nazorat: muddat, eslatma va jarimalar; menejerga — "Mening natijam"
+  { module: 'crm', label: 'Nazorat', href: '/leads/nazorat', icon: ShieldCheck, roles: ['admin', 'manager'] },
 
   // ── POS ──
   // Moliya — admin (Asoschi ham), menejer va hisobchi
