@@ -1884,9 +1884,11 @@ function BookOrderForm() {
   ] as ['book' | 'simple' | 'uv', string][]
   const [orderKind, setOrderKind] = useState<'book' | 'simple' | 'uv'>(
     kinds.some(([k]) => k === kindParam) ? (kindParam as 'book' | 'simple' | 'uv') : kinds[0][0])
-  const isUvForm = orderKind === 'uv' && !editId
+  // Tahrirlanayotgan buyurtma bitta mahsulotli (oddiy yoki UV) — kitob texnik ko'rsatkichisiz; yuklangach aniqlanadi
+  const [editItem, setEditItem] = useState(false)
+  const isUvForm = orderKind === 'uv' && (!editId || editItem)
   /** Bitta mahsulotli buyurtma (oddiy yoki UV): kitob formasi o'rniga qisqa forma */
-  const isItemForm = (orderKind === 'uv' || orderKind === 'simple') && !editId
+  const isItemForm = (orderKind === 'uv' || orderKind === 'simple') && (!editId || editItem)
   const [uvName, setUvName] = useState('')
   const [uvQty, setUvQty] = useState('')
   const [uvPrice, setUvPrice] = useState('') // jami summa, faqat raqamlar
@@ -1932,12 +1934,13 @@ function BookOrderForm() {
   const [books, setBooks] = useState<BookDraft[]>(() => [newBook()])
   // Kalendar ranglari uchun: shu buyurtmani tayyorlashga necha ish kuni kerak (eng og'ir kitob bo'yicha).
   // Ko'rsatkichlar hali kiritilmagan bo'lsa — o'rtacha kitob (100 bet, 1 nusxa)
-  const requiredDays = useMemo(() => Math.max(1, ...books.map((b) => requiredWorkDays({
+  // Kitob tayyorlanishiga kerakli ish kunlari — faqat kitob formasida (bitta mahsulotli buyurtmada cheklov yo'q)
+  const requiredDays = useMemo(() => isItemForm ? 1 : Math.max(1, ...books.map((b) => requiredWorkDays({
     pages: bookPages(b.spec) || 100,
     quantity: Math.max(1, Number(b.copies) || 1),
     bindingType: b.spec.binding === 'prujina' ? 'prujina' : 'termokley',
     innerPrintType: b.spec.printer === 'riso_9150' ? 'riso' : 'standard',
-  }))), [books])
+  }))), [books, isItemForm])
   const [openKey, setOpenKey] = useState<string | null>(null)
   // Bitta kitob qolsa (o'chirishdan keyin) — u ochiq tursin; ikkinchisi qo'shilganda ham ochiq qoladi
   useEffect(() => { if (books.length === 1 && openKey !== books[0].key) setOpenKey(books[0].key) }, [openKey, books])
@@ -2055,14 +2058,36 @@ function BookOrderForm() {
         const [{ data: o, error }, filesRes] = await Promise.all([
           supabase
             .from('orders')
-            .select('id, order_number, client_id, customer_segment, deadline, deadline_time, quantity, total_amount, postpress_expected, order_items(id, quantity, spec, unit_price)')
+            .select('id, order_number, client_id, customer_segment, deadline, deadline_time, quantity, total_amount, postpress_expected, line, order_name, intake_type, order_items(id, name, quantity, spec, unit_price, notes)')
             .eq('id', editId)
             .maybeSingle(),
           fetch(`/api/files?orderId=${editId}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { files: [] })).catch(() => ({ files: [] })),
         ])
-        const item = (o?.order_items as { id: string; quantity: number | null; spec: unknown; unit_price: number | null }[] | undefined)?.find((i) => i.spec)
-        if (error || !o || !item) {
-          setLoadError(!o ? 'Buyurtma topilmadi' : "Bu buyurtmada kitob texnik körsatkiçi yöq — eski buyurtmalar Kanbandagi oddiy tahrirlaş oynasida özgartiriladi.")
+        type ItemRow = { id: string; name: string | null; quantity: number | null; spec: unknown; unit_price: number | null; notes: string | null }
+        const rows = (o?.order_items as ItemRow[] | undefined) || []
+        const item = rows.find((i) => i.spec)
+        if (error || !o) {
+          setLoadError('Buyurtma topilmadi')
+          setLoading(false)
+          return
+        }
+        // Kitob texnik ko'rsatkichi yo'q — bitta mahsulotli buyurtma (oddiy yoki UV): qisqa forma bilan tahrirlanadi
+        if (!item) {
+          const row = rows[0]
+          const dl = o.deadline ? String(o.deadline).slice(0, 10) : ''
+          const tm = o.deadline_time ? String(o.deadline_time).slice(0, 5) : ''
+          setOrderKind(o.line === 'uv' ? 'uv' : 'simple')
+          setEditItem(true)
+          setClientId(o.client_id || '')
+          setSegment((o.customer_segment as 'b2b' | 'b2c' | null) || '')
+          setDeadline(dl)
+          setDeadlineTime(tm)
+          setUvName(String(o.order_name || row?.name || ''))
+          setUvQty(String(row?.quantity || o.quantity || 1))
+          setUvPrice(Number(o.total_amount) > 0 ? String(Math.round(Number(o.total_amount))) : '')
+          setUvNote(String(row?.notes || ''))
+          setUvFileReady(o.intake_type !== 'design')
+          setEditing({ orderId: o.id, orderNumber: o.order_number, itemId: row?.id || '', originalDeadline: dl, originalTime: tm, files: (filesRes.files || []) as ExistingFile[] })
           setLoading(false)
           return
         }
@@ -2189,7 +2214,7 @@ function BookOrderForm() {
   const uvErrors: Record<string, string> = !isItemForm ? {} : Object.fromEntries(Object.entries({
     uvName: !uvName.trim() ? (isUvForm ? 'Mahsulot nomini kiriting' : 'Nimani buyurtma qilişganini yozing') : '',
     uvQty: uvQtyNum < 1 ? 'Sonini kiriting' : uvQtyNum > 20_000 ? '20 000 dan oşmasin' : '',
-    uvFile: isUvForm && uvFileReady && !uvFiles.length ? 'Tayyor faylni yuklang yoki «Dizayn kerak»ni tanlang' : '',
+    uvFile: isUvForm && !editing && uvFileReady && !uvFiles.length ? 'Tayyor faylni yuklang yoki «Dizayn kerak»ni tanlang' : '',
   }).filter(([, v]) => v))
   // Har qanday kun (qizil, sariq, yashil) — soat majburiy: yangi buyurtmada ham, tahrirlashda ham
   // (o'tib ketgan eski sana bundan mustasno)
@@ -2459,6 +2484,27 @@ function BookOrderForm() {
         setNewClientPhone('')
       }
 
+      // ── Bitta mahsulotli buyurtmani tahrirlash: nomi, soni, narxi, izohi, mijoz va sana; bosqich o'zgarmaydi
+      if (editing && isItemForm) {
+        const res = await fetch(`/api/orders/${editing.orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            itemId: editing.itemId || null,
+            clientId: cid || null,
+            customerSegment: effectiveSegment,
+            deadline: deadline || null,
+            deadlineTime: needsTime && isValidTime(deadlineTime) ? deadlineTime : null,
+            item: { name: uvName.trim(), quantity: uvQtyNum, total: Math.max(0, Number(uvPrice) || 0), notes: uvNote.trim() || null },
+          }),
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+        if (json.itemId && !editing.itemId) setEditing((e) => (e ? { ...e, itemId: json.itemId } : e))
+        await uploadFiles([{ orderId: editing.orderId, orderNumber: editing.orderNumber, itemId: json.itemId || editing.itemId || null }])
+        return
+      }
+
       // ── Bitta mahsulotli buyurtma: UV pechat (PDF buyurtma yoki Dizayn → UV → Tayyor) yoki oddiy buyurtma
       //    (kitob qo'shimchasi yo'q kompaniya: taxtaning birinchi ustuniga tushadi; bosma qismlari yo'q)
       if (isItemForm) {
@@ -2596,7 +2642,7 @@ function BookOrderForm() {
           </h1>
           <p className="text-sm text-slate-500 truncate min-w-0">
             {editing
-              ? "Bosqiç özgarmaydi. Narx — yuqoridagi «1 kitob narxi» böyiça. Yangi tanlangan fayllar qöşiladi."
+              ? (isItemForm ? 'Bosqiç özgarmaydi. Yangi tanlangan fayllar qöşiladi.' : "Bosqiç özgarmaydi. Narx — yuqoridagi «1 kitob narxi» böyiça. Yangi tanlangan fayllar qöşiladi.")
               : <>{isUvForm ? 'UV pechat buyurtmasi — UV xodimning Kanbaniga tuşadi' : isItemForm ? 'Buyurtma taxtaning birinçi ustuniga tuşadi' : 'Har bir kitob alohida buyurtma bölib oçiladi'}{nextNumber && !created ? ` · keyingi raqam ${nextNumber}` : ''}</>}
           </p>
           </div>
@@ -2703,7 +2749,7 @@ function BookOrderForm() {
                 </div>
               </div>
               <div className="space-y-3 min-w-0 lg:border-l lg:border-slate-100 lg:pl-8">
-                {isUvForm && (
+                {isUvForm && !editing && (
                 <Choice name="uv-intake" label="Fayl" value={uvFileReady ? 'ready' : 'design'}
                   onChange={(v) => setUvFileReady(v === 'ready')}
                   options={[{ value: 'ready', label: 'Fayl tayyor' }, { value: 'design', label: 'Dizayn kerak' }]} />
@@ -2713,7 +2759,8 @@ function BookOrderForm() {
                   accept="image/*,application/pdf,.pdf,.ai,.psd,.cdr,.eps,.svg,.zip"
                   files={uvFiles} onAdd={(fs) => setUvFiles((p) => [...p, ...fs])} onRemove={(i) => setUvFiles((p) => p.filter((_, j) => j !== i))} />
                 {showErrors && uvErrors.uvFile && <FieldError id="uv-files-error" msg={uvErrors.uvFile} />}
-                {isUvForm && (
+                {editing && editing.files.length > 0 && <ExistingFilesBox title="Yuklangan fayllar" files={editing.files} />}
+                {isUvForm && !editing && (
                 <p className="text-xs text-slate-500">
                   {uvFileReady
                     ? 'Karta «PDF buyurtma» ustuniga tuşadi, dizayner tekşirib UV ga yuboradi.'
@@ -3192,7 +3239,7 @@ function BookOrderForm() {
           </p>
         ) : (
         <p className="text-sm text-slate-500 tabular-nums">
-          {editing ? `${editing.orderNumber} · ${totalCopies} nusxa` : isItemForm ? `${isUvForm ? 'UV pechat' : uvName.trim() || 'Buyurtma'} · ${uvQtyNum} dona${Number(uvPrice) > 0 ? ` · ${fmtSum(Number(uvPrice))} söm` : ''}` : `${books.length} ta kitob · ${totalCopies} nusxa${totalPrice > 0 ? ` · ${fmtSum(totalPrice)} söm` : ''}`}
+          {editing ? `${editing.orderNumber} · ${isItemForm ? `${uvQtyNum} dona` : `${totalCopies} nusxa`}` : isItemForm ? `${isUvForm ? 'UV pechat' : uvName.trim() || 'Buyurtma'} · ${uvQtyNum} dona${Number(uvPrice) > 0 ? ` · ${fmtSum(Number(uvPrice))} söm` : ''}` : `${books.length} ta kitob · ${totalCopies} nusxa${totalPrice > 0 ? ` · ${fmtSum(totalPrice)} söm` : ''}`}
           {created ? ` · ${created.map((o) => o.orderNumber).join(', ')} yaratildi` : ''}
         </p>
         )}

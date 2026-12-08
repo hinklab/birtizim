@@ -17,6 +17,9 @@ export const dynamic = 'force-dynamic'
  * - Karishok: sahifalar soni o'zgarmasa dizayner kiritgani saqlanadi, o'zgarsa jadvaldan qayta hisoblanadi.
  * - Bosmadan keyingi jarayonlar o'zgarsa, bajarilganlari ro'yxatidan endi kerak bo'lmaganlari olib tashlanadi.
  * - Sana: avvalgisi saqlansa (hatto o'tib ketgan bo'lsa ham) qabul qilinadi; yangisi bugundan oldin bo'lmasin.
+ *
+ * Bitta mahsulotli buyurtma (oddiy yoki UV — kitob texnik ko'rsatkichisiz):
+ * { itemId?, clientId, customerSegment, deadline, deadlineTime, item: { name, quantity, total, notes } } — narx ham o'zgaradi.
  */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const actor = await getFileActor()
@@ -29,8 +32,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Notöğri JSON' }, { status: 400 })
 
+  const isItem = Boolean(body.item && typeof body.item === 'object')
   const itemId = String(body.itemId ?? '')
-  if (!UUID_RE.test(itemId)) return NextResponse.json({ error: 'itemId notöğri' }, { status: 400 })
+  if (!isItem && !UUID_RE.test(itemId)) return NextResponse.json({ error: 'itemId notöğri' }, { status: 400 })
+  if (isItem && itemId && !UUID_RE.test(itemId)) return NextResponse.json({ error: 'itemId notöğri' }, { status: 400 })
   const clientId = body.clientId ? String(body.clientId) : null
   if (clientId && !UUID_RE.test(clientId)) return NextResponse.json({ error: 'clientId notöğri' }, { status: 400 })
   const customerSegment = body.customerSegment === 'b2b' || body.customerSegment === 'b2c' ? body.customerSegment : null
@@ -40,6 +45,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   // Aniq soat: maydon yuborilgan bo'lsa yangilanadi (null — olib tashlanadi); yuborilmasa — tegilmaydi
   const hasTime = Object.prototype.hasOwnProperty.call(body, 'deadlineTime')
   const deadlineTime = typeof body.deadlineTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.deadlineTime) ? body.deadlineTime : null
+
+  if (isItem) return patchItemOrder(params.id, itemId || null, body, { clientId, customerSegment, deadline, hasTime, deadlineTime }, actor)
 
   const b = (body.book || {}) as Record<string, unknown>
   const spec = parseSpec(b.spec)
@@ -153,4 +160,92 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   return NextResponse.json({ ok: true, spineMm: spec.spineMm })
+}
+
+const fmtSom = (n: number) => `${Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ')} söm`
+
+/** Bitta mahsulotli buyurtma (oddiy yoki UV): nomi, soni, jami narx, izoh, mijoz va sana. Bosqich o'zgarmaydi */
+async function patchItemOrder(
+  orderId: string,
+  itemId: string | null,
+  body: Record<string, any>,
+  f: { clientId: string | null; customerSegment: string | null; deadline: string; hasTime: boolean; deadlineTime: string | null },
+  actor: NonNullable<Awaited<ReturnType<typeof getFileActor>>>,
+) {
+  const it = body.item as Record<string, unknown>
+  const name = String(it.name ?? '').trim().slice(0, 200)
+  if (!name) return NextResponse.json({ error: 'Mahsulot yoki xizmat nomini yozing' }, { status: 400 })
+  const quantity = Math.floor(Number(it.quantity) || 0)
+  if (!(quantity >= 1 && quantity <= 100_000)) return NextResponse.json({ error: 'Sonini kiriting (1 dan 100 000 gaça)' }, { status: 400 })
+  const total = Math.round(Number(it.total) || 0)
+  if (!(total >= 0 && total < 1e12)) return NextResponse.json({ error: 'Narx notöğri' }, { status: 400 })
+  const notes = it.notes ? String(it.notes).trim().slice(0, 1000) : null
+
+  const db = serviceClient()
+  const [{ data: order }, { data: item }] = await Promise.all([
+    db.from('orders').select('id, stage, line, client_id, deadline, quantity, total_amount, order_name').eq('id', orderId).maybeSingle(),
+    itemId ? db.from('order_items').select('id, spec').eq('id', itemId).eq('order_id', orderId).maybeSingle() : Promise.resolve({ data: null }),
+  ])
+  if (!order) return NextResponse.json({ error: 'Buyurtma topilmadi' }, { status: 404 })
+  if (itemId && !item) return NextResponse.json({ error: 'Mahsulot bu buyurtmaga tegişli emas' }, { status: 400 })
+  if ((item as { spec?: unknown } | null)?.spec) return NextResponse.json({ error: 'Bu kitob buyurtmasi — kitob formasida tahrirlang' }, { status: 400 })
+
+  const oldDeadline = order.deadline ? String(order.deadline).slice(0, 10) : null
+  const todayTashkent = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)
+  if (f.deadline !== oldDeadline && f.deadline < todayTashkent) {
+    return NextResponse.json({ error: 'Kerakli sana bugundan oldin bölişi mumkin emas' }, { status: 400 })
+  }
+
+  const isUv = order.line === 'uv'
+  const orderPatch: Record<string, unknown> = {
+    client_id: f.clientId,
+    customer_segment: f.customerSegment,
+    deadline: f.deadline,
+    order_name: name,
+    quantity,
+    total_amount: total,
+    description: [isUv ? `UV pechat: ${name}, ${quantity} dona` : `${name}, ${quantity} dona`, notes ? `Izoh: ${notes}` : ''].filter(Boolean).join(' | '),
+    updated_at: new Date().toISOString(),
+  }
+  if (f.hasTime) orderPatch.deadline_time = f.deadlineTime
+  const itemFields = { name, quantity, unit_price: Math.round(total / quantity), total_price: total, notes }
+
+  const { error: oErr } = await db.from('orders').update(orderPatch).eq('id', orderId)
+  if (oErr) return NextResponse.json({ error: oErr.code === '23503' ? 'Mijoz topilmadi' : oErr.message }, { status: oErr.code === '23503' ? 404 : 500 })
+  let savedItemId = itemId
+  if (itemId) {
+    const { error } = await db.from('order_items').update(itemFields).eq('id', itemId)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  } else {
+    // Eski buyurtmada mahsulot qatori yo'q edi — qo'shiladi
+    const { data, error } = await db.from('order_items').insert({ ...itemFields, order_id: orderId }).select('id').single()
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    savedItemId = (data as { id: string }).id
+  }
+
+  if ((order.client_id || null) !== f.clientId) {
+    const bump = async (id: string, delta: number) => {
+      const { data: c } = await db.from('clients').select('total_orders').eq('id', id).maybeSingle()
+      if (c) await db.from('clients').update({ total_orders: Math.max(0, (c.total_orders || 0) + delta) }).eq('id', id)
+    }
+    await Promise.all([order.client_id ? bump(order.client_id as string, -1) : null, f.clientId ? bump(f.clientId, +1) : null])
+  }
+  if (Number(order.total_amount || 0) !== total) {
+    const { error: rpcErr } = await db.rpc('orders_recalc_paid', { p_order: orderId })
+    if (rpcErr) console.error('orders_recalc_paid:', rpcErr.message)
+  }
+
+  // Nima o'zgardi — Tarix va dizaynerga ogohlantirish uchun
+  const changes: string[] = []
+  if ((order.order_name || '') !== name) changes.push(`Nomi: ${order.order_name || '—'} → ${name}`)
+  if (Number(order.quantity || 0) !== quantity) changes.push(`Soni: ${order.quantity ?? '—'} → ${quantity}`)
+  if (Number(order.total_amount || 0) !== total) changes.push(`Narx: ${fmtSom(Number(order.total_amount || 0))} → ${fmtSom(total)}`)
+  if (oldDeadline !== f.deadline) changes.push(`Kerakli sana: ${oldDeadline || '—'} → ${f.deadline}`)
+  if ((order.client_id || null) !== f.clientId) changes.push('Mijoz almaştirildi')
+
+  await logActivity({ actor, action: 'order_edit', orderId, details: { changes, stage: order.stage ?? null } })
+  if (changes.length && ['design', 'design_ready'].includes(String(order.stage))) {
+    await notifyOrderEdited(orderId, changes, actor.employeeId)
+  }
+  return NextResponse.json({ ok: true, itemId: savedItemId })
 }
