@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 import { isDemo } from '@/lib/dev/demo'
+import { COMPANY_HEADER, companyOfUser } from '@/lib/company/tenant'
 
 const PUBLIC_ROUTES = [
   '/login',
@@ -16,6 +17,20 @@ const PUBLIC_ROUTES = [
   '/api/crm/ig-followup',
 ]
 
+/**
+ * So'rovni o'tkazadi: brauzer yuborgan kompaniya sarlavhasi har doim o'chiriladi; tekshirilgan foydalanuvchi bo'lsa —
+ * uning kompaniyasi qo'yiladi (server shu kompaniya ma'lumoti bilan ishlaydi — lib/storage/access.ts)
+ */
+function pass(request: NextRequest, companyId: string | null, base?: NextResponse) {
+  const h = new Headers(request.headers)
+  h.delete(COMPANY_HEADER)
+  if (companyId) h.set(COMPANY_HEADER, companyId)
+  const next = NextResponse.next({ request: { headers: h } })
+  // updateSession yangilagan sessiya cookie'lari saqlanadi
+  base?.cookies.getAll().forEach((c) => next.cookies.set(c))
+  return next
+}
+
 // DEV ONLY: .env.local da DEV_BYPASS_AUTH=1 bo'lsa, login o'rniga /api/dev/login orqali avtomatik kiriladi
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -26,7 +41,7 @@ export async function middleware(request: NextRequest) {
 
   // /api/dev/login ni qo'lda ochsa — chiqqan bo'lsa ham yana avtomatik kiradi (route belgini o'chiradi)
   if (DEV_ENV && pathname === '/api/dev/login') {
-    return NextResponse.next()
+    return pass(request, null)
   }
   if (DEV_BYPASS && pathname === '/login') {
     return NextResponse.redirect(new URL('/api/dev/login', request.url))
@@ -46,7 +61,7 @@ export async function middleware(request: NextRequest) {
     if (pathname === '/login') return NextResponse.redirect(new URL('/', request.url))
     // Demo — faqat ko'rish: API hech narsa bajarmaydi (hamma so'rov rad etiladi)
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Demo rejim: baza ulanmagan' }, { status: 401 })
-    return NextResponse.next()
+    return pass(request, null)
   }
 
   const isPublic = PUBLIC_ROUTES.some(
@@ -54,7 +69,7 @@ export async function middleware(request: NextRequest) {
   )
 
   if (isPublic) {
-    return NextResponse.next()
+    return pass(request, null)
   }
 
   const { response, user } = await updateSession(request)
@@ -71,7 +86,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  return response
+  return pass(request, companyOfUser(user), response)
 }
 
 export const config = {

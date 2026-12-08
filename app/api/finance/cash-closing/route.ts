@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     const diff = expected == null ? null : counted - expected
     const { error: e } = await db.from('cash_day_closings').upsert(
       { date, counted, expected, diff, note, closed_by: actor!.employeeId, closed_at: new Date().toISOString() },
-      { onConflict: 'date' },
+      { onConflict: 'company_id,date' },
     )
     if (e) throw new Error(e.message)
 

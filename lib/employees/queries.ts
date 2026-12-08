@@ -1,5 +1,5 @@
 import 'server-only'
-import { serviceClient } from '@/lib/storage/access'
+import { serviceClient, systemClient } from '@/lib/storage/access'
 import type { EmployeeRow, Position } from '@/lib/employees/shared'
 
 /**
@@ -48,7 +48,7 @@ export async function loadEmployeesData(opts: { activeOnly?: boolean } = {}) {
 async function loadAvatars(): Promise<Map<string, string>> {
   const map = new Map<string, string>()
   try {
-    const { data } = await serviceClient().auth.admin.listUsers({ page: 1, perPage: 1000 })
+    const { data } = await systemClient().auth.admin.listUsers({ page: 1, perPage: 1000 })
     for (const u of data?.users || []) {
       const url = (u.user_metadata as any)?.avatar_url
       if (url) map.set(u.id, String(url))
@@ -77,7 +77,7 @@ export async function loadEmployeeDetail(id: string) {
   let blocked = false
   let avatar_url: string | null = null
   if (emp.auth_user_id) {
-    const { data } = await db.auth.admin.getUserById(emp.auth_user_id)
+    const { data } = await systemClient().auth.admin.getUserById(emp.auth_user_id)
     const until = data?.user?.banned_until
     blocked = Boolean(until && new Date(until).getTime() > Date.now())
     avatar_url = ((data?.user?.user_metadata as any)?.avatar_url as string) || null

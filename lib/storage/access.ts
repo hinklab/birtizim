@@ -1,5 +1,8 @@
+import { createHmac } from 'node:crypto'
+import { headers } from 'next/headers'
 import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
+import { COMPANY_HEADER } from '@/lib/company/tenant'
 
 // 'chat' — dizayn chatidagi ilova (2026-12-02): muqova/bosma hisob-kitoblariga kirmaydi
 export const FILE_KINDS = ['pdf', 'cover', 'approval', 'photo', 'design', 'other', 'preview', 'chat'] as const
@@ -17,8 +20,12 @@ export type FileActor = {
 
 let adminClient: SupabaseClient | null = null
 
-/** Service-role klient: RLS ni chetlab o'tadi, faqat serverda va actor tekshirilgandan keyin ishlatiladi. */
-export function serviceClient() {
+/**
+ * Tizim klienti (service_role): RLS ni va kompaniyalar ajratilishini CHETLAB O'TADI.
+ * Faqat: Supabase Auth boshqaruvi (xodim hisobi, parol), foydalanuvchisiz tizim vazifalari (cron, webhook)
+ * va kirgan foydalanuvchining o'z xodim yozuvini topish. Boshqa hamma joyda — serviceClient().
+ */
+export function systemClient() {
   if (adminClient) return adminClient
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY sozlanmagan')
@@ -27,6 +34,53 @@ export function serviceClient() {
     global: { fetch: noStoreFetch },
   })
   return adminClient
+}
+
+/** So'rov qaysi kompaniyadan — middleware tekshirilgan foydalanuvchidan qo'ygan sarlavha (so'rovdan tashqarida — null) */
+export function requestCompanyId(): string | null {
+  try {
+    const v = headers().get(COMPANY_HEADER)
+    return v && UUID_RE.test(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
+// ── Kompaniya klienti: bazaga tenant_server roli bilan, tokenida company_id. Baza (RLS) faqat shu kompaniya
+//    qatorlarini beradi va yangi qatorga company_id ni o'zi qo'yadi (supabase/migrations/20261230_company_isolation.sql).
+//    Token loyihaning HS256 kaliti (SUPABASE_JWT_SECRET) bilan imzolanadi; kalit sozlanmagan bo'lsa — eski yo'l (systemClient).
+const TENANT_TTL_S = 3600
+const tenantClients = new Map<string, { client: SupabaseClient; until: number }>()
+const b64url = (v: string | Buffer) => Buffer.from(v).toString('base64url')
+
+function tenantToken(companyId: string, secret: string, now: number): string {
+  const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const body = b64url(JSON.stringify({ iss: 'supabase', role: 'tenant_server', company_id: companyId, iat: now, exp: now + TENANT_TTL_S }))
+  const sig = createHmac('sha256', secret).update(`${head}.${body}`).digest('base64url')
+  return `${head}.${body}.${sig}`
+}
+
+function tenantClient(companyId: string, secret: string): SupabaseClient {
+  const now = Math.floor(Date.now() / 1000)
+  const hit = tenantClients.get(companyId)
+  // Token tugashiga 5 daqiqa qolganda yangisi
+  if (hit && hit.until - 300 > now) return hit.client
+  const client = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: noStoreFetch, headers: { Authorization: `Bearer ${tenantToken(companyId, secret, now)}` } },
+  })
+  tenantClients.set(companyId, { client, until: now + TENANT_TTL_S })
+  return client
+}
+
+/**
+ * Server klienti: shu so'rov kompaniyasining ma'lumoti bilan ishlaydi (boshqa kompaniyanikini ko'rmaydi).
+ * Foydalanuvchisiz so'rov (cron, webhook) yoki kalit sozlanmagan bo'lsa — tizim klienti (birtizim ma'lumoti bilan).
+ */
+export function serviceClient() {
+  const secret = process.env.SUPABASE_JWT_SECRET
+  const company = secret ? requestCompanyId() : null
+  return company ? tenantClient(company, secret!) : systemClient()
 }
 
 /**
@@ -72,8 +126,9 @@ export async function getFileActor(): Promise<FileActor | null> {
   if (hit && hit.until > now) return hit.actor
 
   const peek = peekJwt(token)
+  // O'z xodim yozuvi — auth id bo'yicha (kompaniya shundan keyin aniqlanadi)
   const empQuery = (uid: string) =>
-    serviceClient().from('employees').select('id, role, is_active, auth_user_id').eq('auth_user_id', uid).maybeSingle()
+    systemClient().from('employees').select('id, role, is_active, auth_user_id').eq('auth_user_id', uid).maybeSingle()
 
   const [{ data: userData }, empGuess] = await Promise.all([
     supabase.auth.getUser(token), // haqiqiy tekshiruv — imzo va bekor qilinganligi Supabase'da tekshiriladi

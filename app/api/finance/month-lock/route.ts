@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const db = serviceClient()
   const { error: e } = lock
-    ? await db.from('finance_month_locks').upsert({ month, locked_by: actor!.employeeId, locked_at: new Date().toISOString() }, { onConflict: 'month' })
+    ? await db.from('finance_month_locks').upsert({ month, locked_by: actor!.employeeId, locked_at: new Date().toISOString() }, { onConflict: 'company_id,month' })
     : await db.from('finance_month_locks').delete().eq('month', month)
   if (e) return NextResponse.json(missingTable(e.message) ? NEEDS_MIGRATION : { error: e.message }, { status: missingTable(e.message) ? 409 : 500 })
 

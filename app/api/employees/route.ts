@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { serviceClient, UUID_RE } from '@/lib/storage/access'
+import { requestCompanyId, serviceClient, systemClient, UUID_RE } from '@/lib/storage/access'
+import { BIRTIZIM_COMPANY_ID } from '@/lib/company/tenant'
 import { LOGIN_RE, canManageEmployees, canMarkDefects, currentActor, loginToEmail, randomPassword } from '@/lib/employees/server'
 import { loadEmployeesData } from '@/lib/employees/queries'
 
@@ -56,11 +57,13 @@ export async function POST(req: NextRequest) {
 
   const email = loginToEmail(login)
   const password = randomPassword()
-  const { data: authData, error: authErr } = await db.auth.admin.createUser({
+  // Hisob — Supabase Auth'da (tizim klienti); kompaniya belgisi tokenida bo'ladi (kirishda shu kompaniya ochiladi)
+  const { data: authData, error: authErr } = await systemClient().auth.admin.createUser({
     email,
     password,
     email_confirm: true,
     user_metadata: { full_name: fullName, role: position.access_role },
+    app_metadata: { company_id: requestCompanyId() || BIRTIZIM_COMPANY_ID },
   })
   if (authErr || !authData?.user) {
     const msg = /already|registered|exists/i.test(authErr?.message || '') ? 'Bu login band — boşqasini tanlang' : authErr?.message || 'Foydalanuvçi yaratilmadi'
@@ -83,7 +86,7 @@ export async function POST(req: NextRequest) {
     .select('id')
     .single()
   if (empErr || !emp) {
-    await db.auth.admin.deleteUser(authData.user.id).catch(() => {}) // yarim yaratilgan foydalanuvchi qolmasin
+    await systemClient().auth.admin.deleteUser(authData.user.id).catch(() => {}) // yarim yaratilgan foydalanuvchi qolmasin
     return NextResponse.json({ error: empErr?.message || 'Xodim saqlanmadi' }, { status: 500 })
   }
 

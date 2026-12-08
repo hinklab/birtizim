@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { serviceClient, UUID_RE } from '@/lib/storage/access'
+import { serviceClient, systemClient, UUID_RE } from '@/lib/storage/access'
 import { canManageEmployees, canMarkDefects, currentActor, randomPassword } from '@/lib/employees/server'
 import { loadEmployeeDetail } from '@/lib/employees/queries'
 
@@ -45,13 +45,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   if (action === 'reset-password') {
     const password = randomPassword()
-    const { error } = await db.auth.admin.updateUserById(emp.auth_user_id, { password })
+    const { error } = await systemClient().auth.admin.updateUserById(emp.auth_user_id, { password })
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
     return NextResponse.json({ ok: true, password })
   }
   if (action === 'block' || action === 'unblock') {
     const blocked = action === 'block'
-    const { error } = await db.auth.admin.updateUserById(emp.auth_user_id, { ban_duration: blocked ? '876000h' : 'none' })
+    const { error } = await systemClient().auth.admin.updateUserById(emp.auth_user_id, { ban_duration: blocked ? '876000h' : 'none' })
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
     await db.from('employees').update({ is_active: !blocked }).eq('id', params.id)
     return NextResponse.json({ ok: true, blocked })
