@@ -5,7 +5,7 @@
 // Brauzer va server uçun umumiy (server-only emas).
 
 import { LEAD_RULES } from '@/lib/crm/stages'
-import { CRM_ORDERS } from '@/lib/crm/fields'
+import { hasFeature } from '@/lib/company/features'
 
 /** Ish vaqti (Toshkent, UTC+5, yozgi vaqt yöq). Egasi tasdiqlaşi kerak — taklif: Du–Sh 09:00–19:00 */
 export const CRM_WORK = {
@@ -136,7 +136,7 @@ export function leadObligations(l: ObligationLead, now = Date.now()): Obligation
   } else if (l.stage === 'thinking' && l.next_contact_at) {
     const due = workDayEnd(l.next_contact_at)
     out.push({ kind: 'follow_up', label: 'Qayta aloqa', start: due - (CRM_WORK.endHour - CRM_WORK.startHour) * HOUR, due })
-  } else if (CRM_ORDERS && l.stage === 'in_progress' && !l.order_id && !l.substage) {
+  } else if (hasFeature('crm_orders') && l.stage === 'in_progress' && !l.order_id && !l.substage) {
     // Buyurtma qöşimçasi yoqilgan kompaniya: kelişilgan lidga 1 ish kuni içida buyurtma yozilişi kerak
     out.push({ kind: 'write_order', label: 'Buyurtma yoziş', start: since, due: addWorkMinutes(since, OBLIGATION_RULES.writeOrderMin) })
   } else if (l.stage === 'in_progress' && !l.order_id && !l.substage && !l.open_task_due) {
@@ -183,15 +183,15 @@ export function reminderTimes(o: Obligation): { level: 1 | 2; at: number }[] {
   }
 }
 
-/** Majburiyat turlari — sozlamalar va hisobotlar uçun */
-export const OBLIGATION_KIND_LABEL: Record<ObligationKind, string> = {
+/** Majburiyat turlari — sozlamalar va hisobotlar uçun (nomi kompaniya qöşimçasiga qarab — çiziş paytida çaqiriladi) */
+export const obligationKindLabels = (): Record<ObligationKind, string> => ({
   first_contact: 'Yangi sörov: aloqa va natija (15 daq.)',
   retry: 'Kötarmadi: keyingi uriniş (3 soat)',
   decide: '3 uriniştan keyin qaror (1 ish kuni)',
   follow_up: 'Öylab köraman: belgilangan kuni aloqa',
-  write_order: CRM_ORDERS ? 'Jarayon: buyurtma yoziş (1 ish kuni)' : 'Jarayon: keyingi qadam — vazifa yoki natija (1 ish kuni)',
+  write_order: hasFeature('crm_orders') ? 'Jarayon: buyurtma yoziş (1 ish kuni)' : 'Jarayon: keyingi qadam — vazifa yoki natija (1 ish kuni)',
   reply: 'Mijoz yozdi: javob (30 daq.)',
-}
+})
 
 /** Toshkent sanasi 'YYYY-MM-DD' */
 export const tashkentDateOf = (ms: number) => new Date(ms + TZ).toISOString().slice(0, 10)

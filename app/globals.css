@@ -734,3 +734,5 @@ html.dark .hub-card { background: #0b1120 !important; color: #e8edf4; }
 html.dark .hub-card:hover, html.dark .hub-card:focus-visible { background: #e8edf4 !important; color: #373435 !important; }
 html.dark .hub-card:hover :is(span, svg), html.dark .hub-card:focus-visible :is(span, svg) { color: inherit; }
 html.dark .hub-card:hover span span + span, html.dark .hub-card:focus-visible span span + span { color: #5c6b80; }
+/* Yopiq bo'lim (kompaniya sozlamasida o'chirilgan) */
+html.dark .hub-locked { background: #0e1628 !important; color: #3b4a61 !important; }

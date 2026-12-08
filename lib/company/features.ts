@@ -1,38 +1,70 @@
-// Kompaniya qo'shimchalari — har biznesga alohida yoqiladigan imkoniyatlar. Brauzer va server uchun umumiy.
+// Kompaniya qo'shimchalari — har kompaniyaga alohida yoqiladigan imkoniyatlar. Brauzer va server uchun umumiy.
 //
-// birtizim bitta koddan bir nechta biznesga xizmat qiladi; har biznes — alohida o'rnatma (o'z bazasi, o'z manzili).
-// Standart holatda hammasi o'chiq: yangi biznes faqat umumiy tizimni ko'radi. Bitta biznesning o'z ish tartibiga xos
-// narsa kodda qotib qolmaydi va o'chirib ham tashlanmaydi — shu yerda qo'shimcha bo'lib turadi va faqat o'sha biznesning
-// o'rnatmasida yoqiladi. Biznes "menga mana shu kerak" desa — yangi kalit qo'shiladi va unga yoqib beriladi.
+// birtizim bitta tizim, ichida har xil kompaniyalar ishlaydi. Bitta kompaniyaning o'z ish tartibiga xos narsa kodda
+// qotib qolmaydi va o'chirib ham tashlanmaydi — shu yerda qo'shimcha bo'lib turadi. Standart holatda hammasi o'chiq:
+// yangi kompaniya faqat umumiy tizimni ko'radi. Yoqish — admin panelida: "Tizimni sozlaş" (/tizim), bo'limning o'z qadamida.
+// Kompaniya "menga mana shu kerak" desa — shu ro'yxatga yangi kalit qo'shiladi va unga yoqib beriladi.
 //
-// Yoqish: o'rnatmaning muhit o'zgaruvchisi (Vercel → Environment Variables, lokalda .env.local), vergul bilan:
-//   NEXT_PUBLIC_COMPANY_FEATURES=crm_orders,crm_design,crm_manychat
-// "all" — hammasi. Qiymat build vaqtida kodga yoziladi — o'zgartirilgach qayta deploy kerak.
+// Sozlama bazada (lib/company/config.ts). U hali saqlanmagan bo'lsa — NEXT_PUBLIC_COMPANY_FEATURES (vergul bilan yoki
+// "all") boshlang'ich qiymat bo'ladi.
+
+import type { ModuleId } from '@/lib/modules'
+
+export interface FeatureInfo {
+  /** Qaysi bo'limning qadamida ko'rinadi */
+  module: ModuleId
+  label: string
+  /** Bir qatorli izoh: nimani qo'shadi */
+  about: string
+  /** Sahifalari hali repoda yo'q — sozlash ekranida ko'rsatilmaydi */
+  hidden?: boolean
+}
 
 export const COMPANY_FEATURES = {
-  /** Lid ishlab chiqarish buyurtmasiga bog'lanadi: "Buyurtma yoziş" tugmasi, kartada buyurtma holati, "N ta buyurtma",
-   *  nazoratda "Buyurtma yoziş" majburiyati, voronkada "Buyurtma yozilgan" qadami. MES (buyurtmalar) bo'limi kerak */
-  crm_orders: 'CRM: lidni buyurtmaga boğlaş',
-  /** Buyurtmasiz dizayn so'rovi ("Dizayn kerak") va mijoz xabarlarini dizaynerga yuborish. Dizayn bo'limi kerak */
-  crm_design: 'CRM: dizaynerga yuboriş',
-  /** Instagram suhbati ManyChat orqali: suhbatni qo'lda bog'lash, ManyChat'dagi suhbatga havola. NEXT_PUBLIC_MANYCHAT_PAGE kerak */
-  crm_manychat: 'CRM: Instagram (ManyChat)',
-  /** Ikki yo'nalish — alohida lidlar taxtasi va alohida xodim roli ("Zavod / UV" almashtirgichi) */
-  crm_lines: "CRM: ikki yönaliş (Zavod / UV)",
-  /** Instagram "Natija" hisoboti (bot suhbatlari, qoldirilgan raqamlar) */
-  crm_ig_report: 'CRM: Instagram natijasi hisoboti',
-  /** Mijozlar "asosiy" va "donalik" (chakana) ga ajraladi: alohida tab va alohida kod shakli */
-  clients_retail: 'Mijozlar: asosiy va donalik',
-} as const
+  crm_orders: {
+    module: 'crm', label: 'Lidni buyurtmaga boğlaş',
+    about: 'Kelişilgan lidga işlab çiqariş buyurtmasi yoziladi: «Buyurtma yoziş» tugmasi, kartada buyurtma holati, nazoratda buyurtma yoziş muddati. Işlab çiqariş bölimi kerak.',
+  },
+  crm_design: {
+    module: 'crm', label: 'Dizaynerga yuboriş',
+    about: 'Buyurtmasiz dizayn sörovi va mijoz xabarlarini dizaynerga uzatiş. Menyuda «Dizayn» bandi kerak.',
+  },
+  crm_manychat: {
+    module: 'crm', label: 'Instagram ManyChat orqali',
+    about: 'Instagram suhbatini ManyChat’dagi suhbatga boğlaş va şu yerdan oçiş.',
+  },
+  crm_lines: {
+    module: 'crm', label: 'Ikki yönaliş: Zavod va UV',
+    about: 'Lidlar ikki alohida taxtaga bölinadi, UV xodim faqat öz lidlarini köradi.',
+  },
+  crm_ig_report: {
+    module: 'crm', label: 'Instagram natijasi hisoboti',
+    about: 'Bot suhbatlari va qoldirilgan raqamlar hisoboti.', hidden: true,
+  },
+  clients_retail: {
+    module: 'crm', label: 'Asosiy va donalik mijozlar',
+    about: 'Mijozlar röyxati ikki tabga ajraladi, donalik mijoz kodi alohida şaklda.',
+  },
+} as const satisfies Record<string, FeatureInfo>
 
 export type CompanyFeature = keyof typeof COMPANY_FEATURES
+export const FEATURE_KEYS = Object.keys(COMPANY_FEATURES) as CompanyFeature[]
+export const isFeatureKey = (k: unknown): k is CompanyFeature => typeof k === 'string' && k in COMPANY_FEATURES
 
-// NEXT_PUBLIC_* — Next.js faqat to'liq yozilgan nomni build vaqtida almashtiradi (dinamik kalit bilan o'qib bo'lmaydi)
+// Boshlang'ich qiymat (sozlama bazada hali yo'q bo'lsa). NEXT_PUBLIC_* — Next.js faqat to'liq yozilgan nomni almashtiradi
 const requested = (process.env.NEXT_PUBLIC_COMPANY_FEATURES || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-const enabled = new Set<string>(requested.includes('all') ? Object.keys(COMPANY_FEATURES) : requested)
+export const ENV_FEATURES: CompanyFeature[] = requested.includes('all') ? FEATURE_KEYS : FEATURE_KEYS.filter((k) => requested.includes(k))
 
-/** Shu o'rnatmada qo'shimcha yoqilganmi */
-export const hasFeature = (f: CompanyFeature): boolean => enabled.has(f)
+// Joriy kompaniya sozlamasidagi qo'shimchalar. Brauzerda — sahifa ochilganda qo'yiladi (dashboard-shell);
+// serverda — hisob-kitobdan oldin (lib/company/configServer.ts → syncCompanyFeatures).
+let current: Set<string> = new Set(ENV_FEATURES)
+
+export function setCompanyFeatures(list: readonly string[]) {
+  current = new Set(list.filter(isFeatureKey))
+}
+
+/** Joriy kompaniyada qo'shimcha yoqilganmi. Chizish yoki hisoblash paytida chaqiriladi (modul yuklanganda emas) */
+export const hasFeature = (f: CompanyFeature): boolean => current.has(f)
 
 /** Kompaniyaning ManyChat sahifasi (masalan "fb1234567890") — `crm_manychat` qo'shimchasi uchun */
 export const MANYCHAT_PAGE = (process.env.NEXT_PUBLIC_MANYCHAT_PAGE || '').trim()

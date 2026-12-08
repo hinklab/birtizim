@@ -7,11 +7,12 @@
 import { useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Lock } from 'lucide-react'
 import { MODULE_ICONS } from '@/components/layout/moduleIcons'
 import { preloadData, startModuleTransition } from '@/lib/moduleTransition'
 import type { AppModule } from '@/lib/modules'
 
-interface Card extends AppModule { href: string }
+interface Card extends AppModule { href: string; /** Kompaniya sozlamasida öçirilgan bölim — körinadi, lekin oçilmaydi */ locked?: boolean }
 
 /** Bölim sahifasi oçilganda birinçi bölib söraydigan maʼlumot — oldindan yuboriladi */
 const PRELOAD: Record<string, string> = { '/leads': '/api/leads' }
@@ -40,6 +41,23 @@ export function HubGrid({ cards }: { cards: Card[] }) {
     <ul className="hub-grid grid gap-px pt-px grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
       {cards.map((c) => {
         const CardIcon = MODULE_ICONS[c.id]
+        if (c.locked) {
+          return (
+            <li key={c.id} className="flex">
+              <div aria-disabled="true" aria-label={`${c.name} — yopiq`}
+                className="hub-locked flex flex-1 cursor-not-allowed select-none flex-col justify-between gap-10 bg-[#F5F5F4] p-6 text-[#C2C0BE] sm:p-8 lg:p-10">
+                <span className="flex items-start justify-between gap-4">
+                  <span className="hub-short block font-semibold leading-none tracking-[-0.04em]">{c.short}</span>
+                  <Lock className="mt-1 h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span className="block">
+                  <span className="block text-2xl font-bold tracking-tight">{c.name}</span>
+                  <span className="mt-1.5 block text-sm">Yopiq</span>
+                </span>
+              </div>
+            </li>
+          )
+        }
         return (
           <li key={c.id} className="flex">
             <Link

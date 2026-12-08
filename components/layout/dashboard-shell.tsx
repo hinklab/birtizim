@@ -1,6 +1,11 @@
 'use client'
 
 import { useState, useEffect, useCallback, createContext, useContext } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { DEFAULT_COMPANY_CONFIG, type CompanyConfig } from '@/lib/company/config'
+import { CompanyConfigContext } from '@/lib/company/context'
+import { setCompanyFeatures } from '@/lib/company/features'
+import { blockedRedirect } from '@/lib/modules'
 import { Sidebar } from '@/components/layout/sidebar'
 import { TabHotkeys } from '@/components/layout/TabHotkeys'
 import { SessionGuard } from '@/components/auth/SessionGuard'
@@ -27,11 +32,19 @@ export function useDashboardUser() {
 
 interface DashboardShellProps {
   user: ProfileUser
+  company?: CompanyConfig
   initialOpen?: boolean
   children: React.ReactNode
 }
 
-export function DashboardShell({ user, initialOpen = true, children }: DashboardShellProps) {
+export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, initialOpen = true, children }: DashboardShellProps) {
+  // Qo'shimchalar — sahifalar chizilishidan oldin (hasFeature() shu ro'yxatga qaraydi)
+  setCompanyFeatures(company.features)
+  // Admin o'chirgan bo'lim yoki bandning manzili to'g'ridan ochilsa — ochiq sahifaga qaytariladi
+  const pathname = usePathname()
+  const router = useRouter()
+  const blocked = blockedRedirect(pathname, user.role || '', company)
+  useEffect(() => { if (blocked) router.replace(blocked) }, [blocked, router])
   const [isOpen, setIsOpen] = useState(initialOpen)
   const [mounted, setMounted] = useState(false)
   // Shaxsiy orqa fon (bo'sh — standart)
@@ -100,6 +113,7 @@ export function DashboardShell({ user, initialOpen = true, children }: Dashboard
 
   return (
     <DashboardUserContext.Provider value={user}>
+    <CompanyConfigContext.Provider value={company}>
     <div className="pf-shell relative min-h-screen bg-gray-50 isolate">
       {/* Orqa fon — rasm yumshoq oq qatlam ostida: kontentga xalal bermaydi, shisha kartalar uchun rang beradi */}
       <div
@@ -128,10 +142,11 @@ export function DashboardShell({ user, initialOpen = true, children }: Dashboard
         )}
       >
         <div className="pt-16 lg:pt-0">
-          {children}
+          {blocked ? null : children}
         </div>
       </main>
     </div>
+    </CompanyConfigContext.Provider>
     </DashboardUserContext.Provider>
   )
 }

@@ -3,6 +3,7 @@ import { DashboardShell } from '@/components/layout/dashboard-shell'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { serviceClient } from '@/lib/storage/access'
+import { getCompanyConfig } from '@/lib/company/configServer'
 
 export default async function DashboardLayout({
   children,
@@ -16,6 +17,8 @@ export default async function DashboardLayout({
     redirect('/login?e=noaccess')
   }
   const { user, employee, role, positionName } = me
+  // Kompaniya sozlamasi: yoqilgan bo'limlar, menyu bandlari va qo'shimchalar
+  const companyPromise = getCompanyConfig()
 
   const cookieStore = cookies()
   const sidebarOpenCookie = cookieStore.get('sidebar_open')
@@ -57,7 +60,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <DashboardShell user={sidebarUser} initialOpen={initialOpen}>
+    <DashboardShell user={sidebarUser} company={await companyPromise} initialOpen={initialOpen}>
       {children}
     </DashboardShell>
   )

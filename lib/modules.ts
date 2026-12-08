@@ -1,6 +1,7 @@
 // birtizim bo'limlari (modullar): bosh ekrandagi kartochkalar va har bo'limning yon menyusi shu yerdan olinadi.
 // Sahifa manzillari o'zgarmagan (/dashboard, /leads ...) — bo'lim manzilga qarab aniqlanadi (moduleOfPath).
 import type { LucideIcon } from 'lucide-react'
+import { isModuleOn, isNavOn, type CompanyConfig } from '@/lib/company/config'
 import {
   PhoneCall,
   Palette,
@@ -112,19 +113,27 @@ export function canSee(item: NavItem, role: string) {
   return (!item.roles || item.roles.includes(role)) && !item.hiddenFor?.includes(role)
 }
 
+// Kompaniya sozlamasi (`cfg`, lib/company/config.ts) berilsa — admin o'chirgan bo'lim va bandlar ham hisobga olinadi.
+
 /** Rol kira oladigan bo'limlar (kamida bitta bandi ko'rinadiganlari) */
-export function modulesForRole(role: string): AppModule[] {
-  return MODULES.filter((m) => NAV_ITEMS.some((i) => i.module === m.id && canSee(i, role)))
+export function modulesForRole(role: string, cfg?: CompanyConfig): AppModule[] {
+  return MODULES.filter((m) => (!cfg || isModuleOn(cfg, m.id))
+    && NAV_ITEMS.some((i) => i.module === m.id && canSee(i, role) && (!cfg || isNavOn(cfg, m.id, i.href))))
 }
 
 /** Bo'limning birinchi ochiladigan sahifasi */
-export function moduleHome(id: ModuleId, role: string): string | null {
-  return NAV_ITEMS.find((i) => i.module === id && canSee(i, role))?.href ?? null
+export function moduleHome(id: ModuleId, role: string, cfg?: CompanyConfig): string | null {
+  return NAV_ITEMS.find((i) => i.module === id && canSee(i, role) && (!cfg || isNavOn(cfg, id, i.href)))?.href ?? null
 }
 
 /** Bo'lim menyusi: o'z bandlari + umumiy bandlar */
-export function navForModule(id: ModuleId | null, role: string): NavItem[] {
-  return NAV_ITEMS.filter((i) => (!i.module || i.module === id) && canSee(i, role))
+export function navForModule(id: ModuleId | null, role: string, cfg?: CompanyConfig): NavItem[] {
+  return NAV_ITEMS.filter((i) => (!i.module || i.module === id) && canSee(i, role) && (!cfg || !id || isNavOn(cfg, id, i.href)))
+}
+
+/** Sozlash ekrani uchun: bo'lim menyusining hamma bandlari (rolga qaramay), umumiy bandlar bilan */
+export function moduleNavItems(id: ModuleId): NavItem[] {
+  return NAV_ITEMS.filter((i) => !i.module || i.module === id)
 }
 
 // Aniqroq manzil oldin turadi (/employees/me — MES, /employees — HR)
@@ -149,6 +158,30 @@ const PATH_MODULES: Array<[string, ModuleId]> = [
 export function moduleOfPath(pathname: string): ModuleId | null {
   for (const [prefix, id] of PATH_MODULES) {
     if (pathname === prefix || pathname.startsWith(prefix + '/')) return id
+  }
+  return null
+}
+
+/**
+ * Manzil kompaniya sozlamasida yopiq bo'lsa — qayerga yo'naltirish (aks holda null).
+ * Bo'lim o'chiq — bosh ekranga; band o'chiq — bo'limning birinchi ochiq sahifasiga.
+ */
+export function blockedRedirect(pathname: string, role: string, cfg: CompanyConfig): string | null {
+  const mod = moduleOfPath(pathname)
+  if (!mod) return null
+  if (!isModuleOn(cfg, mod)) return '/'
+  // Manzilga eng aniq mos keladigan band (/leads/hisobot — "Hisobot", "Lidlar" emas)
+  let hit: NavItem | null = null
+  let best = 0
+  for (const i of NAV_ITEMS) {
+    if (i.module !== mod) continue
+    for (const p of [i.href, ...(i.match || [])]) {
+      if ((pathname === p || pathname.startsWith(p + '/')) && p.length > best) { hit = i; best = p.length }
+    }
+  }
+  if (hit && !isNavOn(cfg, mod, hit.href)) {
+    const home = moduleHome(mod, role, cfg)
+    return home && home !== pathname ? home : '/'
   }
   return null
 }

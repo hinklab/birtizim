@@ -4,20 +4,29 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { MODULES, modulesForRole, moduleHome } from '@/lib/modules'
 import { HubLogout } from '@/components/layout/HubLogout'
+import { getCompanyConfig } from '@/lib/company/configServer'
+import { SlidersHorizontal } from 'lucide-react'
 
 // Bosh ekran: kirgandan keyin bo'limlar (MES, CRM, POS, WMS, HR, Marketing) butun ekranda kartochka bo'lib turadi.
 export default async function HubPage() {
   const me = await getCurrentUser()
   if (!me) redirect('/login?e=noaccess')
 
-  const allowed = modulesForRole(me.role)
-  // Bitta bo'limga ruxsati bor xodim (masalan seh xodimi) — tanlash ekransiz to'g'ri o'sha bo'limga
-  if (allowed.length === 1) redirect(moduleHome(allowed[0].id, me.role) || '/dashboard')
-  if (allowed.length === 0) redirect('/profile')
+  // Kompaniya sozlamasi: admin o'chirgan bo'limlar xodimga yopiq ko'rinadi (kartochkasi turadi, bosilmaydi)
+  const company = await getCompanyConfig()
+  const isAdmin = String(me.role || '').toLowerCase() === 'admin'
+  const allowed = modulesForRole(me.role, company)
+  // Bitta bo'limga ruxsati bor xodim (masalan seh xodimi) — tanlash ekransiz to'g'ri o'sha bo'limga.
+  // Admin doim bosh ekranni ko'radi — "Tizimni sozlaş" shu yerda
+  if (!isAdmin && allowed.length === 1) redirect(moduleHome(allowed[0].id, me.role, company) || '/dashboard')
+  if (!isAdmin && allowed.length === 0) redirect('/profile')
 
   const meta = me.user.user_metadata || {}
   const name = me.employee?.full_name || meta.full_name || me.user.email?.split('@')[0] || ''
-  const cards = MODULES.filter((m) => allowed.some((a) => a.id === m.id))
+  // Rol bo'yicha ko'rinadigan bo'limlar; sozlamada o'chirilgani — yopiq (locked)
+  const byRole = modulesForRole(me.role)
+  const cards = MODULES.filter((m) => byRole.some((a) => a.id === m.id))
+    .map((m) => ({ ...m, locked: !allowed.some((a) => a.id === m.id), href: moduleHome(m.id, me.role, company) || '/' }))
 
   return (
     <div className="hub min-h-screen flex flex-col bg-[#E4E4E2] text-[#373435]">
@@ -25,6 +34,11 @@ export default async function HubPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
         <div className="flex items-center gap-1 min-w-0">
+          {isAdmin && (
+            <Link href="/tizim" className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] transition-colors">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Tizimni sozlaş</span>
+            </Link>
+          )}
           <Link href="/profile" className="min-w-0 truncate rounded-md px-2.5 py-1.5 text-sm font-medium text-[#373435] hover:bg-[#F5F5F4] transition-colors">
             {name}
           </Link>
@@ -35,7 +49,7 @@ export default async function HubPage() {
       {/* Kartochkalar orasidagi chiziq — to'rning 1 px oralig'idan ko'rinadigan fon */}
       <main>
         <h1 className="sr-only">Bölimlar</h1>
-        <HubGrid cards={cards.map((m) => ({ ...m, href: moduleHome(m.id, me.role) || '/' }))} />
+        <HubGrid cards={cards} />
       </main>
     </div>
   )

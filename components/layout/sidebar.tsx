@@ -41,6 +41,7 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { clearUnlocked } from '@/lib/auth/pinSession'
 import { MODULES, modulesForRole, moduleOfPath, navForModule, type ModuleId, type NavItem } from '@/lib/modules'
+import { useCompanyConfig } from '@/lib/company/context'
 
 type NavItemWithBadge = NavItem
 
@@ -94,11 +95,13 @@ export function Sidebar({
       else setLastModule((localStorage.getItem('pf-module') as ModuleId | null) || null)
     } catch { /* ignore */ }
   }, [pathModule])
-  const allowedModules = modulesForRole(userRole)
+  // Kompaniya sozlamasi: admin öçirgan bölim va bandlar menyuda körinmaydi
+  const company = useCompanyConfig()
+  const allowedModules = modulesForRole(userRole, company)
   const moduleId = pathModule || (lastModule && allowedModules.some((x) => x.id === lastModule) ? lastModule : null)
   const currentModule = MODULES.find((x) => x.id === moduleId) || null
   // Faqat shu bo'limning bandlari (+ umumiy bandlar), rol bo'yicha
-  const allItems = navForModule(moduleId, userRole)
+  const allItems = navForModule(moduleId, userRole, company)
 
   // Tezkor harflar: D — Dashboard, M — Mijozlar, X — Xodimlar, H — Moliya, S — Sozlamalar.
   // Harf joyi bo'yicha (e.code) — kirill yoki boshqa klaviatura tilida ham ishlaydi.

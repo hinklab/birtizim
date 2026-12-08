@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { SelectMenu } from '@/components/ui/select-menu'
-import { CRM_WORK, OBLIGATION_KIND_LABEL, type ObligationKind } from '@/lib/crm/obligations'
+import { CRM_WORK, obligationKindLabels, type ObligationKind } from '@/lib/crm/obligations'
 import { formatNumber } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 
@@ -134,10 +134,10 @@ export function CrmControlPanel() {
           <div>
             <p className="text-sm font-medium text-slate-800 mb-2">Bir kunlik summa</p>
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {(Object.keys(OBLIGATION_KIND_LABEL) as ObligationKind[]).map((k) => (
+              {(Object.keys(obligationKindLabels()) as ObligationKind[]).map((k) => (
                 <div key={k} className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
-                  <span className="text-sm text-slate-700">{OBLIGATION_KIND_LABEL[k]}</span>
-                  <MoneyInput value={p.amounts[k] ?? 0} label={OBLIGATION_KIND_LABEL[k]} onChange={(n) => edit({ amounts: { ...p.amounts, [k]: n } })} />
+                  <span className="text-sm text-slate-700">{obligationKindLabels()[k]}</span>
+                  <MoneyInput value={p.amounts[k] ?? 0} label={obligationKindLabels()[k]} onChange={(n) => edit({ amounts: { ...p.amounts, [k]: n } })} />
                 </div>
               ))}
             </div>

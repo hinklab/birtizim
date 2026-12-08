@@ -6,6 +6,7 @@ import {
 } from '@/lib/crm/obligations'
 import { formatDayTime } from '@/lib/utils/format'
 import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
 
 // CRM nazorati (docs/REJA-CRM-nazorat.md): eslatmalar (2-bosqiç) va qoidabuzarlik/kunlik jarima (3-bosqiç).
 // /api/crm/tick (pg_cron, har 5 daqiqa, ish vaqtida) şu yerdagi funksiyalarni çaqiradi; GET — admin sinovi (yozmaydi).
@@ -65,6 +66,8 @@ const som = (n: number) => `${n.toLocaleString('ru-RU').replace(/,/g, ' ')} söm
 type ControlLead = Record<string, any>
 /** Faol lidlar (arxivsiz) — bosqiçga tuşgan vaqti bilan */
 export async function loadControlLeads(): Promise<ControlLead[]> {
+  // Majburiyat qoidalari kompaniya qöşimçasiga boğliq (buyurtma yoziş yoki keyingi qadam) — joriy sozlamadan
+  await syncCompanyFeatures()
   // Faqat zavod lidlari: UV lidlari (2026-12-07) menejerlar nazorati va jarimalariga kirmaydi
   const { data, error } = await serviceClient().from('leads').select(LEAD_FIELDS).eq('line', 'factory').is('archived_at', null).limit(2000)
   if (error) throw new Error(error.message)

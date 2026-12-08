@@ -15,8 +15,8 @@ import { moduleReady, takePreload } from '@/lib/moduleTransition'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
-import { CRM_DESIGN, CRM_IG_REPORT, CRM_LINES, CRM_MANYCHAT, CRM_ORDERS, LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
-import { MANYCHAT_PAGE } from '@/lib/company/features'
+import { LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
+import { MANYCHAT_PAGE, hasFeature } from '@/lib/company/features'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -459,7 +459,7 @@ export function LeadsBoard() {
     }
     // Sabab/sana (Öylab köraman, Bekor) yoki summa (Buyurtma berdi) kerak bo'lgan bosqiçlar — oyna; qolgani darhol.
     // Jarayon — faqat buyurtma yoki dizayn qöşimçasi yoqilgan kompaniyada oyna ("Buyurtma yoziş", "Dizayn kerak")
-    if (to === 'thinking' || to === 'lost' || to === 'won' || (to === 'in_progress' && (CRM_ORDERS || CRM_DESIGN))) { setMoving({ lead, to }); return }
+    if (to === 'thinking' || to === 'lost' || to === 'won' || (to === 'in_progress' && (hasFeature('crm_orders') || hasFeature('crm_design')))) { setMoving({ lead, to }); return }
     void doMove(lead, to, {})
   }, [doMove])
   /** Asosiy bosqiç içida ustundan ustunga (qöşimça bosqiç): darhol körinadi, xato bölsa qaytadi; 10 soniya içida bekor qilinadi */
@@ -598,7 +598,7 @@ export function LeadsBoard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Zavod / UV CRM — admin (2026-12-07). UV lidlari zavod menejerlariga körinmaydi */}
-          {CRM_LINES && isAdminCrm && (
+          {hasFeature('crm_lines') && isAdminCrm && (
             <div role="radiogroup" aria-label="CRM" className="inline-flex rounded-xl border border-slate-200 bg-white/70 p-0.5">
               {([['factory', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={crmLine === k} onClick={() => setCrmLine(k)}
@@ -610,7 +610,7 @@ export function LeadsBoard() {
             </div>
           )}
           {/* Instagram natijasi (admin): bot suhbatlari, qoldirilgan raqamlar, eslatma, buyurtmalar */}
-          {CRM_IG_REPORT && isAdminCrm && me.line !== 'uv' && (
+          {hasFeature('crm_ig_report') && isAdminCrm && me.line !== 'uv' && (
             <Link href="/leads/instagram" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/70 text-slate-700 hover:bg-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors">
               <InstagramLogo className="w-4 h-4" /> Natija
             </Link>
@@ -882,7 +882,7 @@ const Column = memo(function Column({ colId, label, stage, leads, today, now, ar
  * mijozning username'ini ManyChat'ga bermaydi) — ManyChat'dagi shu mijoz bilan suhbat (yozishma, ovoz, rasm)
  */
 const instagramLink = (l: Lead) => (l.instagram ? `https://instagram.com/${l.instagram}`
-  : CRM_MANYCHAT && MANYCHAT_PAGE && l.manychat_contact_id ? `https://app.manychat.com/${MANYCHAT_PAGE}/chat/${l.manychat_contact_id}` : null)
+  : hasFeature('crm_manychat') && MANYCHAT_PAGE && l.manychat_contact_id ? `https://app.manychat.com/${MANYCHAT_PAGE}/chat/${l.manychat_contact_id}` : null)
 function contactActions(l: Lead) {
   return {
     tel: l.phone ? `tel:${l.phone}` : null,
@@ -1036,7 +1036,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         )}
         {requestLine(l.request, l.stage === 'won') && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request, l.stage === 'won')}</p>}
         {l.first_message && <p className="mt-1.5 text-[13px] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
-        {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}{CRM_ORDERS ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
+        {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}{hasFeature('crm_orders') ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
 
         {l.stage === 'no_answer' && (
           <p className="mt-1.5 text-xs font-medium text-amber-700 tabular-nums">{l.attempts}-uriniş{l.last_attempt_at ? `, ${stamp(l.last_attempt_at)}` : ''}</p>
@@ -1051,7 +1051,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         {l.order && (
           <p className="mt-1.5 text-xs text-slate-700"><span className="font-semibold tabular-nums">{l.order.order_number}</span>: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>
         )}
-        {CRM_ORDERS && l.stage === 'in_progress' && !l.order && <p className="mt-1.5 text-xs font-medium text-amber-700">Buyurtma hali yozilmagan</p>}
+        {hasFeature('crm_orders') && l.stage === 'in_progress' && !l.order && <p className="mt-1.5 text-xs font-medium text-amber-700">Buyurtma hali yozilmagan</p>}
         {showAssignee && (
           <p className="mt-1.5 text-2xs text-slate-400 inline-flex items-center gap-1"><UserRound className="w-3 h-3" aria-hidden="true" />{l.assignee?.full_name || 'Biriktirilmagan'}</p>
         )}
@@ -1262,7 +1262,7 @@ export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }
         id: c, name: l.ig_name, handle: l.instagram,
         openHref: instagramLink(l), openTitle: l.instagram ? undefined : "ManyChat'dagi suhbatni oçiş (Instagram username yo'q)",
         canWrite: Boolean(l.manychat_contact_id),
-        cantWriteNote: l.manychat_contact_id ? undefined : !(CRM_MANYCHAT && MANYCHAT_PAGE) ? (
+        cantWriteNote: l.manychat_contact_id ? undefined : !(hasFeature('crm_manychat') && MANYCHAT_PAGE) ? (
           l.instagram
             ? "Instagram hali saytga ulanmagan. Javobni Instagram'ning özida yozing — yuqoridagi «Oçiş» tugmasi mijoz profilini oçadi."
             : "Instagram hali saytga ulanmagan va bu lidning username'i yöq. Lid kartasiga username qöşing."
@@ -1357,7 +1357,7 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
               <button type="button" disabled={busy} onClick={() => void submit({ note })} className={btnGhost}>Faqat ötkaziş</button>
               {/* Buyurtmasiz dizayn (A): avval dizayn, mijoz rozi bölsa — buyurtma. Buyurtma yozib keyin bekor qiliş shart emas */}
               {/* UV lidi: dizayn sörovi yöq; buyurtmani menejer/admin UV formada yozadi (UV xodim yozmaydi, 2026-12-07) */}
-              {CRM_DESIGN && lead.line !== 'uv' && (
+              {hasFeature('crm_design') && lead.line !== 'uv' && (
               <button type="button" disabled={busy} onClick={() => void submit({ note }, () => setDesignFor(true))} className={btnGhost}
                 title="Mijoz avval dizaynni körmoqçi — buyurtma yozilmasdan dizaynerga">
                 Dizayn kerak
@@ -1367,7 +1367,7 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
                 title="Şu lid böyiça muddatli vazifa qöşiş">
                 Vazifa
               </button>
-              {CRM_ORDERS && !isUvUser && (
+              {hasFeature('crm_orders') && !isUvUser && (
               <button type="button" disabled={busy} onClick={() => void submit({ note }, () => router.push(lead.line === 'uv' ? `/orders/new?kind=uv&lead=${lead.id}` : `/orders/new?lead=${lead.id}`))} className={btnPrimary}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> Buyurtma yoziş
               </button>
@@ -1421,7 +1421,7 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
             <span className="mt-1 block text-xs text-slate-500">Hisobotdagi savdo summasi şundan yiğiladi.</span>
           </label>
         )}
-        {to === 'in_progress' && CRM_ORDERS && (
+        {to === 'in_progress' && hasFeature('crm_orders') && (
           <p className="text-sm leading-relaxed text-slate-600">
             Mijoz rozi böldi. Buyurtma yozing: u şu lidga boğlanadi, holati (dizayn, çop etiş) kartada avtomatik körinadi.
           </p>
@@ -1534,7 +1534,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
             {/* "Nusxalaş" örniga — Instagram (egasi, 2026-11-28). Username yöq bo'lsa — kulrang, Kontakt'da kiritiladi */}
             {a.ig
               ? <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-pink-700')}><InstagramLogo className="w-5 h-5" />Instagram</a>
-              : <button type="button" disabled title={CRM_MANYCHAT ? "Instagram username ham, ManyChat suhbati ham yo'q — pastda Kontakt'da username yozing" : "Instagram username yo'q — pastda Kontakt'da yozing"} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-slate-400 cursor-not-allowed')}><InstagramLogo className="w-5 h-5 opacity-50" />Instagram</button>}
+              : <button type="button" disabled title={hasFeature('crm_manychat') ? "Instagram username ham, ManyChat suhbati ham yo'q — pastda Kontakt'da username yozing" : "Instagram username yo'q — pastda Kontakt'da yozing"} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-slate-400 cursor-not-allowed')}><InstagramLogo className="w-5 h-5 opacity-50" />Instagram</button>}
             {a.tg && <a href={a.tg} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'telegram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-sky-700')}><TelegramLogo className="w-5 h-5" />Telegram</a>}
           </div>
           {awaiting && !l.archived_at && <OutcomeRow big lead={l} onMove={(_, to) => onMove(to)} onDismiss={() => onDismissAwait(l.id, false)} />}
@@ -1573,7 +1573,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
 
           {(l.client_label || l.order) && (
             <div className="rounded-lg border border-slate-200 p-4 space-y-1 text-sm">
-              {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>{CRM_ORDERS ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
+              {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>{hasFeature('crm_orders') ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
               {l.order && <p className="text-slate-700">Buyurtma <b className="tabular-nums">{l.order.order_number}</b>{l.order.order_name ? `, ${l.order.order_name}` : ''}: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>}
             </div>
           )}

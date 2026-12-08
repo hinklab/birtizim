@@ -1,7 +1,7 @@
 'use client'
 
 import { downloadCsv, toCsv } from '@/lib/csv'
-import { CLIENT_RETAIL_SPLIT } from '@/lib/crm/fields'
+import { hasFeature } from '@/lib/company/features'
 
 import { ChatPanel, type ChannelSpec, type ChatMsg } from '@/components/crm/ChatPanel'
 import { fetchClientChat, getCachedClientChat, prefetchClientChat } from '@/lib/crm/clientChatCache'
@@ -1730,7 +1730,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
   // VIP (2026-11-27) — alohida bo'lim: BARCHA mijozlar umumiy summa bo'yicha ko'pdan kamga, qatordan to'lov qabul qilinadi
   const [kindRaw, setKind] = usePersistentState<'main' | 'retail' | 'vip'>('clients.kind', 'main')
   // Asosiy/donalik ajratiş öçiq bölsa (lib/crm/fields.ts) — bitta röyxat; eski saqlangan 'retail' → 'main'
-  const kind: 'main' | 'retail' | 'vip' = !CLIENT_RETAIL_SPLIT && kindRaw === 'retail' ? 'main' : kindRaw
+  const kind: 'main' | 'retail' | 'vip' = !hasFeature('clients_retail') && kindRaw === 'retail' ? 'main' : kindRaw
   // Holat filtri har bir turda alohida (tab almashganda yo'qolmaydi, ro'yxat qayta tuzilmaydi).
   // "VIP" filtrdan olib tashlandi — eski saqlangan 'vip' qiymati "Hammasi" bo'lib ochiladi
   const [statusByKind, setStatusByKind] = usePersistentState<Record<'main' | 'retail', string>>('clients.status', { main: 'all', retail: 'all' })
@@ -1875,9 +1875,9 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
   // Qidiruv kechiktirilgan qiymat bilan: harf darhol yoziladi, jadval esa bo'sh vaqtda filtrlanadi.
   // Filtr va saralash faqat ma'lumot/filtr o'zgarganda qayta hisoblanadi (oldin har renderda)
   const deferredSearch = useDeferredValue(searchQuery)
-  const kindClients = useMemo(() => (kind === 'vip' || !CLIENT_RETAIL_SPLIT ? clients : clients.filter((c) => (kind === 'retail') === isRetailClient(c))), [clients, kind])
-  const retailCount = useMemo(() => (CLIENT_RETAIL_SPLIT ? clients.filter(isRetailClient).length : 0), [clients])
-  const mainClients = useMemo(() => (CLIENT_RETAIL_SPLIT ? clients.filter((c) => !isRetailClient(c)) : clients), [clients])
+  const kindClients = useMemo(() => (kind === 'vip' || !hasFeature('clients_retail') ? clients : clients.filter((c) => (kind === 'retail') === isRetailClient(c))), [clients, kind])
+  const retailCount = useMemo(() => (hasFeature('clients_retail') ? clients.filter(isRetailClient).length : 0), [clients])
+  const mainClients = useMemo(() => (hasFeature('clients_retail') ? clients.filter((c) => !isRetailClient(c)) : clients), [clients])
   const retailClients = useMemo(() => clients.filter(isRetailClient), [clients])
   // VIP TOP-N: asosiy va çakana mijozlar uçun alohida
   const topVipIds = useMemo(() => {
@@ -2118,7 +2118,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-slate-900 truncate max-w-[260px]" title={clientName}>{clientName}</p>
               <p className="text-xs text-slate-400 truncate">
-                {CLIENT_RETAIL_SPLIT ? `${idCode && idCode !== clientName ? `${idCode} · ` : ''}${isRetailClient(client) ? 'donalik' : 'asosiy'}` : (idCode && idCode !== clientName ? idCode : '')}
+                {hasFeature('clients_retail') ? `${idCode && idCode !== clientName ? `${idCode} · ` : ''}${isRetailClient(client) ? 'donalik' : 'asosiy'}` : (idCode && idCode !== clientName ? idCode : '')}
               </p>
             </div>
           </div>
@@ -2172,7 +2172,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
           </span>
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">Mijozlar</h1>
-            <p className="mt-0.5 text-sm text-slate-500">{CLIENT_RETAIL_SPLIT ? `${clients.length - retailCount} ta asosiy, ${retailCount} ta donalik mijoz` : `${clients.length} ta mijoz`}</p>
+            <p className="mt-0.5 text-sm text-slate-500">{hasFeature('clients_retail') ? `${clients.length - retailCount} ta asosiy, ${retailCount} ta donalik mijoz` : `${clients.length} ta mijoz`}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -2196,7 +2196,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
       {/* Bitta panel: chapda mijoz turi (1, 2 raqamlari bilan ham), o'ngda holat, qidiruv va tartib */}
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-slate-200">
         <div role="tablist" aria-label="Mijoz turi" data-hotkey-tabs="" className="flex flex-wrap gap-x-6 -mb-px">
-          {([['main', CLIENT_RETAIL_SPLIT ? 'Asosiy mijozlar' : 'Hamma mijozlar', clients.length - retailCount, Users], ['retail', 'Donalik mijozlar', retailCount, ShoppingBag], ['vip', 'VIP', vipClients.length, Crown]] as const).filter(([k]) => CLIENT_RETAIL_SPLIT || k !== 'retail').map(([k, label, count, Icon]) => {
+          {([['main', hasFeature('clients_retail') ? 'Asosiy mijozlar' : 'Hamma mijozlar', clients.length - retailCount, Users], ['retail', 'Donalik mijozlar', retailCount, ShoppingBag], ['vip', 'VIP', vipClients.length, Crown]] as const).filter(([k]) => hasFeature('clients_retail') || k !== 'retail').map(([k, label, count, Icon]) => {
             const on = kind === k
             return (
               <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setKind(k)}

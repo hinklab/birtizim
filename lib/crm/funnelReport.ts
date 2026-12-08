@@ -1,7 +1,8 @@
 import { serviceClient } from '@/lib/storage/access'
 import { type LeadStage } from '@/lib/crm/stages'
 import { getStageConfig } from '@/lib/crm/stageConfig'
-import { CRM_ORDERS } from '@/lib/crm/fields'
+import { hasFeature } from '@/lib/company/features'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
 
 // Voronka hisoboti: tanlangan davrda KELGAN lidlar bo'yicha — qancha lid keldi, qanchasi bilan bog'lanildi,
 // qanchasi jarayonga o'tdi va qanchasi buyurtma berdi (sotuv yopildi); manba, menejer va bekor sabablari kesimida.
@@ -61,6 +62,8 @@ function group<T extends FunnelRow>(leads: LeadRow[], keyOf: (l: LeadRow) => str
 
 export async function funnelReport(days: number, line: 'factory' | 'uv' = 'factory'): Promise<FunnelReportData> {
   const db = serviceClient()
+  // Qöşimçalar (buyurtma qadami) — joriy kompaniya sozlamasidan
+  await syncCompanyFeatures()
   const from = new Date(Date.now() - days * 86400_000).toISOString()
   const [leadsRes, empRes, reasonRes, stageCfg] = await Promise.all([
     db.from('leads')
@@ -86,7 +89,7 @@ export async function funnelReport(days: number, line: 'factory' | 'uv' = 'facto
     { key: 'contacted', label: 'Boğlanilgan', count: contacted },
     { key: 'progress', label: 'Jarayonga ötgan', count: progressed },
     // Buyurtma qöşimçasi yoqilgan kompaniyada — oraliq qadam: lidga buyurtma yozilgan
-    ...(CRM_ORDERS ? [{ key: 'ordered', label: 'Buyurtma yozilgan', count: leads.filter((l) => isWon(l) || l.order_id).length }] : []),
+    ...(hasFeature('crm_orders') ? [{ key: 'ordered', label: 'Buyurtma yozilgan', count: leads.filter((l) => isWon(l) || l.order_id).length }] : []),
     { key: 'won', label: stageCfg.labels.won, count: won.length },
   ].map((s) => ({ ...s, share: pct(s.count, total) }))
 

@@ -4,7 +4,7 @@
 // Tepada kanal tanlovi (logo + mijozning o'sha tarmoqdagi ismi + @username), o'rtada xabarlar (mijozniki — chapda,
 // bot va menejerniki — o'ngda; ovoz, rasm, video, fayl), pastda yozish maydoni. Qaysi kanal ochiq — oxirgi xabar kelgani.
 
-import { CRM_DESIGN } from '@/lib/crm/fields'
+import { hasFeature } from '@/lib/company/features'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Palette, Paperclip, Send, X } from 'lucide-react'
 import { alertDialog } from '@/components/ui/app-dialog'
@@ -214,7 +214,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
             )
           })}
         </div>
-        {CRM_DESIGN && canForward && !picking && (
+        {hasFeature('crm_design') && canForward && !picking && (
           <button type="button" onClick={() => void startPick()} title="Mijoz xabarlarini (ovoz, video, fayl) dizaynerga yuboriş"
             className="h-8 px-2.5 shrink-0 rounded-lg border border-slate-200 text-xs font-medium inline-flex items-center gap-1 text-violet-700 hover:bg-violet-50">
             <Palette className="w-3.5 h-3.5" aria-hidden="true" /> Dizaynerga
