@@ -5,7 +5,8 @@ import { getCurrentUser } from '@/lib/auth/currentUser'
 import { MODULES, modulesForRole, moduleHome } from '@/lib/modules'
 import { HubLogout } from '@/components/layout/HubLogout'
 import { getCompanyConfig } from '@/lib/company/configServer'
-import { SlidersHorizontal } from 'lucide-react'
+import { Building2, SlidersHorizontal } from 'lucide-react'
+import { currentCompany, isPlatformAdmin } from '@/lib/company/companyServer'
 
 // Bosh ekran: kirgandan keyin bo'limlar (MES, CRM, POS, WMS, HR, Marketing) butun ekranda kartochka bo'lib turadi.
 export default async function HubPage() {
@@ -13,7 +14,7 @@ export default async function HubPage() {
   if (!me) redirect('/login?e=noaccess')
 
   // Kompaniya sozlamasi: admin o'chirgan bo'limlar xodimga yopiq ko'rinadi (kartochkasi turadi, bosilmaydi)
-  const company = await getCompanyConfig()
+  const [company, org, platformAdmin] = await Promise.all([getCompanyConfig(), currentCompany(), isPlatformAdmin()])
   const isAdmin = String(me.role || '').toLowerCase() === 'admin'
   const allowed = modulesForRole(me.role, company)
   // Bitta bo'limga ruxsati bor xodim (masalan seh xodimi) — tanlash ekransiz to'g'ri o'sha bo'limga.
@@ -31,9 +32,18 @@ export default async function HubPage() {
   return (
     <div className="hub min-h-screen flex flex-col bg-[#E4E4E2] text-[#373435]">
       <header className="flex items-center justify-between gap-4 bg-white px-5 sm:px-8 h-16 flex-shrink-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+        <div className="flex min-w-0 items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+          {/* Kompaniya nomi — birtizim'ning o'zida ko'rsatilmaydi */}
+          {org && org.slug !== 'birtizim' && <span className="truncate border-l border-[#E4E4E2] pl-3 text-[15px] font-bold">{org.name}</span>}
+        </div>
         <div className="flex items-center gap-1 min-w-0">
+          {platformAdmin && (
+            <Link href="/kompaniyalar" className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] transition-colors">
+              <Building2 className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Kompaniyalar</span>
+            </Link>
+          )}
           {isAdmin && (
             <Link href="/tizim" className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] transition-colors">
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Tizimni sozlaş</span>

@@ -32,7 +32,15 @@ function Mark({ on, light }: { on: boolean; light?: boolean }) {
   )
 }
 
-export function SetupWizard({ initial }: { initial: CompanyConfig }) {
+export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş', saveLabel = 'Saqlaş' }: {
+  initial: CompanyConfig
+  /** Berilsa — saqlash o'rniga shu chaqiriladi (masalan yangi kompaniya yaratish: "Kompaniyalar" sahifasi) */
+  onSave?: (config: CompanyConfig) => Promise<void>
+  /** Berilsa — "Yopish" shu (aks holda bosh ekranga) */
+  onClose?: () => void
+  title?: string
+  saveLabel?: string
+}) {
   const [modulesOff, setModulesOff] = useState<Set<string>>(() => new Set(initial.modulesOff))
   const [navOff, setNavOff] = useState<Set<string>>(() => new Set(initial.navOff))
   const [features, setFeatures] = useState<Set<string>>(() => new Set(initial.features))
@@ -62,6 +70,11 @@ export function SetupWizard({ initial }: { initial: CompanyConfig }) {
   async function save() {
     setBusy(true); setErr('')
     try {
+      if (onSave) {
+        await onSave({ modulesOff: Array.from(modulesOff) as CompanyConfig['modulesOff'], navOff: Array.from(navOff), features: Array.from(features) as CompanyConfig['features'] })
+        setBusy(false)
+        return
+      }
       const r = await fetch('/api/company/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ modulesOff: Array.from(modulesOff), navOff: Array.from(navOff), features: Array.from(features) }),
@@ -78,6 +91,7 @@ export function SetupWizard({ initial }: { initial: CompanyConfig }) {
 
   async function close() {
     if (dirty && !(await confirmDialog({ title: 'Özgarişlar saqlanmasinmi?', message: 'Sozlaş ekranidan çiqsangiz, belgilaganlaringiz saqlanmaydi.', confirmLabel: 'Saqlamasdan çiqiş', tone: 'danger' }))) return
+    if (onClose) { onClose(); return }
     window.location.href = '/'
   }
 
@@ -87,7 +101,7 @@ export function SetupWizard({ initial }: { initial: CompanyConfig }) {
         <div className="flex min-w-0 items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
-          <h1 className="truncate text-lg font-bold tracking-tight">Tizimni sozlaş</h1>
+          <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
         </div>
         <button type="button" onClick={() => void close()} className={cn('inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] dark:text-slate-100 dark:hover:bg-slate-700/40', focusRing)}>
           <X className="h-4 w-4" aria-hidden="true" />Yopiş
@@ -162,7 +176,7 @@ export function SetupWizard({ initial }: { initial: CompanyConfig }) {
           <button type="button" disabled={busy} onClick={() => (isLast ? void save() : setStep(steps[index + 1]))}
             className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-60 dark:bg-slate-100 dark:text-[#0b1120] dark:hover:bg-white', focusRing)}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            {isLast ? 'Saqlaş' : 'Keyingi bosqiç'}
+            {isLast ? saveLabel : 'Keyingi bosqiç'}
             {!isLast && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
           </button>
         </div>

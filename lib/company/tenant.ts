@@ -19,3 +19,17 @@ export function companyOfUser(user: { app_metadata?: Record<string, unknown> | n
   const v = user?.app_metadata?.company_id
   return typeof v === 'string' && UUID.test(v) ? v : BIRTIZIM_COMPANY_ID
 }
+
+/** Kompaniya kirish kodi: kichik lotin harfi bilan boshlanadi, 2–31 belgi (harf, raqam, '-') */
+export const COMPANY_SLUG_RE = /^[a-z][a-z0-9-]{1,30}$/
+
+/**
+ * Xodim logini → Supabase Auth email. Har kompaniyaning loginlari o'z domenida — bir xil "ali" ikki kompaniyada bo'la oladi.
+ * birtizim — eski ko'rinish (ali@birtizim.com), qolganlari — ali@<kod>.1tzm.com (pochta yuborilmaydi, faqat kirish uchun)
+ */
+export function companyLoginEmail(slug: string, login: string): string {
+  const s = slug.trim().toLowerCase()
+  const l = login.trim().toLowerCase()
+  return s === 'birtizim' ? `${l}@birtizim.com` : `${l}@${s}.1tzm.com`
+}
+

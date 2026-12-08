@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { getFileActor } from '@/lib/storage/access'
+import { getFileActor, runAsCompany, systemClient } from '@/lib/storage/access'
 import { cronAuthorized } from '@/lib/crm/tickAuth'
 import { seesAllLeads } from '@/lib/crm/leads'
 import { alignToWork, tashkentDateOf } from '@/lib/crm/obligations'
@@ -37,14 +37,25 @@ export async function POST(req: NextRequest) {
   const now = Date.now()
   // Ish vaqtidan taşqari — hech narsa (pg_cron jadvali ham faqat ish vaqtida, bu — qo'şimça himoya)
   if (alignToWork(now) !== now) return NextResponse.json({ ok: true, skipped: 'ish vaqti emas' })
-  const [leads, settings, off] = await Promise.all([loadControlLeads(), loadPenaltySettings(), employeesOffOn(tashkentDateOf(now))])
-  try {
-    // Tartib muhim: avval eslatma (jarima faqat eslatma yuborilgan majburiyatga yoziladi)
-    const reminders = await sendReminders(planReminders(leads, now), off)
-    const penalties = await recordPenalties(await planPenalties(leads, now, settings, off), settings)
-    return NextResponse.json({ ok: true, ...reminders, ...penalties })
-  } catch (e: any) {
-    console.error('crm tick:', e?.message || e)
-    return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })
+  // Har faol kompaniya alohida: o'z lidlari, sozlamasi va xodimlari bilan (kompaniyalar aralashmaydi)
+  const { data: companies, error: cErr } = await systemClient().from('companies').select('id, slug').eq('status', 'active')
+  if (cErr) return NextResponse.json({ error: cErr.message }, { status: 500 })
+  const result: Record<string, unknown> = {}
+  let failed = false
+  for (const c of (companies || []) as { id: string; slug: string }[]) {
+    result[c.slug] = await runAsCompany(c.id, async () => {
+      try {
+        const [leads, settings, off] = await Promise.all([loadControlLeads(), loadPenaltySettings(), employeesOffOn(tashkentDateOf(now))])
+        // Tartib muhim: avval eslatma (jarima faqat eslatma yuborilgan majburiyatga yoziladi)
+        const reminders = await sendReminders(planReminders(leads, now), off)
+        const penalties = await recordPenalties(await planPenalties(leads, now, settings, off), settings)
+        return { ok: true, ...reminders, ...penalties }
+      } catch (e: any) {
+        failed = true
+        console.error(`crm tick (${c.slug}):`, e?.message || e)
+        return { error: e?.message || String(e) }
+      }
+    })
   }
+  return NextResponse.json({ ok: !failed, companies: result }, { status: failed ? 500 : 200 })
 }

@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { headers } from 'next/headers'
 import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
@@ -36,8 +37,18 @@ export function systemClient() {
   return adminClient
 }
 
-/** So'rov qaysi kompaniyadan — middleware tekshirilgan foydalanuvchidan qo'ygan sarlavha (so'rovdan tashqarida — null) */
+// Tizim vazifasi (cron) bir kompaniya nomidan ishlayotganda — o'sha kompaniya (runAsCompany)
+const companyScope = new AsyncLocalStorage<string>()
+
+/** fn ichidagi serviceClient() — shu kompaniya ma'lumoti bilan (foydalanuvchisiz vazifalar: cron) */
+export function runAsCompany<T>(companyId: string, fn: () => Promise<T>): Promise<T> {
+  return companyScope.run(companyId, fn)
+}
+
+/** So'rov qaysi kompaniyadan — runAsCompany yoki middleware tekshirilgan foydalanuvchidan qo'ygan sarlavha (yo'q — null) */
 export function requestCompanyId(): string | null {
+  const scoped = companyScope.getStore()
+  if (scoped) return scoped
   try {
     const v = headers().get(COMPANY_HEADER)
     return v && UUID_RE.test(v) ? v : null

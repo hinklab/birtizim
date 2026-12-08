@@ -7,14 +7,16 @@ import { m } from 'motion/react'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { sectionItem, sectionParent } from '@/lib/motion/variants'
 import { markLoginPass } from '@/lib/auth/pinSession'
+import { COMPANY_SLUG_RE, companyLoginEmail } from '@/lib/company/tenant'
 
-/** Login ("ali") shu domen bilan to'ldiriladi — lib/employees/server.ts dagi bilan bir xil */
-const LOGIN_DOMAIN = process.env.NEXT_PUBLIC_LOGIN_DOMAIN || 'birtizim.com'
+/** Oxirgi kiritilgan kompaniya kodi — shu brauzerda eslab qolinadi */
+const COMPANY_KEY = 'tz.company'
 
 const field =
   'w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
 export default function LoginPage() {
+  const [company, setCompany] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -22,6 +24,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   // Xodim yozuvi yöq yoki bloklangan akkaunt kirgan bölsa — izoh chiqadi va sessiya yopiladi (boşqa login bilan kiriş uçun)
+  useEffect(() => {
+    try { setCompany(localStorage.getItem(COMPANY_KEY) || '') } catch { /* jim */ }
+  }, [])
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('e') !== 'noaccess') return
     setError("Bu akkauntga tizimga kiriş ruxsati yöq. Administratorga murojaat qiling.")
@@ -33,14 +38,17 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
 
+    // Login kompaniya ichida: ali + bookfactory → ali@bookfactory.1tzm.com (lib/company/tenant.ts). To'liq email ham qabul qilinadi
     const trimmedInput = email.trim()
+    const code = company.trim().toLowerCase()
     let resolvedEmail = trimmedInput
     if (!resolvedEmail.includes('@')) {
-      if (resolvedEmail.toLowerCase() === 'admin') {
-        resolvedEmail = `admin@${LOGIN_DOMAIN}`
-      } else {
-        resolvedEmail = `${resolvedEmail.toLowerCase()}@${LOGIN_DOMAIN}`
+      if (!COMPANY_SLUG_RE.test(code)) {
+        setError("Kompaniya kodini yozing (masalan: bookfactory)")
+        setLoading(false)
+        return
       }
+      resolvedEmail = companyLoginEmail(code, resolvedEmail)
     }
 
     try {
@@ -51,10 +59,11 @@ export default function LoginPage() {
       })
 
       if (authError) {
-        setError(authError.message)
+        setError(/invalid login credentials/i.test(authError.message) ? "Kompaniya kodi, login yoki parol notöğri" : authError.message)
         setLoading(false)
         return
       }
+      try { if (code) localStorage.setItem(COMPANY_KEY, code) } catch { /* jim */ }
 
       // Login va parol bilan kirildi — shu vkladkada PIN so'ralmaydi
       markLoginPass()
@@ -87,10 +96,27 @@ export default function LoginPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/birtizim-logo.svg" alt="birtizim" className="lg:hidden w-[180px] h-auto" />
               <h1 className="mt-8 lg:mt-0 text-2xl font-semibold tracking-tight text-slate-900">Tizimga kiriş</h1>
-              <p className="mt-1 text-sm text-slate-500">Login va parolingizni kiriting</p>
+              <p className="mt-1 text-sm text-slate-500">Kompaniya kodi, login va parolingizni kiriting</p>
             </m.div>
 
             <m.form variants={sectionItem} onSubmit={handleLogin} className="mt-8 space-y-5">
+              <div>
+                <label htmlFor="login-company" className="block text-sm font-medium text-slate-800 mb-1.5">
+                  Kompaniya kodi
+                </label>
+                <input
+                  id="login-company"
+                  type="text"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  placeholder="masalan: bookfactory"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="organization"
+                  spellCheck={false}
+                  className={field}
+                />
+              </div>
               <div>
                 <label htmlFor="login-name" className="block text-sm font-medium text-slate-800 mb-1.5">
                   Login

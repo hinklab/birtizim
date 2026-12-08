@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { requestCompanyId, serviceClient, systemClient, UUID_RE } from '@/lib/storage/access'
-import { BIRTIZIM_COMPANY_ID } from '@/lib/company/tenant'
+import { BIRTIZIM_COMPANY_ID, companyLoginEmail } from '@/lib/company/tenant'
+import { currentCompany } from '@/lib/company/companyServer'
 import { LOGIN_RE, canManageEmployees, canMarkDefects, currentActor, loginToEmail, randomPassword } from '@/lib/employees/server'
 import { loadEmployeesData } from '@/lib/employees/queries'
 
@@ -55,7 +56,9 @@ export async function POST(req: NextRequest) {
   const { data: taken } = await db.from('employees').select('id').ilike('login', login).maybeSingle()
   if (taken) return NextResponse.json({ error: 'Bu login band — boşqasini tanlang' }, { status: 409 })
 
-  const email = loginToEmail(login)
+  // Login — kompaniya ichida noyob; kirish emaili kompaniya kodi bilan (lib/company/tenant.ts)
+  const company = await currentCompany()
+  const email = company ? companyLoginEmail(company.slug, login) : loginToEmail(login)
   const password = randomPassword()
   // Hisob — Supabase Auth'da (tizim klienti); kompaniya belgisi tokenida bo'ladi (kirishda shu kompaniya ochiladi)
   const { data: authData, error: authErr } = await systemClient().auth.admin.createUser({
