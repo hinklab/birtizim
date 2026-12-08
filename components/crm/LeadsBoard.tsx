@@ -31,7 +31,7 @@ import { showToast, showUndoToast } from '@/components/ui/undo-toast'
 import { formatDayTime, formatNumber } from '@/lib/utils/format'
 import {
   AlertTriangle, Archive, CalendarClock, Loader2, MoreVertical, Phone, Plus, RefreshCw,
-  Search, ShieldCheck, UserRound, X, ChevronDown, Download, Upload, SlidersHorizontal, } from 'lucide-react'
+  Search, ShieldCheck, UserRound, X, ChevronDown, Download, Upload, SlidersHorizontal, Users, } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -215,6 +215,8 @@ export function LeadsBoard() {
   const [stagesKey, setStagesKey] = useState('')
   const [importing, setImporting] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  /** Birlaştiriş uçun tanlaş oynasi: şu lidga boşqasi qöşiladi */
+  const [mergeFor, setMergeFor] = useState<Lead | null>(null)
   const [managers, setManagers] = useState<Manager[]>([])
   const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'factory' | 'uv'; uv?: boolean }>({ id: null, all: false })
   // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
@@ -327,6 +329,27 @@ export function LeadsBoard() {
         .some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))
     })
   }, [leads, q, fManager, fSource, fReason, pFrom, pTo, onlyOverdue, overdueIds])
+  // Takror bölişi mumkin lidlar: bir xil telefon, Instagram, Telegram yoki bazadagi bitta mijozga boğlangan faol lidlar.
+  // Har juftlikda eskirog'i qoladi (tarixi uzunroq), yangisi unga qöşiladi.
+  const duplicates = useMemo(() => {
+    const active = (leads || []).filter((l) => !l.archived_at && !l.result)
+    const byKey = new Map<string, Lead[]>()
+    const put = (k: string | null | undefined, l: Lead) => { if (k) byKey.set(k, [...(byKey.get(k) || []), l]) }
+    for (const l of active) {
+      put(l.phone ? `p:${l.phone.replace(/\D/g, '')}` : null, l)
+      put(l.instagram ? `i:${l.instagram.toLowerCase()}` : null, l)
+      put(l.telegram ? `t:${l.telegram.toLowerCase()}` : null, l)
+      put(l.client?.id ? `c:${l.client.id}` : null, l)
+    }
+    const pairs = new Map<string, { keep: Lead; from: Lead }>()
+    for (const group of Array.from(byKey.values())) {
+      if (group.length < 2) continue
+      const sorted = [...group].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+      for (const other of sorted.slice(1)) pairs.set([sorted[0].id, other.id].sort().join(':'), { keep: sorted[0], from: other })
+    }
+    return Array.from(pairs.values())
+  }, [leads])
+
   /** Körinib turgan (filtrlangan) lidlarni Excel uçun yuklab oliş */
   const exportLeads = useCallback(() => {
     const rows = filtered.map((l) => [
@@ -439,6 +462,21 @@ export function LeadsBoard() {
       message: `${leadTitle(lead)} → ${label}`,
       onUndo: async () => { const e = await api({ action: 'substage', id: lead.id, substage: before }); void load(); return e },
     })
+  }, [load])
+
+  /** Ikki lidni birlaştiriş: `keep` qoladi, `from` unga qöşilib öçadi. Qaytarib bölmaydi — şuning uçun aniq tasdiq */
+  const mergeLeads = useCallback(async (keep: Lead, from: Lead) => {
+    const ok = await confirmDialog({
+      title: 'Lidlarni birlaştiriş',
+      message: `${leadTitle(from)} lidi ${leadTitle(keep)} lidiga qöşiladi: yozişma, aloqa tarixi va vazifalar ötadi, ${leadTitle(from)} kartasi öçadi. Buni qaytarib bölmaydi.`,
+      confirmLabel: 'Birlaştiriş', tone: 'warning',
+    })
+    if (!ok) return false
+    const err = await api({ action: 'merge', id: keep.id, from: from.id })
+    if (err) { void alertDialog({ title: 'Birlaştirib bölmadi', message: err, tone: 'error' }); return false }
+    showToast(`${leadTitle(from)} → ${leadTitle(keep)}: birlaştirildi`)
+    void load()
+    return true
   }, [load])
 
   /** Lidni ustunga köçiriş (sudraş yoki lid oynasidagi tugma): asosiy yoki kompaniya qöşgan bosqiç */
@@ -594,6 +632,34 @@ export function LeadsBoard() {
       </div>
 
       {importing && <LeadImport onClose={() => setImporting(false)} onDone={() => void load()} />}
+      {mergeFor && (
+        <MergePicker lead={mergeFor} others={(leads || []).filter((x) => x.id !== mergeFor.id && !x.archived_at && !x.result)}
+          onClose={() => setMergeFor(null)}
+          onPick={async (from) => { const keep = mergeFor; setMergeFor(null); if (await mergeLeads(keep, from)) setOpenId(keep.id) }} />
+      )}
+
+      {/* Takror lidlar: bitta odam ikki kartada — bir bosişda birlaştiriladi */}
+      {!archived && duplicates.length > 0 && (
+        <section aria-label="Takror lidlar" className="rounded-xl border border-slate-200 bg-white px-5 py-4">
+          <p className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900">
+            <Users className="w-5 h-5" aria-hidden="true" /> {duplicates.length} ta takror lid
+          </p>
+          <p className="mt-0.5 text-sm text-slate-600">Bu lidlar bitta odamga öxşaydi (bir xil telefon, username yoki mijoz).</p>
+          <ul className="mt-3 space-y-2">
+            {duplicates.slice(0, 5).map(({ keep, from }) => (
+              <li key={`${keep.id}:${from.id}`} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 text-[15px] text-slate-800">
+                  <button type="button" onClick={() => setOpenId(keep.id)} className="font-bold tabular-nums underline-offset-2 hover:underline">{leadTitle(keep)}</button>
+                  <span className="text-slate-500"> va </span>
+                  <button type="button" onClick={() => setOpenId(from.id)} className="font-bold tabular-nums underline-offset-2 hover:underline">{leadTitle(from)}</button>
+                </span>
+                <button type="button" onClick={() => void mergeLeads(keep, from)} className={cn(btnGhost, 'h-10 shrink-0')}>Birlaştiriş</button>
+              </li>
+            ))}
+          </ul>
+          {duplicates.length > 5 && <p className="mt-2 text-sm text-slate-600">Yana {duplicates.length - 5} ta — yuqoridagilar birlaştirilgaç körinadi.</p>}
+        </section>
+      )}
 
       {/* Filtrlar — bitta shisha panel */}
       <div data-open={filtersOpen} className="rounded-xl border border-slate-200 bg-white p-2 flex flex-wrap items-center gap-2 max-sm:[&>*]:!min-w-[9rem] max-sm:[&>*]:flex-1 max-sm:[&:not([data-open=true])>*:not(:first-child):not([data-toggle])]:hidden">
@@ -714,6 +780,8 @@ export function LeadsBoard() {
       )}
       {openLead && (
         <LeadDetail key={openLead.id} lead={openLead} managers={managers} canAssign={isAdminCrm} onClose={() => setOpenId(null)} onChanged={() => void load()}
+          others={(leads || []).filter((x) => x.id !== openLead.id && !x.archived_at && !x.result)}
+          onStartMerge={() => { setMergeFor(openLead); setOpenId(null) }}
           onMove={(to) => requestMove(openLead, to)} onColumn={(colId) => moveToColumn(openLead, colId)} awaiting={Boolean(awaiting[openLead.id])} onContact={contact}
           onDismissAwait={setAwait} onArchive={archiveLead} />
       )}
@@ -1333,10 +1401,42 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
   )
 }
 
-function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, onColumn, awaiting, onContact, onDismissAwait, onArchive }: {
+/** Birlaştiriş uçun lid tanlaş: telefon yoki username böyiça qidiriladi; tanlangan lid joriy lidga qöşiladi */
+function MergePicker({ lead, others, onClose, onPick }: { lead: Lead; others: Lead[]; onClose: () => void; onPick: (from: Lead) => void }) {
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase().replace(/\s/g, '')
+  const list = others
+    .filter((o) => !needle || [o.phone, o.instagram, o.telegram, o.contact_raw, o.first_message].some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(needle)))
+    .slice(0, 30)
+  return (
+    <DialogShell title="Boşqa lid bilan birlaştiriş" subtitle={<>Tanlangan lid <b className="tabular-nums">{leadTitle(lead)}</b> ga qöşiladi va öçadi.</>} onClose={onClose}>
+      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Telefon yoki username" aria-label="Lidni qidiriş" className={inputCls} />
+      <ul className="mt-3 max-h-[50vh] overflow-y-auto divide-y divide-slate-200 rounded-lg border border-slate-200">
+        {list.map((o) => (
+          <li key={o.id}>
+            <button type="button" onClick={() => onPick(o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50">
+              <span className="min-w-0">
+                <span className="block truncate text-[15px] font-bold tabular-nums text-slate-900">{leadTitle(o)}</span>
+                <span className="block truncate text-sm text-slate-600">{[o.instagram && o.phone ? `@${o.instagram}` : '', o.source, o.first_message].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-slate-700">{stageLabelOfLead(o)}</span>
+            </button>
+          </li>
+        ))}
+        {list.length === 0 && <li className="px-4 py-6 text-sm text-slate-600">Mos lid topilmadi. Telefon yoki username’ning bir qismini yozib köring.</li>}
+      </ul>
+    </DialogShell>
+  )
+}
+
+function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, onColumn, others, onStartMerge, awaiting, onContact, onDismissAwait, onArchive }: {
   lead: Lead; managers: Manager[]; canAssign: boolean; onClose: () => void; onChanged: () => void; onMove: (to: LeadStage) => void
   /** Ustunga köçiriş (kompaniya qöşgan bosqiç yoki öşa asosiy bosqiçga qaytiş) */
   onColumn: (colId: string) => void
+  /** Boşqa faol lidlar bormi (birlaştiriş tugmasi uçun) va tanlaş oynasini oçiş — oyna lid oynasi yopilgaç alohida oçiladi
+   *  (lid oynasining öng yarmi — yozişma — uning ustini yopib qöyardi) */
+  others: Lead[]
+  onStartMerge: () => void
   awaiting: boolean; onContact: CardActions['onContact']; onDismissAwait: CardActions['onDismissAwait']; onArchive: CardActions['onArchive']
 }) {
   const [events, setEvents] = useState<LeadEvent[] | null>(null)
@@ -1456,6 +1556,12 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
                 <button type="button" onClick={() => onArchive(l)}
                   className="h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
                   <Archive className="w-4 h-4" aria-hidden="true" />Arxivga ötkaziş
+                </button>
+              )}
+              {!l.archived_at && others.length > 0 && (
+                <button type="button" onClick={onStartMerge} title="Şu odamning boşqa kartasi bölsa — ikkalasini bittaga keltiriş"
+                  className="h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
+                  <Users className="w-4 h-4" aria-hidden="true" />Boşqa lid bilan birlaştiriş
                 </button>
               )}
               {l.archived_at && !l.result && (

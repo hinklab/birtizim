@@ -397,6 +397,56 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
+  // ── Birlaştiriş: bitta odamning ikki lidi (masalan biri telefon, biri Instagram orqali) — şu lid qoladi, ikkinçisi unga qöşiladi.
+  // Yozişma, aloqa tarixi, vazifalar va suhbat boğlamalari ötadi; qolgan lidda böş bölgan maydonlar ikkinçisidan töladi.
+  if (action === 'merge') {
+    const otherId = String(body.from || '')
+    if (otherId === id) return bad('Lidni özi bilan birlaştirib bölmaydi')
+    const o = await loadOwned(actor!, otherId)
+    if (!o.lead) return bad(o.err!, o.err === 'Lid topilmadi' ? 404 : 403)
+    const other = o.lead
+    if ((lead.line ?? 'factory') !== (other.line ?? 'factory')) return bad('Lidlar turli yönalişda — birlaştirib bölmaydi')
+    if (lead.order_id && other.order_id && lead.order_id !== other.order_id) return bad('Ikkala lidga ham buyurtma boğlangan — birlaştirib bölmaydi')
+    if (lead.client_id && other.client_id && lead.client_id !== other.client_id) return bad('Lidlar turli mijozlarga boğlangan — birlaştirib bölmaydi')
+
+    // Yozişma: ikkalasi vaqt böyiça, takrorsiz, oxirgi 300 tasi (lid xabarlari çegarasi bilan bir xil)
+    type Msg = { text?: string; at?: string; from?: string; ext?: string }
+    const seen = new Set<string>()
+    const messages = [...((lead.messages as Msg[]) || []), ...((other.messages as Msg[]) || [])]
+      .filter((m) => { const k = m.ext || `${m.at}|${m.from}|${m.text}`; if (seen.has(k)) return false; seen.add(k); return true })
+      .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))
+      .slice(-300)
+    const clean = (r: unknown) => Object.fromEntries(Object.entries((r && typeof r === 'object' ? r : {}) as Record<string, unknown>).filter(([, v]) => v !== null && v !== '' && v !== undefined))
+    const earliest = (a: unknown, b: unknown) => [a, b].filter(Boolean).map(String).sort()[0] ?? null
+    const latest = (a: unknown, b: unknown) => [a, b].filter(Boolean).map(String).sort().pop() ?? null
+
+    // 1) Boğlangan yozuvlar qolgan lidga ötadi (eslatmalar — yöq: ular qayta hisoblanadi, ikkinçi lid bilan birga öçadi)
+    for (const table of ['lead_events', 'crm_tasks', 'manychat_contacts', 'tg_business_chats', 'crm_penalties', 'design_requests']) {
+      const { error: e } = await db.from(table).update({ lead_id: id }).eq('lead_id', otherId)
+      if (e) return bad(`${table}: ${e.message}`, 500)
+    }
+    // 2) Qolgan lid: böş maydonlar ikkinçisidan töladi
+    const { error: upErr } = await db.from('leads').update({
+      phone: lead.phone ?? other.phone, telegram: lead.telegram ?? other.telegram, instagram: lead.instagram ?? other.instagram,
+      contact_raw: lead.contact_raw ?? other.contact_raw, first_message: lead.first_message ?? other.first_message,
+      messages, request: { ...clean(other.request), ...clean(lead.request) },
+      client_id: lead.client_id ?? other.client_id, order_id: lead.order_id ?? other.order_id,
+      telegram_chat_id: lead.telegram_chat_id ?? other.telegram_chat_id, telegram_bc_id: lead.telegram_bc_id ?? other.telegram_bc_id,
+      manychat_contact_id: lead.manychat_contact_id ?? other.manychat_contact_id,
+      repeat_count: (Number(lead.repeat_count) || 0) + (Number(other.repeat_count) || 0),
+      first_contact_at: earliest(lead.first_contact_at, other.first_contact_at),
+      last_inbound_at: latest(lead.last_inbound_at, other.last_inbound_at),
+      updated_at: now, ...claim,
+    }).eq('id', id)
+    if (upErr) return bad(upErr.message, 500)
+    // 3) Ikkinçi lid öçadi
+    const { error: delErr } = await db.from('leads').delete().eq('id', otherId)
+    if (delErr) return bad(delErr.message, 500)
+    const otherTitle = other.phone || (other.instagram ? `@${other.instagram}` : other.telegram ? `@${other.telegram}` : 'lid')
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note: `Lid birlaştirildi: ${otherTitle}` })
+    return NextResponse.json({ ok: true })
+  }
+
   // ── Qöşimça bosqiç: asosiy bosqiç özgarmaydi, lid faqat boşqa ustunga ötadi (masalan Jarayon → Taklif yuborildi)
   if (action === 'substage') {
     const sub = body.substage ? String(body.substage) : null

@@ -128,13 +128,13 @@ function formatDisplayPhone(phone?: string | null): string {
 
 // ── Mijoz formasi: umumiy uslub va yordamçi komponentlar ─────────────────────
 const clientInputBase =
-  'w-full h-11 px-3.5 rounded-lg border bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full h-11 px-3.5 rounded-lg border bg-white text-[15px] text-slate-900 placeholder:text-slate-400 outline-none transition-colors'
 
 function clientInputCls(invalid?: boolean, extra = ''): string {
   return `${clientInputBase} ${invalid ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200'} ${extra}`.trim()
 }
 
-const clientLabelCls = 'block text-sm font-medium text-slate-800 mb-1.5'
+const clientLabelCls = 'block text-[13px] font-medium text-slate-600 mb-1.5'
 
 type ClientFormErrors = {
   name?: string
@@ -209,8 +209,8 @@ function clientInitials(name: string): string {
 
 function ClientFormSection({ title, children, required }: { title: string; children: React.ReactNode; required?: boolean }) {
   return (
-    <section className="py-5 first:pt-0 last:pb-0 space-y-4">
-      <h3 className="text-sm font-semibold text-slate-900">
+    <section className="py-6 first:pt-0 last:pb-0 space-y-4">
+      <h3 className="text-base font-bold tracking-tight text-slate-900">
         {title}
         {/* Majburiy bo'lim (juftlikda kamida bittasi) — qizil yulduzcha */}
         {required && <span className="ml-0.5 text-rose-600" aria-hidden="true">*</span>}
