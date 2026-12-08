@@ -22,11 +22,18 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [moved, setMoved] = useState(false)
 
-  // Xodim yozuvi yöq yoki bloklangan akkaunt kirgan bölsa — izoh chiqadi va sessiya yopiladi (boşqa login bilan kiriş uçun)
+  // Kompaniya kodi: ?kod=… (eski saytdan yo'naltirilganda) yoki shu brauzerda oxirgi kiritilgani.
+  // ?kochdi=1 — tizim yangi manzilga ko'chgani haqida izoh
   useEffect(() => {
-    try { setCompany(localStorage.getItem(COMPANY_KEY) || '') } catch { /* jim */ }
+    const q = new URLSearchParams(window.location.search)
+    const kod = (q.get('kod') || '').trim().toLowerCase()
+    if (COMPANY_SLUG_RE.test(kod)) setCompany(kod)
+    else try { setCompany(localStorage.getItem(COMPANY_KEY) || '') } catch { /* jim */ }
+    setMoved(q.get('kochdi') === '1')
   }, [])
+  // Xodim yozuvi yöq yoki bloklangan akkaunt kirgan bölsa — izoh chiqadi va sessiya yopiladi (boşqa login bilan kiriş uçun)
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('e') !== 'noaccess') return
     setError("Bu akkauntga tizimga kiriş ruxsati yöq. Administratorga murojaat qiling.")
@@ -97,6 +104,11 @@ export default function LoginPage() {
               <img src="/brand/birtizim-logo.svg" alt="birtizim" className="lg:hidden w-[180px] h-auto" />
               <h1 className="mt-8 lg:mt-0 text-2xl font-semibold tracking-tight text-slate-900">Tizimga kiriş</h1>
               <p className="mt-1 text-sm text-slate-500">Kompaniya kodi, login va parolingizni kiriting</p>
+              {moved && (
+                <p role="status" className="mt-5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700">
+                  Tizim yangi manzilga köçdi. Eski login va parolingiz bilan kiring.
+                </p>
+              )}
             </m.div>
 
             <m.form variants={sectionItem} onSubmit={handleLogin} className="mt-8 space-y-5">
