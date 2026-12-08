@@ -1,6 +1,7 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import type { ChatMessage } from '@/lib/crm/telegramBusiness'
+import { companyServices } from '@/lib/company/integrations'
 import { aiBot, botPaused, recordMessages, sendInstagramText } from '@/lib/crm/manychat'
 
 // Instagram: jim qolgan mijozga BITTA eslatma (L23, 2026-12-01, egasi: "talab bor taklif yo'q").
@@ -76,6 +77,9 @@ export type FollowupResult = { contactId: string; sent: boolean; text?: string; 
  */
 export async function runFollowups(opts: { dry?: boolean; now?: number } = {}): Promise<FollowupResult[]> {
   const now = opts.now ?? Date.now()
+  // Kompaniyada AI bot yoki ManyChat API kaliti yo'q — eslatma yozilmaydi va mijozlar "eslatildi" deb belgilanmaydi
+  const svc = await companyServices()
+  if (!svc.aiBotUrl || !svc.manychatApiKey) return []
   const db = serviceClient()
   const out: FollowupResult[] = []
   for (const c of (await followupCandidates(now)).slice(0, PER_RUN)) {
