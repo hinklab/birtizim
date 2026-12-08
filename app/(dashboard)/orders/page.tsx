@@ -3,7 +3,7 @@
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
-import { addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, removeGroup, renameColumn, renameGroup, resolveBoard, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
+import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
 import { ArrowLeft as IconMoveLeft, ArrowRight as IconMoveRight, EyeOff as IconHide, FolderInput as IconMoveTo, Pencil as IconRename, Plus as IconAdd, RotateCcw as IconReset, Trash2 as IconRemove } from 'lucide-react'
 import { showUndoToast } from '@/components/ui/undo-toast'
 import { OrdersTabSwitcher } from '@/components/layout/tab-switcher'
@@ -217,6 +217,8 @@ type BoardColumn = {
   multi?: boolean
   /** Shu ustundagi ishni bajarildi deb belgilash (Bosma PDF/Muqova, Tikish...) */
   track?: string
+  /** Admin qo'shgan erkin ustun: qoidasi yo'q, buyurtma sudrab qo'yiladi (orders.board_column). `stage` — faqat to'ldirgich */
+  custom?: boolean
   match: (o: OrderWithRelations) => boolean
 }
 /** Dasta ochilishi/yopilishi: sekinlashib to'xtaydi, sakramaydi (balandlik 'auto' gacha — bitta marta, sudrash yo'q paytda) */
@@ -359,6 +361,12 @@ const ALL_BOARD_COLUMNS = BOARD_GROUPS.flatMap(g => g.columns)
  */
 const COLUMN_FLAGS = new Map(BOARD_GROUPS.flatMap(g => g.columns.map(c =>
   [c.key, { uvOnly: g.uvOnly, factoryOnly: g.factoryOnly, onlyWithHardCover: g.onlyWithHardCover }] as const)))
+/** Erkin ustun (admin qo'shgan): buyurtmalar unga qo'lda qo'yiladi — `match` ishlatilmaydi (placementOf) */
+const makeCustomColumn = (id: string, title: string): BoardColumn => ({
+  key: id, stage: 'reception', title, color: 'bg-slate-50/45', header: 'text-slate-700', custom: true, match: () => false,
+})
+/** Buyurtmaning erkin ustundagi joyi (orders.board_column) — turda hali yo'q maydon */
+const boardColumnOf = (o: OrderWithRelations) => (o as { board_column?: string | null }).board_column ?? null
 /** Ustunning koddagi (standart) bo'limi kaliti — yashirilgan ustun shu bo'limga qaytariladi */
 const COLUMN_HOME = new Map(BOARD_GROUPS.flatMap((g, i) => g.columns.map(c => [c.key, `g${i}`] as const)))
 /**
@@ -2826,7 +2834,14 @@ function OrdersPageContent() {
     }).catch(() => { /* tarmoq xatosi — standart yoki saqlangan nusxa qoladi */ })
     return () => { off = true }
   }, [])
-  const board = useMemo(() => resolveBoard(BOARD_GROUPS, savedLayout), [savedLayout])
+  const board = useMemo(() => resolveBoard(BOARD_GROUPS, savedLayout, makeCustomColumn), [savedLayout])
+  // Erkin ustunlar kalitlari — karta qaysi erkin ustunda turganini aniqlash uchun (sudrash paytida ham eng yangisi)
+  const customIds = useMemo(() => new Set(board.layout.custom.map(c => c.id)), [board])
+  const customIdsRef = useRef(customIds)
+  customIdsRef.current = customIds
+  const customOf = useCallback((o: OrderWithRelations) => placementOf({ stage: o.stage, board_column: boardColumnOf(o) }, customIdsRef.current), [])
+  /** Sudrash boshlangan erkin ustun (bo'lmasa null) */
+  const fromCustomRef = useRef<string | null>(null)
   const saveLayout = useCallback(async (next: BoardLayout | null) => {
     setSavedLayout(next)
     try { if (next) localStorage.setItem('mes.board', JSON.stringify(next)); else localStorage.removeItem('mes.board') } catch { /* jim */ }
@@ -3361,6 +3376,31 @@ function OrdersPageContent() {
     setGatheredCount(1)
   }
 
+  /** Tashlash nishoni erkin ustunmi: ustunning o'zi yoki unda turgan karta (aks holda null) */
+  function customTargetOf(overId: string): string | null {
+    if (customIdsRef.current.has(overId)) return overId
+    const o = orders.find(x => x.id === orderIdOf(overId))
+    return o ? customOf(o) : null
+  }
+  /** Kartani erkin ustunga qo'yish (yoki undan olish — `columnId` null). Darhol ko'rinadi; xato bo'lsa joyiga qaytadi */
+  async function commitCustomColumn(order: OrderWithRelations, columnId: string | null) {
+    const before = boardColumnOf(order)
+    const next = columnId ? placementValue(columnId, order.stage) : null
+    const put = (v: string | null) => setOrders(prev => prev.map(o => (o.id === order.id ? ({ ...o, board_column: v } as OrderWithRelations) : o)))
+    put(next)
+    try {
+      const r = await fetch('/api/orders/board-column', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id, column: columnId }), keepalive: true,
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+    } catch (e: any) {
+      put(before)
+      void alertDialog({ title: 'Köçirib bölmadi', message: e?.message || 'Tarmoq xatosi', tone: 'error' })
+    }
+  }
+
   function handleDragStart(event: DragStartEvent) {
     const rawId = event.active.id as string
     const id = orderIdOf(rawId)
@@ -3372,6 +3412,7 @@ function OrdersPageContent() {
     if (activeOrder) {
       originalStageRef.current = (activeOrder.stage as OrderStage) || 'design'
     }
+    fromCustomRef.current = activeOrder ? customOf(activeOrder) : null
     originalColumnRef.current = isAdminUser ? adminColumnOf(rawId, orders) : null
     if (rawId.includes(MULTI_ID_SEP)) gatherSiblings(rawId)
 
@@ -3395,6 +3436,17 @@ function OrdersPageContent() {
 
     // O'zining boshqa qismi ustida — hech narsa
     if (activeOrderId === overId || activeOrderId === orderIdOf(overId)) return
+
+    // Erkin ustun (yoki undagi karta) ustida — faqat shu ustun yonadi; bosqich qoidalari bu yerda ishlamaydi
+    const customOver = customTargetOf(overId)
+    if (customOver) {
+      blockedHoverRef.current = false
+      hideCorelWarningSoon(0)
+      setHoverMultiStage(null)
+      setHoverStage(null)
+      setHoverColumn(customOver !== fromCustomRef.current ? customOver : null)
+      return
+    }
 
     const activeStage = findStageOfItem(activeOrderId, orders)
     const overStage = findStageOfItem(overId, orders)
@@ -3459,6 +3511,28 @@ function OrdersPageContent() {
     const draggedOrder = orders.find(o => o.id === activeOrderId)
     const wasBlockedHover = blockedHoverRef.current
     blockedHoverRef.current = false
+    // ── Erkin ustunlar: bosqich o'zgarmaydi, faqat kartaning taxtadagi joyi (orders.board_column)
+    const fromCustom = fromCustomRef.current
+    fromCustomRef.current = null
+    const toCustom = over ? customTargetOf(over.id as string) : null
+    if (draggedOrder && toCustom) {
+      releaseSiblings(true)
+      setHoverMultiStage(null)
+      hideCorelWarningSoon(0)
+      if (toCustom !== fromCustom) void commitCustomColumn(draggedOrder, toCustom)
+      return
+    }
+    if (draggedOrder && fromCustom && over) {
+      // Erkin ustundan oddiy ustunga: avval joyidan bo'shatiladi. O'z bosqichining ustuniga tashlangan bo'lsa — shu yetarli;
+      // boshqa bosqichga — pastdagi odatdagi yo'l (tekshiruvlar, tasdiq, "Qaytariş") bilan davom etadi
+      void commitCustomColumn(draggedOrder, null)
+      if (!overStageNow || overStageNow === originalStage) {
+        releaseSiblings(true)
+        setHoverMultiStage(null)
+        hideCorelWarningSoon(0)
+        return
+      }
+    }
     // Corel fayli yo'q va bosmaga (yoki keyingi bosqichga) tashlandi — hech narsa o'zgarmaydi, serverga ham
     // bormaydi, karta o'z joyida. Ogohlantirish ko'rinib turgan payt tashlansa ham shunday: dnd-kit oxirgi
     // nishonni yo'lda o'tilgan boshqa ustun deb qaytarishi mumkin — unga ishonmaymiz.
@@ -3885,6 +3959,8 @@ function OrdersPageContent() {
       // Bölimda umuman ustun yöq (admin yangi qöşgan) — rol yoki yönaliş bo'yiça yaşirilganidan farqi
       empty: g.columns.length === 0,
       columns: g.columns.filter(c => {
+        // Erkin ustun — hamma rolga va ikkala yönalişda körinadi
+        if (c.custom) return true
         const f = COLUMN_FLAGS.get(c.key)
         if (f?.onlyWithHardCover && !hasHardCover) return false
         if (boardLine === 'uv' ? f?.factoryOnly : f?.uvOnly) return false
@@ -3901,13 +3977,17 @@ function OrdersPageContent() {
     const next: Record<string, OrderWithRelations[]> = {}
     for (const g of visibleGroups) {
       for (const c of g.columns) {
-        const list = filteredOrders.filter((o) => c.match(o) || isPrintShadow(c, o)).sort(byOrderNumber)
+        // Erkin ustunga qöyilgan buyurtma faqat öşa yerda körinadi (bosqiçining öz ustunida emas)
+        const list = filteredOrders.filter((o) => {
+          const placed = placementOf({ stage: o.stage, board_column: boardColumnOf(o) }, customIds)
+          return c.custom ? placed === c.key : !placed && (c.match(o) || isPrintShadow(c, o))
+        }).sort(byOrderNumber)
         next[c.key] = sameItems(prev[c.key], list) ? prev[c.key] : list
       }
     }
     columnListsRef.current = next
     return next
-  }, [filteredOrders, visibleGroups])
+  }, [filteredOrders, visibleGroups, customIds])
 
   // Kartalarga beriladigan amallar — BIR MARTA yaratiladi (har renderda yangi funksiya bo'lsa `memo` ishlamaydi
   // va bitta harf yoki bitta sudrash butun taxtani qayta chizadi). Ichida doim eng yangi holat ishlatiladi.
@@ -4186,7 +4266,7 @@ function OrdersPageContent() {
                   column={column}
                   orders={list}
                   collapsed={list.length === 0 && !preview}
-                  limit={column.stage === 'ready' ? READY_VISIBLE_LIMIT : undefined}
+                  limit={!column.custom && column.stage === 'ready' ? READY_VISIBLE_LIMIT : undefined}
                   showAll={Boolean(deferredSearch.trim()) || Boolean(highlightedId && list.some(x => x.id === highlightedId))}
                   onStageChange={cardHandlers.onStageChange}
                   onAdvance={cardHandlers.onAdvance}
@@ -4198,8 +4278,8 @@ function OrdersPageContent() {
                   onResolveIssue={cardHandlers.onResolveIssue}
                   isAdmin={isAdminUser}
                   highlightedId={highlightedId}
-                  stageHighlight={hoverColumn ? column.key === hoverColumn : Boolean(column.multi ? hoverMultiStage && column.stage === hoverMultiStage : hoverStage && column.stage === hoverStage)}
-                  blocked={Boolean(activeOrderForBlock && blockedByCorel(activeOrderForBlock, activeOrderForBlock.stage, column.stage))}
+                  stageHighlight={hoverColumn ? column.key === hoverColumn : column.custom ? false : Boolean(column.multi ? hoverMultiStage && column.stage === hoverMultiStage : hoverStage && column.stage === hoverStage)}
+                  blocked={!column.custom && Boolean(activeOrderForBlock && blockedByCorel(activeOrderForBlock, activeOrderForBlock.stage, column.stage))}
                   preview={preview}
                   onHeaderMenu={isAdminUser ? openColumnMenu : undefined}
                 />
@@ -4222,7 +4302,7 @@ function OrdersPageContent() {
                     ? <div className="flex flex-1 min-h-0 items-stretch gap-2.5">{columns}</div>
                     : (
                       <p className="w-44 flex-1 rounded-xl border border-dashed border-slate-300 p-3 text-xs leading-relaxed text-slate-500">
-                        Bu bölimda ustun yöq. Kerakli ustun sarlavhasida öng tugmani bosib, «Boşqa bölimga köçiriş»ni tanlang.
+                        Bu bölimda ustun yöq. Bölim nomida öng tugmani bosib «Ustun qöşiş»ni tanlang yoki boşqa ustunni şu yerga köçiring.
                       </p>
                     )}
                 </section>
@@ -4266,7 +4346,16 @@ function OrdersPageContent() {
                 { kind: 'action', label: 'Öngga suriş', icon: IconMoveRight, disabled: i === g.columns.length - 1, onSelect: () => done(moveColumn(l, key, 1)) },
                 { kind: 'sub', label: 'Boşqa bölimga köçiriş', icon: IconMoveTo, items: l.groups.filter(x => x.id !== g.id).map(x => ({ label: x.title, onSelect: () => done(moveColumnTo(l, key, x.id)) })) },
                 { kind: 'sep' },
-                { kind: 'action', label: 'Ustunni yaşiriş', icon: IconHide, danger: true, onSelect: () => {
+                col.custom ? { kind: 'action', label: 'Ustunni öçiriş', icon: IconRemove, danger: true, onSelect: () => {
+                  void (async () => {
+                    if (count > 0 && !(await confirmDialog({
+                      title: `«${col.title}» ustuni öçirilsinmi?`,
+                      message: `Bu ustunda hozir ${count} ta buyurtma bor. Ustun öçirilsa ular öz bosqiçining ustuniga qaytadi (öçmaydi).`,
+                      tone: 'warning', confirmLabel: 'Öçiriş', cancelLabel: 'Yöq',
+                    }))) return
+                    done(removeCustomColumn(l, key))
+                  })()
+                } } : { kind: 'action', label: 'Ustunni yaşiriş', icon: IconHide, danger: true, onSelect: () => {
                   void (async () => {
                     if (count > 0 && !(await confirmDialog({
                       title: `«${col.title}» ustuni yaşirilsinmi?`,
@@ -4287,12 +4376,13 @@ function OrdersPageContent() {
                 { kind: 'input', label: 'Nomini özgartiriş', icon: IconRename, value: g.title, submitLabel: 'Saqlaş', onSubmit: v => done(renameGroup(l, id, v)) },
                 { kind: 'action', label: 'Çapga suriş', icon: IconMoveLeft, disabled: i === 0, onSelect: () => done(moveGroup(l, id, -1)) },
                 { kind: 'action', label: 'Öngga suriş', icon: IconMoveRight, disabled: i === l.groups.length - 1, onSelect: () => done(moveGroup(l, id, 1)) },
+                ...(l.custom.length < MAX_CUSTOM_COLUMNS ? [{ kind: 'input', label: 'Ustun qöşiş', icon: IconAdd, value: '', placeholder: 'Masalan: Yetkazilmoqda', submitLabel: 'Qöşiş', onSubmit: (v: string) => done(addColumn(l, id, v)) } as BoardMenuItem] : []),
                 { kind: 'sep' },
                 { kind: 'action', label: 'Bölimni öçiriş', icon: IconRemove, danger: true, disabled: l.groups.length <= 1, onSelect: () => {
                   void (async () => {
                     if (g.columns.length > 0 && !(await confirmDialog({
                       title: `«${g.title}» bölimi öçirilsinmi?`,
-                      message: `Içidagi ${g.columns.length} ta ustun yaşiriladi — ulardagi buyurtmalar taxtada körinmay qoladi (öçmaydi). Ustunlarni «Yaşirilgan ustunlar» orqali boşqa bölimga qaytarasiz.`,
+                      message: `Içidagi ${g.columns.length} ta ustun taxtadan olinadi: tizim ustunlari yaşiriladi (ulardagi buyurtmalar körinmay qoladi, «Yaşirilgan ustunlar» orqali qaytarasiz), özingiz qöşgan ustunlar öçadi (buyurtmalari öz bosqiçiga qaytadi). Buyurtmalar öçmaydi.`,
                       tone: 'warning', confirmLabel: 'Öçiriş', cancelLabel: 'Yöq',
                     }))) return
                     done(removeGroup(l, id))

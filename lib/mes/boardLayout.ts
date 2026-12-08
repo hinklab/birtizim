@@ -12,6 +12,8 @@ export interface BoardLayout {
   titles: Record<string, string>
   /** Yashirilgan ustunlar */
   hidden: string[]
+  /** Admin qo'shgan erkin ustunlar: qoidasiz, buyurtma sudrab qo'yiladi (orders.board_column) */
+  custom: { id: string; title: string }[]
 }
 
 type DefaultGroup<C> = { title: string; columns: C[] }
@@ -20,17 +22,20 @@ type Col = { key: string; title: string }
 const GROUP_ID_RE = /^(g\d{1,2}|n_[a-z0-9]{4,10})$/
 const COL_KEY_RE = /^[a-z0-9_-]{1,40}$/
 export const MAX_GROUPS = 12
+export const MAX_CUSTOM_COLUMNS = 20
+export const CUSTOM_COLUMN_RE = /^c_[a-z0-9]{4,10}$/
+export const newColumnId = () => 'c_' + Math.random().toString(36).slice(2, 10).padEnd(6, '0')
 const cleanTitle = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
 export const newGroupId = () => 'n_' + Math.random().toString(36).slice(2, 10).padEnd(6, '0')
 
 /** Standart ko'rinish: koddagi guruhlar, kalitlari g0, g1 ... */
 export function defaultLayout<C extends Col>(defaults: DefaultGroup<C>[]): BoardLayout {
-  return { groups: defaults.map((g, i) => ({ id: `g${i}`, title: g.title, columns: g.columns.map((c) => c.key) })), titles: {}, hidden: [] }
+  return { groups: defaults.map((g, i) => ({ id: `g${i}`, title: g.title, columns: g.columns.map((c) => c.key) })), titles: {}, hidden: [], custom: [] }
 }
 
 /** Bazadan (yoki brauzer xotirasidan) kelgan qiymatni tekshiradi. Yaroqsiz yoki bo'sh — null (standart ko'rinish) */
 export function normalizeBoardLayout(raw: unknown): BoardLayout | null {
-  const v = (raw && typeof raw === 'object' ? raw : null) as { groups?: unknown; titles?: unknown; hidden?: unknown } | null
+  const v = (raw && typeof raw === 'object' ? raw : null) as { groups?: unknown; titles?: unknown; hidden?: unknown; custom?: unknown } | null
   if (!v || !Array.isArray(v.groups) || v.groups.length === 0) return null
   const seenGroups = new Set<string>()
   const seenCols = new Set<string>()
@@ -51,7 +56,15 @@ export function normalizeBoardLayout(raw: unknown): BoardLayout | null {
     if (COL_KEY_RE.test(k) && title) titles[k] = title
   }
   const hidden = Array.from(new Set((Array.isArray(v.hidden) ? v.hidden.map(String) : []).filter((k) => COL_KEY_RE.test(k) && !seenCols.has(k))))
-  return { groups, titles, hidden }
+  // Erkin ustun faqat biror bo'limda turgan bo'lsa saqlanadi
+  const custom: BoardLayout['custom'] = []
+  for (const c of (Array.isArray(v.custom) ? v.custom : []) as { id?: unknown; title?: unknown }[]) {
+    const id = String(c?.id || '')
+    const title = cleanTitle(c?.title)
+    if (!CUSTOM_COLUMN_RE.test(id) || !title || !seenCols.has(id) || custom.some((x) => x.id === id) || custom.length >= MAX_CUSTOM_COLUMNS) continue
+    custom.push({ id, title })
+  }
+  return { groups, titles, hidden, custom }
 }
 
 export interface ResolvedBoard<C> {
@@ -65,11 +78,15 @@ export interface ResolvedBoard<C> {
  * Saqlangan ko'rinishni koddagi ustunlar bilan birlashtiradi: noma'lum kalitlar tashlanadi; ko'rinishda yo'q
  * (keyin kodga qo'shilgan) ustun o'zining standart guruhiga, u bo'lmasa oxirgi guruhga tushadi.
  */
-export function resolveBoard<C extends Col>(defaults: DefaultGroup<C>[], saved: BoardLayout | null): ResolvedBoard<C> {
+export function resolveBoard<C extends Col>(defaults: DefaultGroup<C>[], saved: BoardLayout | null, makeCustom?: (id: string, title: string) => C): ResolvedBoard<C> {
   const base = saved ?? defaultLayout(defaults)
   const byKey = new Map<string, C>()
   const homeOf = new Map<string, string>()
   defaults.forEach((g, i) => g.columns.forEach((c) => { byKey.set(c.key, c); homeOf.set(c.key, `g${i}`) }))
+  // Erkin ustunlar: koddagi kalit bilan to'qnashmaydi (c_ bilan boshlanadi); yashirilmaydi — o'chiriladi
+  const custom = makeCustom ? base.custom.filter((c) => !byKey.has(c.id)) : []
+  const builtinKeys = Array.from(byKey.keys())
+  if (makeCustom) for (const c of custom) byKey.set(c.id, makeCustom(c.id, c.title))
 
   const hiddenKeys = base.hidden.filter((k) => byKey.has(k))
   const placed = new Set<string>(hiddenKeys)
@@ -77,7 +94,7 @@ export function resolveBoard<C extends Col>(defaults: DefaultGroup<C>[], saved: 
     id: g.id, title: g.title,
     columns: g.columns.filter((k) => byKey.has(k) && !placed.has(k) && (placed.add(k), true)),
   }))
-  for (const k of Array.from(byKey.keys())) {
+  for (const k of builtinKeys) {
     if (placed.has(k)) continue
     const home = groups.find((g) => g.id === homeOf.get(k)) || groups[groups.length - 1]
     home.columns.push(k)
@@ -86,7 +103,7 @@ export function resolveBoard<C extends Col>(defaults: DefaultGroup<C>[], saved: 
   for (const [k, t] of Object.entries(base.titles)) if (byKey.has(k) && t !== byKey.get(k)!.title) titles[k] = t
   const named = (k: string): C => (titles[k] ? { ...byKey.get(k)!, title: titles[k] } : byKey.get(k)!)
   return {
-    layout: { groups, titles, hidden: hiddenKeys },
+    layout: { groups, titles, hidden: hiddenKeys, custom: custom.filter((c) => placed.has(c.id)) },
     groups: groups.map((g) => ({ id: g.id, title: g.title, columns: g.columns.map(named) })),
     hidden: hiddenKeys.map(named),
   }
@@ -114,10 +131,16 @@ export function addGroup(l: BoardLayout, title: string): BoardLayout {
 export function removeGroup(l: BoardLayout, id: string): BoardLayout {
   const g = l.groups.find((x) => x.id === id)
   if (!g || l.groups.length <= 1) return l
-  return { ...l, groups: l.groups.filter((x) => x.id !== id), hidden: [...l.hidden, ...g.columns] }
+  const isCustom = (k: string) => l.custom.some((c) => c.id === k)
+  return {
+    ...l, groups: l.groups.filter((x) => x.id !== id),
+    hidden: [...l.hidden, ...g.columns.filter((k) => !isCustom(k))],
+    custom: l.custom.filter((c) => !g.columns.includes(c.id)),
+  }
 }
 export function renameColumn(l: BoardLayout, key: string, title: string): BoardLayout {
   const t = cleanTitle(title)
+  if (l.custom.some((c) => c.id === key)) return t ? { ...l, custom: l.custom.map((c) => (c.id === key ? { ...c, title: t } : c)) } : l
   const titles = { ...l.titles }
   if (t) titles[key] = t; else delete titles[key]
   return { ...l, titles }
@@ -135,3 +158,30 @@ export function moveColumnTo(l: BoardLayout, key: string, groupId: string): Boar
 export function hideColumn(l: BoardLayout, key: string): BoardLayout {
   return { ...mapGroups(l, (g) => ({ ...g, columns: g.columns.filter((k) => k !== key) })), hidden: l.hidden.includes(key) ? l.hidden : [...l.hidden, key] }
 }
+/** Yangi erkin ustun — bo'limning oxiriga */
+export function addColumn(l: BoardLayout, groupId: string, title: string): BoardLayout {
+  const t = cleanTitle(title)
+  if (!t || l.custom.length >= MAX_CUSTOM_COLUMNS || !l.groups.some((g) => g.id === groupId)) return l
+  const id = newColumnId()
+  return { ...mapGroups(l, (g) => (g.id === groupId ? { ...g, columns: [...g.columns, id] } : g)), custom: [...l.custom, { id, title: t }] }
+}
+/** Erkin ustunni o'chirish: undagi buyurtmalar o'z bosqichining ustuniga qaytadi */
+export function removeCustomColumn(l: BoardLayout, key: string): BoardLayout {
+  return { ...mapGroups(l, (g) => ({ ...g, columns: g.columns.filter((k) => k !== key) })), custom: l.custom.filter((c) => c.id !== key) }
+}
+
+/** orders.board_column qiymati: "<ustun>@<bosqich>" */
+export const placementValue = (columnId: string, stage: string | null | undefined) => `${columnId}@${stage || ''}`
+/**
+ * Buyurtma hozir qaysi erkin ustunda turibdi (yo'q — null). Yozuv faqat o'sha bosqichda kuchda: bosqich o'zgargan
+ * yoki ustun o'chirilgan bo'lsa — karta bosqichining o'z ustunida ko'rinadi.
+ */
+export function placementOf(o: { stage?: string | null; board_column?: string | null }, customIds: ReadonlySet<string>): string | null {
+  const v = o.board_column
+  if (!v) return null
+  const at = v.lastIndexOf('@')
+  if (at < 0) return null
+  const id = v.slice(0, at)
+  return customIds.has(id) && v.slice(at + 1) === (o.stage || '') ? id : null
+}
+
