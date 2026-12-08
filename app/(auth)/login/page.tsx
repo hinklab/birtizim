@@ -13,7 +13,7 @@ import { COMPANY_SLUG_RE, companyLoginEmail } from '@/lib/company/tenant'
 const COMPANY_KEY = 'tz.company'
 
 const field =
-  'w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400'
 
 export default function LoginPage() {
   const [company, setCompany] = useState('')
@@ -38,13 +38,13 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
 
-    // Login kompaniya ichida: ali + bookfactory → ali@bookfactory.1tzm.com (lib/company/tenant.ts). To'liq email ham qabul qilinadi
+    // Login kompaniya ichida: ali + kompaniya kodi → ali@<kod>.1tzm.com (lib/company/tenant.ts). To'liq email ham qabul qilinadi
     const trimmedInput = email.trim()
     const code = company.trim().toLowerCase()
     let resolvedEmail = trimmedInput
     if (!resolvedEmail.includes('@')) {
       if (!COMPANY_SLUG_RE.test(code)) {
-        setError("Kompaniya kodini yozing (masalan: bookfactory)")
+        setError("Kompaniya kodini yozing")
         setLoading(false)
         return
       }
@@ -109,7 +109,7 @@ export default function LoginPage() {
                   type="text"
                   value={company}
                   onChange={(e) => setCompany(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                  placeholder="masalan: bookfactory"
+                  placeholder="masalan: kompaniyam"
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoComplete="organization"
@@ -179,7 +179,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-lg bg-[#0E3A8A] hover:bg-[#0B2F70] disabled:opacity-50 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 outline-none"
+                className="w-full h-11 rounded-lg bg-[#373435] hover:bg-[#4a4748] disabled:opacity-50 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none"
               >
                 {loading ? (
                   <>

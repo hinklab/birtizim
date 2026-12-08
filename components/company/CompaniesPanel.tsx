@@ -1,13 +1,17 @@
 'use client'
 
 // "Kompaniyalar" — bosh admin (platforma egasi) sahifasi: tizimdagi kompaniyalar va yangi tizim yaratish.
+// Kompaniya bosilsa — uning admini bo'lib kiriladi (app/api/platform/companies/enter).
 // Yangi tizim: 1) kompaniya va uning admini; 2) bo'limlar va menyu (Tizimni sozlash ekranining o'zi); 3) tayyor —
 // kirish kodi va admin logini ko'rsatiladi (parol ko'rsatilmaydi — uni kiritgan odam biladi).
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, LogIn, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { createClient } from '@/lib/supabase/client'
+import { markLoginPass } from '@/lib/auth/pinSession'
+import { confirmDialog } from '@/components/ui/app-dialog'
 import { SetupWizard } from '@/components/company/SetupWizard'
 import { DEFAULT_COMPANY_CONFIG, type CompanyConfig } from '@/lib/company/config'
 import { COMPANY_SLUG_RE } from '@/lib/company/tenant'
@@ -21,7 +25,7 @@ const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/
 type Draft = { name: string; slug: string; fullName: string; login: string; password: string }
 const EMPTY: Draft = { name: '', slug: '', fullName: '', login: 'admin', password: '' }
 
-/** Kompaniya nomidan kirish kodi taklifi: "Book Factory" → "bookfactory" */
+/** Kompaniya nomidan kirish kodi taklifi: "Oltin Bosma" → "oltinbosma" */
 const slugFrom = (name: string) => name.toLowerCase().replace(/[ʻʼ'`]/g, '').replace(/[^a-z0-9]+/g, '').slice(0, 31)
 
 export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
@@ -32,6 +36,32 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
   const [showPw, setShowPw] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [created, setCreated] = useState<{ slug: string; login: string; name: string } | null>(null)
+  const [entering, setEntering] = useState<string | null>(null)
+  const [enterErr, setEnterErr] = useState('')
+
+  /** Kompaniya adminining profiliga kirish: server bir martalik kod beradi, brauzer sessiyani shu admin bilan almashtiradi */
+  async function enter(c: CompanyItem) {
+    if (!(await confirmDialog({
+      title: `${c.name} — admin bölib kiriş`,
+      message: "Şu kompaniya adminining hisobiga kirasiz, öz hisobingizdan çiqasiz. Qaytiş — çiqib, öz kodingiz bilan kiriş.",
+      confirmLabel: 'Kiriş', tone: 'question',
+    }))) return
+    setEntering(c.id); setEnterErr('')
+    try {
+      const r = await fetch('/api/platform/companies/enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ companyId: c.id }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.tokenHash) throw new Error(j?.error || `Xato (${r.status})`)
+      const { error } = await createClient().auth.verifyOtp({ token_hash: j.tokenHash, type: 'magiclink' })
+      if (error) throw new Error(error.message)
+      try { localStorage.setItem('tz.company', j.slug) } catch { /* jim */ }
+      markLoginPass()
+      document.cookie = 'pf_logged_out=; Max-Age=0; path=/'
+      window.location.href = '/'
+    } catch (e: any) {
+      setEnterErr(e?.message || 'Kirib bölmadi')
+      setEntering(null)
+    }
+  }
 
   const errors: Partial<Record<keyof Draft, string>> = {
     name: draft.name.trim().length < 2 ? 'Kompaniya nomini yozing' : undefined,
@@ -96,17 +126,27 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
             </div>
             <ul className="mt-8 divide-y divide-[#E4E4E2] border-y border-[#E4E4E2]">
               {companies.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-5">
-                  <div className="min-w-0">
-                    <p className="text-2xl font-bold tracking-tight">{c.name}</p>
-                    <p className="mt-0.5 text-sm text-[#8A8887]">Kiriş kodi: <span className="font-semibold text-[#373435]">{c.slug}</span></p>
-                  </div>
-                  <p className="text-sm text-[#6B6968] tabular-nums">
-                    {c.employees} ta faol xodim{c.status !== 'active' ? ' · toxtatilgan' : ''}
-                  </p>
+                <li key={c.id}>
+                  <button type="button" disabled={entering !== null} onClick={() => void enter(c)}
+                    className={cn('group flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1 py-5 text-left hover:bg-[#F5F5F4] disabled:opacity-60 sm:-mx-3 sm:w-[calc(100%+1.5rem)] sm:px-3 rounded-lg', focusRing)}>
+                    <span className="min-w-0">
+                      <span className="block text-2xl font-bold tracking-tight">{c.name}</span>
+                      <span className="mt-0.5 block text-sm text-[#8A8887]">Kiriş kodi: <span className="font-semibold text-[#373435]">{c.slug}</span></span>
+                    </span>
+                    <span className="flex items-center gap-4">
+                      <span className="text-sm text-[#6B6968] tabular-nums">
+                        {c.employees} ta faol xodim{c.status !== 'active' ? ' · toxtatilgan' : ''}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#373435]">
+                        {entering === c.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
+                        Admin bölib kiriş
+                      </span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
+            {enterErr && <p role="alert" className="mt-3 text-sm font-medium text-rose-700">{enterErr}</p>}
           </>
         )}
 
@@ -118,12 +158,12 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
             <fieldset className="mt-8 grid gap-5 sm:grid-cols-2">
               <legend className="sr-only">Kompaniya</legend>
               <label className="block text-sm font-semibold">Kompaniya nomi
-                <input value={draft.name} onChange={(e) => set('name', e.target.value)} maxLength={100} placeholder="Masalan: Book Factory" className={input} aria-invalid={showErrors && !!errors.name} />
+                <input value={draft.name} onChange={(e) => set('name', e.target.value)} maxLength={100} placeholder="Masalan: Oltin Bosma" className={input} aria-invalid={showErrors && !!errors.name} />
                 {showErrors && errors.name && <span role="alert" className="mt-1 block text-sm font-medium text-rose-700">{errors.name}</span>}
               </label>
               <label className="block text-sm font-semibold">Kiriş kodi
                 <input value={draft.slug} onChange={(e) => { setSlugTouched(true); set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')) }}
-                  maxLength={31} placeholder="bookfactory" className={cn(input, 'font-semibold')} aria-invalid={showErrors && !!errors.slug} />
+                  maxLength={31} placeholder="oltinbosma" className={cn(input, 'font-semibold')} aria-invalid={showErrors && !!errors.slug} />
                 {showErrors && errors.slug
                   ? <span role="alert" className="mt-1 block text-sm font-medium text-rose-700">{errors.slug}</span>
                   : <span className="mt-1 block text-xs text-[#8A8887]">Xodimlar kirişda şuni yozadi</span>}

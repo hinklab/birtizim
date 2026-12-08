@@ -63,7 +63,7 @@ function getServiceRoleClient(): SupabaseClient {
 }
 
 /**
- * BookFactory Order Stage Advancement Engine
+ * Order Stage Advancement Engine
  * 
  * Verifies active user auth session with caller authenticated client.
  * Verifies admin role using secure employees database lookup or app_metadata.
@@ -89,11 +89,11 @@ export async function advanceOrder(
 ): Promise<AdvanceOrderResult> {
   try {
     if (!orderId) {
-      return { success: false, error: 'BookFactory Error: Buyurtma ID kiritilmagan' }
+      return { success: false, error: 'Buyurtma ID kiritilmagan' }
     }
 
     if (!ORDER_STAGE_SEQUENCE.includes(toStage) && toStage !== 'cancelled') {
-      return { success: false, error: `BookFactory Error: Notöğri bosqiç nomi: ${toStage}` }
+      return { success: false, error: `Notöğri bosqiç nomi: ${toStage}` }
     }
 
     const serviceClient = getServiceRoleClient()
@@ -135,7 +135,7 @@ export async function advanceOrder(
       canCancel = Boolean(isAppAdmin || empRole === 'admin' || empRole === 'manager')
     } else {
       if (process.env.NODE_ENV === 'production') {
-        return { success: false, error: 'BookFactory Error: Avtorizatsiyadan ötilmagan (Sessiya topilmadi)' }
+        return { success: false, error: 'Avtorizatsiyadan ötilmagan (Sessiya topilmadi)' }
       }
       changedBy = 'local:developer'
       isAdmin = true
@@ -145,7 +145,7 @@ export async function advanceOrder(
     const { data: order, error: fetchErr } = orderRes
 
     if (fetchErr || !order) {
-      return { success: false, error: `BookFactory Error: Buyurtma topilmadi (${orderId})` }
+      return { success: false, error: `Buyurtma topilmadi (${orderId})` }
     }
 
     const currentStage: OrderStage = order.stage || 'reception'
@@ -186,7 +186,7 @@ export async function advanceOrder(
       const targetIndex = ORDER_STAGE_SEQUENCE.indexOf(toStage)
 
       if (currentIndex === -1 || targetIndex === -1) {
-        return { success: false, error: 'BookFactory Error: Noma\'lum bosqiç holati' }
+        return { success: false, error: 'Noma\'lum bosqiç holati' }
       }
 
       // Oldinga: buyurtmaning o'z keyingi bosqichi (PDF buyurtma dizaynsiz, kitob bo'lmasa bosmadan to'g'ri Tayyorga)
@@ -198,12 +198,12 @@ export async function advanceOrder(
           if (isBackwardOne) {
             return {
               success: false,
-              error: `BookFactory Error: Bosqiçni orqaga qaytariş (${currentStage} -> ${toStage}) faqat Admin uçun ruxsat etilgan.`
+              error: `Bosqiçni orqaga qaytariş (${currentStage} -> ${toStage}) faqat Admin uçun ruxsat etilgan.`
             }
           } else {
             return {
               success: false,
-              error: `BookFactory Error: Notöğri bosqiç ötişi (${currentStage} -> ${toStage}). Bosqiçlar tartibi: ${ORDER_STAGE_SEQUENCE.join(' -> ')}`
+              error: `Notöğri bosqiç ötişi (${currentStage} -> ${toStage}). Bosqiçlar tartibi: ${ORDER_STAGE_SEQUENCE.join(' -> ')}`
             }
           }
         }
@@ -221,7 +221,7 @@ export async function advanceOrder(
 
     if (rpcErr) {
       console.error('BookFactory advanceOrder RPC error:', rpcErr)
-      return { success: false, error: `BookFactory Error: Tranzaksiya xatoligi: ${rpcErr.message}` }
+      return { success: false, error: `Tranzaksiya xatoligi: ${rpcErr.message}` }
     }
 
     if (rpcResult && rpcResult.success === false) {
@@ -251,7 +251,7 @@ export async function advanceOrder(
           changed_at: new Date().toISOString()
         })
       } else {
-        return { success: false, error: rpcResult.error || 'BookFactory Tranzaksiya xatosi' }
+        return { success: false, error: rpcResult.error || 'Tranzaksiya xatosi' }
       }
     }
 
@@ -290,6 +290,6 @@ export async function advanceOrder(
     }
   } catch (err: any) {
     console.error('BookFactory advanceOrder exception:', err)
-    return { success: false, error: err.message || 'BookFactory Server xatoligi' }
+    return { success: false, error: err.message || 'Server xatoligi' }
   }
 }

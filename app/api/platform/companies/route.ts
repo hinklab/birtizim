@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   const login = String(body.admin?.login ?? '').trim().toLowerCase()
   const password = String(body.admin?.password ?? '')
   if (name.length < 2) return bad('Kompaniya nomini yozing')
-  if (!COMPANY_SLUG_RE.test(slug)) return bad("Kirish kodi: kiçik lotin harflari, raqam va '-', harf bilan boşlanadi (masalan: bookfactory)")
+  if (!COMPANY_SLUG_RE.test(slug)) return bad("Kirish kodi: kiçik lotin harflari, raqam va '-', harf bilan boşlanadi (masalan: oltinbosma)")
   if (fullName.length < 2) return bad("Adminning ism-familiyasini yozing")
   if (!LOGIN_RE.test(login)) return bad("Admin logini: 3–32 belgi, kiçik lotin harflari, raqam, nuqta, '-' yoki '_'")
   if (password.length < 8) return bad("Parol kamida 8 belgi bölsin")
