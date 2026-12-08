@@ -1213,9 +1213,13 @@ export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }
   const all: ChatMsg[] = (l.messages?.length ? l.messages : l.first_message ? [{ text: l.first_message, at: l.created_at }] : []) as ChatMsg[]
   const has = (c: ChatChannel) => all.some((m) => chOf(m) === c)
   // Kanal körinadi: yozişma bor bo'lsa yoki lidda şu kanal username'i bo'lsa (Instagram — manbasi Instagram bo'lsa ham)
-  const ids = (['instagram', 'telegram'] as ChatChannel[]).filter((c) => has(c)
-    || (c === 'instagram' ? Boolean(l.instagram) || /instagram/i.test(l.source) : Boolean(l.telegram)))
-  if (!ids.length) ids.push('instagram')
+  // Kanali yozilmagan xabar (masalan qönğiroq lidining birinçi izohi) Instagram deb sanalmaydi
+  const ids = (['instagram', 'telegram'] as ChatChannel[]).filter((c) => (c === 'instagram'
+    ? Boolean(l.instagram) || Boolean(l.manychat_contact_id) || /instagram/i.test(l.source) || all.some((m) => m.channel === 'instagram')
+    : has(c) || Boolean(l.telegram)))
+  // Heç qaysi tarmoqqa aloqasi yöq lid (qönğiroq, ofisga keldi…) — tarmoqsiz oddiy panel
+  const plain = ids.length === 0
+  if (plain) ids.push('instagram')
   // Instagram boti: menejer yozsa 12 soat jim; qölda ham töxtatib/yoqib qöysa böladi
   const botPausedUntil = l.bot_paused_until && new Date(l.bot_paused_until).getTime() > Date.now() ? l.bot_paused_until : null
   const [botBusy, setBotBusy] = useState(false)
@@ -1240,12 +1244,23 @@ export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }
     setMcLink('')
     onSent()
   }
-  const channels: ChannelSpec[] = ids.map((c) => c === 'instagram'
+  const channels: ChannelSpec[] = ids.map((c) => plain
+    ? {
+        id: c, canWrite: false, plain: { title: 'Xabarlar', sub: l.source || undefined },
+        cantWriteNote: l.phone
+          ? "Bu lid Instagram yoki Telegram'da yozişmagan — u bilan telefon orqali boğlaning."
+          : "Bu lid Instagram yoki Telegram'da yozişmagan. Lid kartasiga telefon yoki username qöşing.",
+      }
+    : c === 'instagram'
     ? {
         id: c, name: l.ig_name, handle: l.instagram,
         openHref: instagramLink(l), openTitle: l.instagram ? undefined : "ManyChat'dagi suhbatni oçiş (Instagram username yo'q)",
         canWrite: Boolean(l.manychat_contact_id),
-        cantWriteNote: l.manychat_contact_id ? undefined : (
+        cantWriteNote: l.manychat_contact_id ? undefined : !CRM_LEGACY_PANELS ? (
+          l.instagram
+            ? "Instagram hali saytga ulanmagan. Javobni Instagram'ning özida yozing — yuqoridagi «Oçiş» tugmasi mijoz profilini oçadi."
+            : "Instagram hali saytga ulanmagan va bu lidning username'i yöq. Lid kartasiga username qöşing."
+        ) : (
           <span className="block space-y-2">
             <span className="block">
               Bu lidning Instagram suhbati saytga hali boğlanmagan. <a href={`https://app.manychat.com/${MANYCHAT_PAGE}/chat`} target="_blank" rel="noreferrer" className="font-medium text-pink-700 hover:underline">ManyChat</a>'da
@@ -1288,7 +1303,7 @@ export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }
   return (
     <ChatPanel messages={all} channels={channels} onSent={onSent} forward={{ clientId: l.client?.id ?? null, orderId: l.order_id ?? null }}
       onSend={(ch, text) => api({ action: 'send_message', id: l.id, channel: ch, text })}
-      emptyText={(label) => `Bu lid bilan ${label}'da yozişma yöq`} />
+      emptyText={(label) => (plain ? 'Bu lid bilan yozişma yöq' : `Bu lid bilan ${label}'da yozişma yöq`)} />
   )
 }
 const btnGhost = 'h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50'

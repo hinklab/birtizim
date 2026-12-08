@@ -34,6 +34,8 @@ export type ChannelSpec = {
   /** "Oçiş" tugmasi havolasi (tarmoqning o'zida) */
   openHref?: string | null
   openTitle?: string
+  /** Lid heç qaysi tarmoqda yozişmagan (qönğiroq, ofis, tanişlar): tarmoq logosi örniga oddiy sarlavha */
+  plain?: { title: string; sub?: string }
   canWrite: boolean
   /** Yozib bo'lmasa — nega (pastda) */
   cantWriteNote?: React.ReactNode
@@ -185,7 +187,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
   }
 
   return (
-    <aside aria-label={`${LABEL[ch]} suhbati`}
+    <aside aria-label={spec.plain ? 'Xabarlar' : `${LABEL[ch]} suhbati`}
       className="lead-chat-in bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden w-full shrink-0 min-h-[320px]">
       <header className={cn(SPLIT_HEAD_H, 'shrink-0 px-3 border-b border-slate-100 flex items-center gap-2')}>
         {/* Kanal tanlovi: bitta bo'lsa — oddiy sarlavha, ikkita bo'lsa — tab */}
@@ -197,12 +199,17 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
                 onClick={() => setChosen(c.id)} disabled={channels.length === 1}
                 className={cn('min-w-0 flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors',
                   channels.length > 1 && (on ? 'bg-slate-100' : 'opacity-60 hover:opacity-100 hover:bg-slate-50'))}>
-                {c.id === 'instagram' ? <InstagramLogo className="w-8 h-8 shrink-0" /> : <TelegramLogo className="w-8 h-8 shrink-0" />}
-                <span className="min-w-0">
+                {c.plain ? null : c.id === 'instagram' ? <InstagramLogo className="w-8 h-8 shrink-0" /> : <TelegramLogo className="w-8 h-8 shrink-0" />}
+                {c.plain ? (
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900 truncate">{c.plain.title}</span>
+                    {c.plain.sub && <span className="block text-xs text-slate-500 truncate">{c.plain.sub}</span>}
+                  </span>
+                ) : <span className="min-w-0">
                   {/* Tarmoq logodan ma'lum — sarlavhada mijozning o'sha tarmoqdagi ismi (bo'lmasa — tarmoq nomi) */}
                   <span className="block text-sm font-semibold text-slate-900 truncate" title={LABEL[c.id]}>{c.name || LABEL[c.id]}</span>
                   <span className="block text-xs text-slate-500 truncate">{c.handle ? `@${c.handle}` : 'Username kiritilmagan'}</span>
-                </span>
+                </span>}
               </button>
             )
           })}
