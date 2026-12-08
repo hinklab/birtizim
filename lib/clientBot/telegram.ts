@@ -1,15 +1,17 @@
 import 'server-only'
+import { companyServices } from '@/lib/company/integrations'
 
-// Mijozlar boti (@BFxabarchi_bot) uchun Telegram Bot API. Token: CLIENT_BOT_TOKEN.
+// Kompaniyaning Telegram boti (mijozlar boti, Telegram Business, xodimlarga xabar) uchun Bot API.
+// Token — kompaniya Sozlamalar → Tashqi ulanishlar'da ulagan bot (standart kompaniyada bo'lmasa — eski CLIENT_BOT_TOKEN).
 // Xato bo'lsa — asosiy amal to'xtamaydi, faqat serverda xabar qoladi.
 
-export function clientBotToken(): string | null {
-  return process.env.CLIENT_BOT_TOKEN?.trim() || null
+/** Joriy (yoki berilgan) kompaniyaning bot tokeni; ulanmagan bo'lsa — null */
+export async function clientBotToken(companyId?: string | null): Promise<string | null> {
+  return (await companyServices(companyId)).botToken
 }
 
-export async function botCall(method: string, payload: Record<string, unknown>): Promise<any> {
-  const token = clientBotToken()
-  if (!token) return null
+/** Bot API'ni berilgan token bilan chaqirish (bot ulash paytida — token hali saqlanmagan) */
+export async function botCallWith(token: string, method: string, payload: Record<string, unknown>): Promise<any> {
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
@@ -23,6 +25,12 @@ export async function botCall(method: string, payload: Record<string, unknown>):
     console.error(`clientBot ${method}:`, e?.message || e)
     return null
   }
+}
+
+export async function botCall(method: string, payload: Record<string, unknown>): Promise<any> {
+  const token = await clientBotToken()
+  if (!token) return null
+  return botCallWith(token, method, payload)
 }
 
 export function sendText(chatId: number | string, text: string, replyMarkup?: unknown) {
@@ -44,12 +52,13 @@ export const BTN_ORDERS = '📦 Buyurtmalarim'
 export const BTN_CONTACT = '📱 Raqamni yuboriş'
 export const BTN_MANAGER = '💬 Menejer'
 
-/** Menejerning Telegram'i (CLIENT_BOT_MANAGER, standart — @Book_Factory) */
-export function managerUsername(): string {
-  return (process.env.CLIENT_BOT_MANAGER?.trim() || 'Book_Factory').replace(/^@/, '')
+/** Kompaniya menejerining Telegram'i (Sozlamalar → Tashqi ulanishlar); qo'yilmagan bo'lsa — null */
+export async function managerUsername(): Promise<string | null> {
+  return (await companyServices()).manager
 }
-export function managerInlineKeyboard() {
-  return { inline_keyboard: [[{ text: '💬 Menejerga yoziş', url: `https://t.me/${managerUsername()}` }]] }
+export async function managerInlineKeyboard() {
+  const m = await managerUsername()
+  return m ? { inline_keyboard: [[{ text: '💬 Menejerga yoziş', url: `https://t.me/${m}` }]] } : undefined
 }
 
 export const MENU_KEYBOARD = { keyboard: [[{ text: BTN_ORDERS }, { text: BTN_MANAGER }]], resize_keyboard: true, is_persistent: true }

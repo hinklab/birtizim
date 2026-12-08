@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { serviceClient } from '@/lib/storage/access'
 import { getCompanyConfig } from '@/lib/company/configServer'
+import { companyServices } from '@/lib/company/integrations'
 
 export default async function DashboardLayout({
   children,
@@ -19,6 +20,8 @@ export default async function DashboardLayout({
   const { user, employee, role, positionName } = me
   // Kompaniya sozlamasi: yoqilgan bo'limlar, menyu bandlari va qo'shimchalar
   const companyPromise = getCompanyConfig()
+  // ManyChat sahifasi (suhbat havolalari) — kompaniyaning Tashqi ulanishlaridan; maxfiy kalitlar brauzerga chiqmaydi
+  const manychatPromise = companyServices().then((s) => s.manychatPage).catch(() => null)
 
   const cookieStore = cookies()
   const sidebarOpenCookie = cookieStore.get('sidebar_open')
@@ -60,7 +63,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <DashboardShell user={sidebarUser} company={await companyPromise} initialOpen={initialOpen}>
+    <DashboardShell user={sidebarUser} company={await companyPromise} manychatPage={await manychatPromise} initialOpen={initialOpen}>
       {children}
     </DashboardShell>
   )

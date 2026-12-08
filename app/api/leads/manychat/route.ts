@@ -2,7 +2,7 @@ import { companyBySecret } from '@/lib/company/integrations'
 import { runAsCompany } from '@/lib/storage/access'
 import { NextResponse, type NextRequest } from 'next/server'
 import { afterResponse } from '@/lib/server/afterResponse'
-import { IG_MEDIA_URL, WORKER_REPLY_URL, botPaused, fetchIgMedia, parseContact, recordMessages } from '@/lib/crm/manychat'
+import { IG_MEDIA_URL, aiBot, botPaused, fetchIgMedia, parseContact, recordMessages } from '@/lib/crm/manychat'
 import { saveChatMedia, transcribeBlob } from '@/lib/crm/media'
 import type { ChatMessage } from '@/lib/crm/telegramBusiness'
 
@@ -16,7 +16,8 @@ export const maxDuration = 25
  *   1) so'rov (Full Contact Data, `x-bot-secret`) — Worker'ga O'ZGARIŞSIZ uzatiladi, javobi ({ reply, ... }) ManyChat'ga qaytadi;
  *   2) menejer CRM'dan yozgan bo'lsa (leads.bot_paused_until) — Worker chaqirilmaydi, { reply: "" } (bot jim);
  *   3) javobdan keyin (fonda) mijoz xabari va bot javobi CRM suhbatiga yoziladi.
- * Kalit: `x-bot-secret` = MANYCHAT_BOT_SECRET (Worker'ning BOT_SECRET'i bilan bir xil — ManyChat'da shu kalit allaqachon bor).
+ * Kalit: `x-bot-secret` = kompaniyaning ManyChat kaliti (Sozlamalar → Tashqi ulanishlar) yoki eski MANYCHAT_BOT_SECRET.
+ * AI bot manzili va kaliti — kompaniya sozlamasidan (aiBot); ulanmagan bo'lsa bot javob bermaydi, xabarlar yoziladi.
  * Bu yerda biror narsa sinsa ham bot ishlashda davom etishi kerak: yozish xatolari javobga ta'sir qilmaydi.
  */
 /** Kalit qaysi kompaniyaniki (kompaniyaning ManyChat kaliti yoki eski MANYCHAT_BOT_SECRET); mos kelmasa — null */
@@ -78,12 +79,19 @@ async function relay(req: NextRequest) {
     return NextResponse.json({ reply: '' })
   }
 
-  // Worker'ga o'zgarişsiz
+  // Kompaniyada AI bot ulanmagan — avtomatik javob yo'q, xabar baribir CRM'ga yoziladi
+  const bot = await aiBot()
+  if (!bot) {
+    await afterResponse('manychat-nobot', record(clientMsg ? [clientMsg] : []))
+    return NextResponse.json({ reply: '' })
+  }
+
+  // AI botga o'zgarişsiz (kaliti — kompaniya sozlamasidagi; qo'yilmagan bo'lsa — ManyChat yuborgani)
   let res: Response
   try {
-    res = await fetch(WORKER_REPLY_URL, {
+    res = await fetch(bot.replyUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-bot-secret': req.headers.get('x-bot-secret') || '' },
+      headers: { 'Content-Type': 'application/json', 'x-bot-secret': bot.secret || req.headers.get('x-bot-secret') || '' },
       body: raw,
       signal: AbortSignal.timeout(voice ? 12_000 : 14_000),
     })

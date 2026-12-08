@@ -1,7 +1,7 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import type { ChatMessage } from '@/lib/crm/telegramBusiness'
-import { WORKER_REPLY_URL, botPaused, recordMessages, sendInstagramText } from '@/lib/crm/manychat'
+import { aiBot, botPaused, recordMessages, sendInstagramText } from '@/lib/crm/manychat'
 
 // Instagram: jim qolgan mijozga BITTA eslatma (L23, 2026-12-01, egasi: "talab bor taklif yo'q").
 // Mijoz raqam/Telegram qoldirmagan, oxirgi so'z botda, ~1 soat javob yo'q → Worker /followup suhbatga mos matn yozadi
@@ -55,9 +55,11 @@ export async function followupCandidates(now = Date.now()): Promise<FollowupCand
 
 /** Worker'dan eslatma matni. dry — Worker tarixiga yozmaydi */
 async function workerFollowup(contactId: string, dry: boolean): Promise<{ reply: string; skip?: string }> {
-  const r = await fetch(WORKER_REPLY_URL.replace(/\/reply$/, '/followup'), {
+  const bot = await aiBot()
+  if (!bot) return { reply: '', skip: 'AI bot ulanmagan' }
+  const r = await fetch(bot.followupUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-bot-secret': process.env.MANYCHAT_BOT_SECRET?.trim() || '' },
+    headers: { 'Content-Type': 'application/json', 'x-bot-secret': bot.secret || '' },
     body: JSON.stringify({ contact_id: contactId, dry }),
     signal: AbortSignal.timeout(14_000),
   })

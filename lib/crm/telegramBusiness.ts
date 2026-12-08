@@ -56,7 +56,7 @@ async function getConnection(id: string): Promise<Conn | null> {
 
 /** Telegram faylini yuklab olish (Bot API: getFile → file/bot<token>/<path>; 20 MB gacha) */
 async function downloadTelegramFile(fileId: string): Promise<{ blob: Blob; type: string } | null> {
-  const token = clientBotToken()
+  const token = await clientBotToken()
   if (!token) return null
   const res = await botCall('getFile', { file_id: fileId })
   const path = res?.result?.file_path

@@ -1,7 +1,8 @@
 'use client'
 
-// Sozlamalar → CRM → "Tashqi ulanishlar": kompaniyaning lid ko'prigi va ManyChat kalitlari.
-// Kalit kelgan so'rov shu kompaniyaga yoziladi (lib/company/integrations.ts). Yangi kalit faqat bir marta to'liq ko'rinadi.
+// Sozlamalar → CRM → "Tashqi ulanishlar": kompaniyaning Telegram boti, menejeri, ManyChat va AI boti (admin qo'yadi),
+// hamda kiruvchi kalitlar (lid ko'prigi, ManyChat). Kalit kelgan so'rov shu kompaniyaga yoziladi (lib/company/integrations.ts).
+// Yangi kiruvchi kalit faqat bir marta to'liq ko'rinadi; admin qo'ygan maxfiy kalit — faqat oxirgi 4 belgisi.
 
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy, Loader2 } from 'lucide-react'
@@ -18,13 +19,40 @@ const ROWS: { kind: Kind; title: string; about: string; path: string; header: st
   { kind: 'manychat', title: 'ManyChat', about: 'ManyChat External Request şu manzilga yuboriladi.', path: '/api/leads/manychat', header: 'x-bot-secret: <kalit>', show: () => hasFeature('crm_manychat') },
 ]
 
+type Field = 'tg_manager' | 'manychat_api_key' | 'manychat_page' | 'ai_bot_url' | 'ai_bot_secret'
+type Services = {
+  tg_bot: { username: string | null } | null
+  tg_manager: string | null
+  manychat_api_key: string | null
+  manychat_page: string | null
+  ai_bot_url: string | null
+  ai_bot_secret: string | null
+}
+type State = { keys: Record<Kind, string | null>; services: Services; inherited: Record<'tg_bot' | Field, boolean> }
+
+/** Kompaniya xizmatlari: admin qiymatni qo'yadi. secret — saqlangach faqat oxirgi 4 belgi ko'rinadi */
+const FIELD_ROWS: { field: Field; title: string; about: string; placeholder: string; secret?: boolean; show: () => boolean }[] = [
+  { field: 'tg_manager', title: 'Menejer Telegram’i', about: 'Bot mijozga «Menejerga yoziş» tugmasida şu Telegram’ni beradi.', placeholder: '@username', show: () => true },
+  { field: 'manychat_api_key', title: 'ManyChat API kaliti', about: 'CRM’dan Instagram’ga javob yoziş uçun. ManyChat → Settings → API.', placeholder: 'API kaliti', secret: true, show: () => hasFeature('crm_manychat') },
+  { field: 'manychat_page', title: 'ManyChat sahifasi', about: 'Lid kartasidan ManyChat suhbatini oçiş uçun. ManyChat manzilidagi fb… raqami.', placeholder: 'fb1234567890', show: () => hasFeature('crm_manychat') },
+  { field: 'ai_bot_url', title: 'AI bot manzili', about: 'Instagram’ga avtomatik javob beradigan bot. Sayt mijoz xabarini şu manzilga uzatadi.', placeholder: 'https://…/reply', show: () => hasFeature('crm_manychat') },
+  { field: 'ai_bot_secret', title: 'AI bot kaliti', about: 'AI bot sörovni şu kalit bilan tanib oladi (x-bot-secret).', placeholder: 'Kalit', secret: true, show: () => hasFeature('crm_manychat') },
+]
+
+const input = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none'
+const btn = 'h-10 shrink-0 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-1.5'
+const INHERITED = 'Hozir umumiy (eski) sozlama işlayapti'
+
 export function IntegrationsPanel() {
-  const [keys, setKeys] = useState<Record<Kind, string | null> | null>(null)
+  const [state, setState] = useState<State | null>(null)
+  const keys = state?.keys ?? null
   const [loadErr, setLoadErr] = useState('')
-  const [busy, setBusy] = useState<Kind | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
   const [fresh, setFresh] = useState<{ kind: Kind; key: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const [err, setErr] = useState('')
+  const [draft, setDraft] = useState<Partial<Record<Field | 'token', string>>>({})
+  const [saved, setSaved] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoadErr('')
@@ -32,10 +60,21 @@ export function IntegrationsPanel() {
       const r = await fetch('/api/company/integrations', { cache: 'no-store' })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
-      setKeys(j.keys)
+      setState(j)
     } catch (e: any) { setLoadErr(e?.message || 'Yuklanmadi') }
   }, [])
   useEffect(() => { void load() }, [load])
+
+  async function post(tag: string, body: Record<string, unknown>): Promise<any | null> {
+    setBusy(tag); setErr(''); setCopied(false); setSaved(null)
+    try {
+      const r = await fetch('/api/company/integrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+      setState(j)
+      return j
+    } catch (e: any) { setErr(e?.message || 'Saqlanmadi'); return null } finally { setBusy(null) }
+  }
 
   async function act(kind: Kind, action: 'create' | 'remove') {
     if (keys?.[kind] && !(await confirmDialog({
@@ -43,26 +82,103 @@ export function IntegrationsPanel() {
       message: 'Eski kalit darhol işlamay qoladi — bot yoki ManyChat sozlamasida ham almaştirish kerak.',
       confirmLabel: action === 'remove' ? 'Öçiriş' : 'Yangi kalit', tone: 'warning',
     }))) return
-    setBusy(kind); setErr(''); setCopied(false)
-    try {
-      const r = await fetch('/api/company/integrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, action }) })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
-      setKeys(j.keys)
-      setFresh(j.key ? { kind, key: j.key } : null)
-    } catch (e: any) { setErr(e?.message || 'Saqlanmadi') } finally { setBusy(null) }
+    const j = await post(kind, { kind, action })
+    if (j) setFresh(j.key ? { kind, key: j.key } : null)
+  }
+
+  async function setField(field: Field, value: string) {
+    const j = await post(field, { action: 'set', field, value })
+    if (j) { setDraft((d) => ({ ...d, [field]: '' })); setSaved(field) }
+  }
+
+  async function connectBot() {
+    const token = (draft.token || '').trim()
+    if (!token) return
+    if (state?.services.tg_bot && !(await confirmDialog({
+      title: 'Bot almaştirilsinmi?', message: 'Hozirgi bot uzilib, yangisi ulanadi.', confirmLabel: 'Almaştiriş', tone: 'warning',
+    }))) return
+    const j = await post('bot', { action: 'bot_connect', token })
+    if (j) { setDraft((d) => ({ ...d, token: '' })); setSaved('bot') }
+  }
+
+  async function disconnectBot() {
+    if (!(await confirmDialog({
+      title: 'Bot uzilsinmi?', message: 'Mijozlarga buyurtma xabarlari va xodimlarga CRM xabarlari to‘xtaydi. Bot Telegram’da qoladi — keyin qayta ulaş mumkin.',
+      confirmLabel: 'Uziş', tone: 'warning',
+    }))) return
+    await post('bot', { action: 'bot_disconnect' })
   }
 
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const bot = state?.services.tg_bot
 
   return (
     <section aria-labelledby="crm-integrations" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
       <h2 id="crm-integrations" className="text-lg font-bold tracking-tight text-slate-900">Taşqi ulanişlar</h2>
-      <p className="mt-1 text-sm text-slate-600">Bot va ManyChat şu kalitlar bilan kompaniyangizga lid yuboradi. Kalit faqat yaratilganda bir marta körinadi.</p>
+      <p className="mt-1 text-sm text-slate-600">Kompaniyangizning Telegram boti, Instagram va lid manbalari. Kalitlar saqlangaç qayta körsatilmaydi.</p>
       {loadErr && <LoadError className="mt-4" message={loadErr} onRetry={load} />}
       {!keys && !loadErr && <p className="mt-4 text-sm text-slate-500">Yuklanmoqda…</p>}
+
+      {state && (
+        <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
+          <li className="py-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[15px] font-bold text-slate-900">Telegram bot</p>
+                <p className="mt-0.5 text-sm text-slate-600">Mijozlarga buyurtma holati, xodimlarga CRM xabarlari va Telegram Business yozişmasi. Tokenni @BotFather beradi.</p>
+                {!bot && state.inherited.tg_bot && <p className="mt-1 text-xs text-amber-700">{INHERITED}</p>}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={cn('text-sm', bot ? 'font-semibold text-slate-800' : 'text-slate-400')}>{bot ? `@${bot.username || 'bot'} ulangan` : 'Ulanmagan'}</span>
+                {bot && <button type="button" disabled={busy !== null} onClick={() => void disconnectBot()}
+                  className="h-9 rounded-lg px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Uziş</button>}
+              </div>
+            </div>
+            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void connectBot() }}>
+              <input type="password" autoComplete="off" value={draft.token || ''} onChange={(e) => setDraft((d) => ({ ...d, token: e.target.value }))}
+                placeholder={bot ? 'Boşqa bot tokeni' : 'Bot tokeni (123456:ABC…)'} aria-label="Telegram bot tokeni" className={input} />
+              <button type="submit" disabled={busy !== null || !(draft.token || '').trim()} className={btn}>
+                {busy === 'bot' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{bot ? 'Almaştiriş' : 'Ulaş'}
+              </button>
+            </form>
+            {saved === 'bot' && bot && <p role="status" className="mt-2 text-sm text-emerald-700">@{bot.username} ulandi: Telegram xabarlari endi şu saytga keladi.</p>}
+          </li>
+
+          {FIELD_ROWS.filter((r) => r.show()).map((r) => {
+            const cur = state.services[r.field]
+            const value = draft[r.field] ?? ''
+            return (
+              <li key={r.field} className="py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-bold text-slate-900">{r.title}</p>
+                    <p className="mt-0.5 text-sm text-slate-600">{r.about}</p>
+                    {!cur && state.inherited[r.field] && <p className="mt-1 text-xs text-amber-700">{INHERITED}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={cn('max-w-[16rem] truncate text-sm tabular-nums', cur ? 'font-semibold text-slate-800' : 'text-slate-400')}>
+                      {cur ? (r.secret ? `Kalit ${cur}` : r.field === 'tg_manager' ? `@${cur}` : cur) : "Qöyilmagan"}
+                    </span>
+                    {cur && <button type="button" disabled={busy !== null} onClick={() => void setField(r.field, '')}
+                      className="h-9 rounded-lg px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Öçiriş</button>}
+                  </div>
+                </div>
+                <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void setField(r.field, value) }}>
+                  <input type={r.secret ? 'password' : 'text'} autoComplete="off" value={value} onChange={(e) => setDraft((d) => ({ ...d, [r.field]: e.target.value }))}
+                    placeholder={r.placeholder} aria-label={r.title} className={input} />
+                  <button type="submit" disabled={busy !== null || !value.trim()} className={btn}>
+                    {busy === r.field && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{cur ? 'Almaştiriş' : 'Saqlaş'}
+                  </button>
+                </form>
+                {saved === r.field && <p role="status" className="mt-2 text-sm text-emerald-700">Saqlandi</p>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
       {keys && (
-        <ul className="mt-4 divide-y divide-slate-100 border-y border-slate-100">
+        <ul className="divide-y divide-slate-100 border-y border-slate-100">
           {ROWS.filter((r) => r.show()).map((r) => (
             <li key={r.kind} className="py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">

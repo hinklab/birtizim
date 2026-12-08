@@ -2,8 +2,9 @@ import 'server-only'
 import { randomBytes } from 'node:crypto'
 import { serviceClient } from '@/lib/storage/access'
 import { esc, sendText } from '@/lib/clientBot/telegram'
+import { companyServices } from '@/lib/company/integrations'
 
-// CRM nazorati, 5-bosqiç (docs/REJA-CRM-nazorat.md): xodimlarga Telegram (@BFxabarchi_bot) orqali xabar.
+// CRM nazorati, 5-bosqiç (docs/REJA-CRM-nazorat.md): xodimlarga kompaniyaning Telegram boti orqali xabar.
 // Saytdagi bildirişnoma (user_notifications) bilan bir vaqtda — CRM bildirişnomalari (kind 'lead': yangi lid, mijoz yozdi,
 // eslatma, kechikiş, jarima) Telegram'i ulangan xodimga ham boradi. Ulaş — bir martalik kod (employee_telegram).
 
@@ -42,7 +43,8 @@ export async function pushTelegram(rows: NotificationRow[]) {
 
 /** Saytda "Telegram'ni ulash": bir martalik kod va bot havolasi */
 export async function createLinkCode(employeeId: string): Promise<{ url: string; code: string } | { error: string }> {
-  const bot = process.env.CLIENT_BOT_USERNAME?.trim().replace(/^@/, '') || 'BFxabarchi_bot'
+  const bot = (await companyServices()).botUsername
+  if (!bot) return { error: "Kompaniyaning Telegram boti ulanmagan (admin: Sozlamalar → Tashqi ulanişlar)" }
   const code = randomBytes(12).toString('hex')
   const { error } = await serviceClient().from('employee_telegram').upsert({
     employee_id: employeeId, link_code: code, code_expires: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(), updated_at: new Date().toISOString(),

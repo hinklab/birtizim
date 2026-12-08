@@ -1,5 +1,6 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
+import { companyServices } from '@/lib/company/integrations'
 import { appendMessage, type ChatMessage } from '@/lib/crm/telegramBusiness'
 import { likeExact, notifyLead, shouldNotifyInbound } from '@/lib/crm/leads'
 
@@ -9,8 +10,23 @@ import { likeExact, notifyLead, shouldNotifyInbound } from '@/lib/crm/leads'
 // sayt uni o'zgarishsiz Worker'ga uzatadi, mijoz xabari va bot javobini yozib boradi. Menejer CRM'dan yozgan bo'lsa —
 // bot shu mijozga vaqtincha jim (leads.bot_paused_until), Worker chaqirilmaydi.
 
-/** Worker manzili (ManyChat oqimida avval turgan) */
-export const WORKER_REPLY_URL = process.env.MANYCHAT_WORKER_URL?.trim() || 'https://book-factory-bot.book-factory-bot.workers.dev/reply'
+/**
+ * Kompaniyaning AI boti (Sozlamalar → Tashqi ulanishlar): javob manzili (…/reply) va kaliti (x-bot-secret).
+ * Ulanmagan bo'lsa — null: xabarlar yozib boriladi, avtomatik javob bo'lmaydi
+ */
+export async function aiBot(): Promise<{ replyUrl: string; followupUrl: string; secret: string | null } | null> {
+  const s = await companyServices()
+  const url = s.aiBotUrl?.replace(/\/+$/, '')
+  if (!url) return null
+  const base = url.replace(/\/(reply|followup)$/, '')
+  return { replyUrl: `${base}/reply`, followupUrl: `${base}/followup`, secret: s.aiBotSecret }
+}
+
+/** Kompaniyaning ManyChat API kaliti; yo'q bo'lsa — null */
+async function manychatKey(): Promise<string | null> {
+  return (await companyServices()).manychatApiKey
+}
+const NO_KEY = "ManyChat API kaliti qo'yilmagan (admin: Sozlamalar → Tashqi ulanişlar)"
 /** Menejer yozgandan keyin bot qancha jim turadi */
 export const BOT_PAUSE_HOURS = 12
 
@@ -121,8 +137,8 @@ export async function linkManychatManually(leadId: string, input: string): Promi
   const raw = String(input || '').trim()
   const id = raw.match(/\/chat\/(\d{5,})/)?.[1] || (/^\d{5,}$/.test(raw) ? raw : null)
   if (!id) return "ManyChat suhbati manzilini qo'ying (app.manychat.com/…/chat/…) yoki kontakt raqamini"
-  const key = process.env.MANYCHAT_API_KEY?.trim()
-  if (!key) return 'ManyChat API kaliti sozlanmagan (MANYCHAT_API_KEY)'
+  const key = await manychatKey()
+  if (!key) return NO_KEY
   let info: any = null
   try {
     const r = await fetch(`https://api.manychat.com/fb/subscriber/getInfo?subscriber_id=${id}`, {
@@ -178,8 +194,8 @@ export async function botPaused(contactId: string): Promise<boolean> {
 
 /** CRM'dan Instagram'ga yozish (ManyChat API sendContent). Xato bo'lsa — matn */
 export async function sendInstagramText(contactId: string, text: string): Promise<string | null> {
-  const key = process.env.MANYCHAT_API_KEY?.trim()
-  if (!key) return 'ManyChat API kaliti sozlanmagan (MANYCHAT_API_KEY)'
+  const key = await manychatKey()
+  if (!key) return NO_KEY
   try {
     const r = await fetch('https://api.manychat.com/fb/sending/sendContent', {
       method: 'POST',

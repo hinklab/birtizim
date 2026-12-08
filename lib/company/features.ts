@@ -74,5 +74,10 @@ export function setCompanyFeatures(list: readonly string[]) {
 /** Joriy kompaniyada qo'shimcha yoqilganmi. Chizish yoki hisoblash paytida chaqiriladi (modul yuklanganda emas) */
 export const hasFeature = (f: CompanyFeature): boolean => current.has(f)
 
-/** Kompaniyaning ManyChat sahifasi (masalan "fb1234567890") — `crm_manychat` qo'shimchasi uchun */
-export const MANYCHAT_PAGE = (process.env.NEXT_PUBLIC_MANYCHAT_PAGE || '').trim()
+// Kompaniyaning ManyChat sahifasi (masalan "fb1234567890") — `crm_manychat` qo'shimchasi uchun. Sozlamalar → Tashqi
+// ulanishlar'da qo'yiladi; brauzerda sahifa ochilganda dashboard-shell qo'yadi
+let page = ''
+export function setManychatPage(p: string | null | undefined) {
+  page = (p || '').trim()
+}
+export const manychatPage = (): string => page

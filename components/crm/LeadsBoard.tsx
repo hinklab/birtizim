@@ -16,7 +16,7 @@ import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
 import { LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
-import { MANYCHAT_PAGE, hasFeature } from '@/lib/company/features'
+import { hasFeature, manychatPage } from '@/lib/company/features'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -882,7 +882,7 @@ const Column = memo(function Column({ colId, label, stage, leads, today, now, ar
  * mijozning username'ini ManyChat'ga bermaydi) — ManyChat'dagi shu mijoz bilan suhbat (yozishma, ovoz, rasm)
  */
 const instagramLink = (l: Lead) => (l.instagram ? `https://instagram.com/${l.instagram}`
-  : hasFeature('crm_manychat') && MANYCHAT_PAGE && l.manychat_contact_id ? `https://app.manychat.com/${MANYCHAT_PAGE}/chat/${l.manychat_contact_id}` : null)
+  : hasFeature('crm_manychat') && manychatPage() && l.manychat_contact_id ? `https://app.manychat.com/${manychatPage()}/chat/${l.manychat_contact_id}` : null)
 function contactActions(l: Lead) {
   return {
     tel: l.phone ? `tel:${l.phone}` : null,
@@ -1262,14 +1262,14 @@ export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }
         id: c, name: l.ig_name, handle: l.instagram,
         openHref: instagramLink(l), openTitle: l.instagram ? undefined : "ManyChat'dagi suhbatni oçiş (Instagram username yo'q)",
         canWrite: Boolean(l.manychat_contact_id),
-        cantWriteNote: l.manychat_contact_id ? undefined : !(hasFeature('crm_manychat') && MANYCHAT_PAGE) ? (
+        cantWriteNote: l.manychat_contact_id ? undefined : !(hasFeature('crm_manychat') && manychatPage()) ? (
           l.instagram
             ? "Instagram hali saytga ulanmagan. Javobni Instagram'ning özida yozing — yuqoridagi «Oçiş» tugmasi mijoz profilini oçadi."
             : "Instagram hali saytga ulanmagan va bu lidning username'i yöq. Lid kartasiga username qöşing."
         ) : (
           <span className="block space-y-2">
             <span className="block">
-              Bu lidning Instagram suhbati saytga hali boğlanmagan. <a href={`https://app.manychat.com/${MANYCHAT_PAGE}/chat`} target="_blank" rel="noreferrer" className="font-medium text-pink-700 hover:underline">ManyChat</a>'da
+              Bu lidning Instagram suhbati saytga hali boğlanmagan. <a href={`https://app.manychat.com/${manychatPage()}/chat`} target="_blank" rel="noreferrer" className="font-medium text-pink-700 hover:underline">ManyChat</a>'da
               shu mijoz suhbatini oching va manzilini shu yerga qöying — keyin yozişma va javob yoziş şu yerda.
             </span>
             <span className="flex items-center gap-2">

@@ -1,18 +1,102 @@
 import 'server-only'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { systemClient } from '@/lib/storage/access'
+import { requestCompanyId, systemClient } from '@/lib/storage/access'
 import { BIRTIZIM_COMPANY_ID } from '@/lib/company/tenant'
 
 // Tashqi ulanishlar (foydalanuvchisiz so'rovlar: lid ko'prigi, ManyChat, Telegram bot, cron) — qaysi kompaniyaniki.
 //
-// Har kompaniyaning o'z kalitlari: crm_settings, kalit 'integrations' → { ingest, ingest_uv, manychat } (admin Sozlamalarda
-// yaratadi — app/api/company/integrations). Kelgan kalit qaysi kompaniyanikiga mos kelsa — so'rov o'sha kompaniya nomidan
-// ishlaydi (runAsCompany). Eski kalitlar (Vercel o'zgaruvchilari: LEADS_INGEST_SECRET ...) — INTEGRATIONS_COMPANY
-// kompaniyasiniki (kod; bo'lmasa birtizim).
+// Har kompaniyaning o'z ulanishlari: crm_settings, kalit 'integrations' (faqat server o'qiydi — xodimlarga yopiq):
+//   kiruvchi kalitlar (tizim yaratadi): ingest, ingest_uv, manychat;
+//   kompaniya xizmatlari (admin qo'yadi): Telegram bot, menejer, ManyChat API, AI bot — IntegrationConfig.
+// Kelgan kalit qaysi kompaniyanikiga mos kelsa — so'rov o'sha kompaniya nomidan ishlaydi (runAsCompany).
+// Eski kalitlar (Vercel o'zgaruvchilari: LEADS_INGEST_SECRET, CLIENT_BOT_TOKEN ...) — INTEGRATIONS_COMPANY kompaniyasiniki
+// (kod; bo'lmasa birtizim) va faqat o'sha kompaniyada o'z sozlamasi bo'lmasa ishlatiladi.
 
 export const INTEGRATION_KINDS = ['ingest', 'ingest_uv', 'manychat'] as const
 export type IntegrationKind = (typeof INTEGRATION_KINDS)[number]
 export type IntegrationKeys = Partial<Record<IntegrationKind, string>>
+
+/** Kompaniya xizmatlari (admin Sozlamalarda qo'yadi). Maxfiylari brauzerga faqat oxirgi 4 belgi bo'lib chiqadi */
+export type IntegrationConfig = IntegrationKeys & {
+  /** Telegram bot (mijozlar boti, Telegram Business, xodimlarga xabar) */
+  tg_bot_token?: string
+  tg_bot_username?: string
+  /** Telegram webhook'ga qo'shib yuboradigan kalit — so'rov qaysi kompaniya botidan kelganini bildiradi */
+  tg_webhook_secret?: string
+  /** "Menejer" tugmasi ochadigan Telegram (username, @siz) */
+  tg_manager?: string
+  /** ManyChat API kaliti — CRM'dan Instagram'ga yozish */
+  manychat_api_key?: string
+  /** ManyChat sahifa id'si (masalan fb1234567890) — suhbat havolalari */
+  manychat_page?: string
+  /** AI bot: Instagram'ga avtomatik javob (ManyChat → sayt → AI bot /reply) va eslatma (/followup) */
+  ai_bot_url?: string
+  ai_bot_secret?: string
+}
+
+/** Kompaniyaning hozir ishlaydigan xizmatlari (o'z sozlamasi, bo'lmasa — standart kompaniyada eski Vercel o'zgaruvchilari) */
+export type Services = {
+  companyId: string
+  botToken: string | null
+  botUsername: string | null
+  manager: string | null
+  manychatApiKey: string | null
+  manychatPage: string | null
+  aiBotUrl: string | null
+  aiBotSecret: string | null
+}
+
+const CACHE_MS = 30_000
+const cfgCache = new Map<string, { at: number; v: IntegrationConfig }>()
+
+/** Kompaniyaning ulanishlar yozuvi (30 s keshlanadi). companyId berilmasa — joriy so'rov kompaniyasi */
+export async function integrationConfig(companyId?: string | null): Promise<IntegrationConfig> {
+  const id = companyId || requestCompanyId() || (await defaultIntegrationCompany())
+  const hit = cfgCache.get(id)
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.v
+  const { data, error } = await systemClient().from('crm_settings').select('value').eq('company_id', id).eq('key', 'integrations').maybeSingle()
+  if (error) console.error('integrations:', error.message)
+  const v = ((data as { value?: IntegrationConfig } | null)?.value) || {}
+  cfgCache.set(id, { at: Date.now(), v })
+  return v
+}
+
+export function forgetIntegrationConfig(companyId: string) {
+  cfgCache.delete(companyId)
+}
+
+const env = (name: string) => process.env[name]?.trim() || null
+
+/** Joriy (yoki berilgan) kompaniyaning ishlaydigan xizmatlari */
+export async function companyServices(companyId?: string | null): Promise<Services> {
+  const id = companyId || requestCompanyId() || (await defaultIntegrationCompany())
+  const c = await integrationConfig(id)
+  // Eski Vercel o'zgaruvchilari — faqat standart kompaniyaga va faqat o'z sozlamasi bo'lmagan xizmatga
+  const legacy = id === (await defaultIntegrationCompany())
+  const pick = (own: string | undefined, envName: string) => own?.trim() || (legacy ? env(envName) : null)
+  const botToken = pick(c.tg_bot_token, 'CLIENT_BOT_TOKEN')
+  return {
+    companyId: id,
+    botToken,
+    botUsername: c.tg_bot_token ? c.tg_bot_username || null : (legacy ? env('CLIENT_BOT_USERNAME')?.replace(/^@/, '') || null : null),
+    manager: (pick(c.tg_manager, 'CLIENT_BOT_MANAGER') || '').replace(/^@/, '') || null,
+    manychatApiKey: pick(c.manychat_api_key, 'MANYCHAT_API_KEY'),
+    manychatPage: pick(c.manychat_page, 'NEXT_PUBLIC_MANYCHAT_PAGE'),
+    aiBotUrl: pick(c.ai_bot_url, 'MANYCHAT_WORKER_URL'),
+    aiBotSecret: pick(c.ai_bot_secret, 'MANYCHAT_BOT_SECRET'),
+  }
+}
+
+/** Telegram webhook kaliti qaysi kompaniya botiniki (mos kelmasa — null) */
+export async function companyByBotSecret(got: string): Promise<string | null> {
+  if (!got) return null
+  const { data, error } = await systemClient().from('crm_settings').select('company_id, value').eq('key', 'integrations')
+  if (error) { console.error('integrations:', error.message); return null }
+  for (const row of (data || []) as { company_id: string; value: IntegrationConfig | null }[]) {
+    if (same(got, row.value?.tg_webhook_secret)) return row.company_id
+  }
+  return null
+}
 
 const ENV_SECRET: Record<IntegrationKind, string | undefined> = {
   ingest: process.env.LEADS_INGEST_SECRET,
@@ -38,8 +122,13 @@ export async function companyIdBySlug(slug: string | undefined | null): Promise<
 }
 
 /** Eski (Vercel o'zgaruvchisidagi) kalitlar va Telegram bot qaysi kompaniyaniki: INTEGRATIONS_COMPANY yoki birtizim */
+let defaultCache: { at: number; id: string } | null = null
 export async function defaultIntegrationCompany(): Promise<string> {
-  return (await companyIdBySlug(process.env.INTEGRATIONS_COMPANY)) || BIRTIZIM_COMPANY_ID
+  if (!process.env.INTEGRATIONS_COMPANY?.trim()) return BIRTIZIM_COMPANY_ID
+  if (defaultCache && Date.now() - defaultCache.at < 5 * 60_000) return defaultCache.id
+  const id = (await companyIdBySlug(process.env.INTEGRATIONS_COMPANY)) || BIRTIZIM_COMPANY_ID
+  defaultCache = { at: Date.now(), id }
+  return id
 }
 
 /** Kelgan kalit qaysi kompaniyaniki (mos kelmasa — null) */

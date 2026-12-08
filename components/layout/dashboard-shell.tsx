@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, createContext, useContext } from 'rea
 import { usePathname, useRouter } from 'next/navigation'
 import { DEFAULT_COMPANY_CONFIG, type CompanyConfig } from '@/lib/company/config'
 import { CompanyConfigContext } from '@/lib/company/context'
-import { setCompanyFeatures } from '@/lib/company/features'
+import { setCompanyFeatures, setManychatPage } from '@/lib/company/features'
 import { blockedRedirect } from '@/lib/modules'
 import { Sidebar } from '@/components/layout/sidebar'
 import { TabHotkeys } from '@/components/layout/TabHotkeys'
@@ -33,13 +33,16 @@ export function useDashboardUser() {
 interface DashboardShellProps {
   user: ProfileUser
   company?: CompanyConfig
+  /** Kompaniyaning ManyChat sahifasi (Tashqi ulanishlar) */
+  manychatPage?: string | null
   initialOpen?: boolean
   children: React.ReactNode
 }
 
-export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, initialOpen = true, children }: DashboardShellProps) {
+export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manychatPage, initialOpen = true, children }: DashboardShellProps) {
   // Qo'shimchalar — sahifalar chizilishidan oldin (hasFeature() shu ro'yxatga qaraydi)
   setCompanyFeatures(company.features)
+  setManychatPage(manychatPage)
   // Admin o'chirgan bo'lim yoki bandning manzili to'g'ridan ochilsa — ochiq sahifaga qaytariladi
   const pathname = usePathname()
   const router = useRouter()

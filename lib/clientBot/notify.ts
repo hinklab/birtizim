@@ -14,7 +14,7 @@ export const CLIENT_ORDER_SELECT =
   'quantity, deadline, created_at, order_items(name, quantity)'
 
 export async function notifyClient(orderId: string): Promise<void> {
-  if (!clientBotToken()) return
+  if (!(await clientBotToken())) return
   try {
     const db = serviceClient()
     const { data } = await db.from('orders').select(CLIENT_ORDER_SELECT).eq('id', orderId).maybeSingle()

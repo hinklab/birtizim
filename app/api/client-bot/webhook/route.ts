@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { runAsCompany, serviceClient } from '@/lib/storage/access'
-import { companyOfTelegramUpdate } from '@/lib/company/integrations'
+import { requestCompanyId, runAsCompany, serviceClient, systemClient } from '@/lib/storage/access'
+import { companyByBotSecret, companyOfTelegramUpdate } from '@/lib/company/integrations'
 import { formatUzPhone } from '@/lib/phone'
 import { BTN_MANAGER, BTN_ORDERS, CONTACT_KEYBOARD, MENU_KEYBOARD, esc, managerInlineKeyboard, managerUsername, sendText } from '@/lib/clientBot/telegram'
 import { CLIENT_ORDER_SELECT, findClientsByPhone } from '@/lib/clientBot/notify'
@@ -8,7 +8,7 @@ import { orderCardHtml, statusKey, type ClientOrder } from '@/lib/clientBot/stat
 import { handleBusinessMessage, saveConnection } from '@/lib/crm/telegramBusiness'
 import { STAFF_START_PREFIX, linkByCode, unlinkChat } from '@/lib/crm/staffTelegram'
 
-// Mijozlar boti (@BFxabarchi_bot) webhook'i.
+// Kompaniya Telegram botining webhook'i (bot Sozlamalar → Tashqi ulanishlar'da ulanadi).
 //  /start            → raqamni yuboriş tugmasi (yoki bog'langan bo'lsa — menyu)
 //  kontakt           → faqat O'Z raqami (contact.user_id = from.id) → bazadagi mijoz(lar)ga bog'lanadi
 //  📦 Buyurtmalarim  → faol buyurtmalar + oxirgi 14 kunda topşirilganlar, batafsil holati bilan
@@ -24,14 +24,17 @@ const RECENT_DAYS = 14
 const MAX_ORDERS = 15
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.CLIENT_BOT_WEBHOOK_SECRET
-  if (!secret || req.headers.get('x-telegram-bot-api-secret-token') !== secret) {
+  const got = req.headers.get('x-telegram-bot-api-secret-token') || ''
+  // Kompaniya o'z botini Sozlamalarda ulagan bo'lsa — webhook kaliti uning boti ekanini bildiradi (hamma yangilanish o'shaniki).
+  // Eski umumiy bot (CLIENT_BOT_WEBHOOK_SECRET) — yangilanish ichidan topiladi (xodim kodi, Business ulanishi, bog'langan mijoz)
+  const own = await companyByBotSecret(got)
+  const legacy = process.env.CLIENT_BOT_WEBHOOK_SECRET
+  if (!own && !(legacy && got === legacy)) {
     return NextResponse.json({ ok: false }, { status: 401 })
   }
   const update = await req.json().catch(() => null)
   try {
-    // Yangilanish qaysi kompaniyaniki (xodim kodi, Business ulanishi, bog'langan mijoz) — o'sha kompaniya nomidan ishlanadi
-    const companyId = await companyOfTelegramUpdate(update, STAFF_START_PREFIX)
+    const companyId = own || (await companyOfTelegramUpdate(update, STAFF_START_PREFIX))
     await runAsCompany(companyId, async () => {
       // Telegram Business (CRM yozishmasi, L23): kompaniya akkauntining chatlari — mijozlar boti menyusiga aloqasi yo'q
       if (update?.business_connection) await saveConnection(update.business_connection)
@@ -60,7 +63,8 @@ async function handle(update: any) {
   if (msg.contact) return linkContact(chatId, msg)
 
   if (text === BTN_MANAGER || text === '/menejer') {
-    await sendText(chatId, `Savollar bo'yiça menejerimizga yozing: @${esc(managerUsername())}`, managerInlineKeyboard())
+    const m = await managerUsername()
+    await sendText(chatId, m ? `Savollar bo'yiça menejerimizga yozing: @${esc(m)}` : 'Savollar bo\'yiça menejerimiz tez orada bog\'lanadi.', await managerInlineKeyboard())
     return
   }
 
@@ -77,7 +81,7 @@ async function handle(update: any) {
   if (!clientIds.length) {
     await sendText(
       chatId,
-      '👋 Assalomu alaykum! <b>BookFactory</b> botiga xuş kelibsiz.\n\n' +
+      `👋 Assalomu alaykum! <b>${esc(await companyName())}</b> botiga xuş kelibsiz.\n\n` +
         'Buyurtmangiz qaysi jarayonda ekanini ko\'riş uçun pastdagi <b>«📱 Raqamni yuboriş»</b> tugmasini bosing. ' +
         'Buyurtma bergan telefon raqamingiz bo\'yiça buyurtmalaringizni topamiz.',
       CONTACT_KEYBOARD
@@ -91,6 +95,14 @@ async function handle(update: any) {
   await sendText(chatId, 'Buyurtmalaringiz holatini ko\'riş uçun <b>«📦 Buyurtmalarim»</b> tugmasini bosing.\nHolat o\'zgarganda o\'zimiz xabar beramiz.', MENU_KEYBOARD)
 }
 
+/** Joriy kompaniya nomi (salomlashuv uchun) */
+async function companyName(): Promise<string> {
+  const id = requestCompanyId()
+  if (!id) return 'Kompaniya'
+  const { data } = await systemClient().from('companies').select('name').eq('id', id).maybeSingle()
+  return (data as { name?: string } | null)?.name?.trim() || 'Kompaniya'
+}
+
 async function linkContact(chatId: number, msg: any) {
   const contact = msg.contact
   // Faqat o'z raqami: boşqa odamning kontaktini yuborib, uning buyurtmalarini ko'rib bo'lmaydi
@@ -100,12 +112,13 @@ async function linkContact(chatId: number, msg: any) {
   }
   const matches = await findClientsByPhone(contact.phone_number || '')
   if (!matches.length) {
+    const m = await managerUsername()
     await sendText(
       chatId,
       `Afsuski, ${esc(formatUzPhone(contact.phone_number || '') || contact.phone_number)} raqami bizning mijozlar ro'yxatida topilmadi.\n\n` +
-        `Buyurtma boşqa raqamdan berilgan bo'lsa — menejerimizga yozing: @${esc(managerUsername())}. ` +
+        `Buyurtma boşqa raqamdan berilgan bo'lsa — menejerimizga yozing${m ? `: @${esc(m)}` : ''}. ` +
         'U raqamingizni qo\'şib qo\'yadi, keyin /start bosing.',
-      managerInlineKeyboard()
+      await managerInlineKeyboard()
     )
     return
   }
