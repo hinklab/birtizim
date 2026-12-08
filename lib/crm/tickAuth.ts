@@ -1,6 +1,6 @@
 import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
-import { serviceClient } from '@/lib/storage/access'
+import { systemClient } from '@/lib/storage/access'
 
 /**
  * pg_cron çaqiruvlari kaliti (/api/crm/tick, /api/crm/ig-followup): (1) Vercel'dagi CRM_TICK_SECRET yoki
@@ -15,7 +15,7 @@ export async function cronAuthorized(authorization: string | null): Promise<bool
     const a = Buffer.from(got), b = Buffer.from(secret)
     if (a.length === b.length && timingSafeEqual(a, b)) return true
   }
-  const { data, error } = await serviceClient().rpc('crm_tick_secret_matches', { p: got })
+  const { data, error } = await systemClient().rpc('crm_tick_secret_matches', { p: got })
   if (error) console.error('crm tick secret:', error.message)
   return data === true
 }

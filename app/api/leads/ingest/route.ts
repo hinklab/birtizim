@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { timingSafeEqual } from 'node:crypto'
-import { serviceClient } from '@/lib/storage/access'
+import { runAsCompany, serviceClient } from '@/lib/storage/access'
+import { companyBySecret } from '@/lib/company/integrations'
 import {
   findExistingLead, leadEvent, matchClient, nextAssignee, normalizeHandle, normalizePhone, notifyLead, splitContact,
   type LeadLine,
@@ -25,16 +25,16 @@ export const dynamic = 'force-dynamic'
  * Takroriy lid (o'sha telefon/Telegram/Instagram): yangi karta ochilmaydi — eski karta tarixi bilan
  * "Yangi so'rov"ga qaytadi ("qayta yozdi"). Jarayondagi (buyurtmasi bor) lid joyida qoladi, faqat belgi oladi.
  */
-/** Kalit qaysi liniyaniki: zavod (LEADS_INGEST_SECRET) yoki UV (LEADS_INGEST_SECRET_UV); mos kelmasa — null */
-function authorizedLine(req: NextRequest): LeadLine | null {
+/**
+ * Kalit qaysi kompaniya va liniyaniki: kompaniyaning lid kaliti (Sozlamalar → Tashqi ulanishlar) yoki eski LEADS_INGEST_SECRET —
+ * zavod liniyasi; UV kaliti (LEADS_INGEST_SECRET_UV) — UV liniyasi. Mos kelmasa — null
+ */
+async function authorized(req: NextRequest): Promise<{ companyId: string; line: LeadLine } | null> {
   const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.headers.get('x-leads-secret') || ''
-  const same = (secret: string | undefined) => {
-    if (!secret) return false
-    const a = Buffer.from(got), b = Buffer.from(secret)
-    return a.length === b.length && timingSafeEqual(a, b)
-  }
-  if (same(process.env.LEADS_INGEST_SECRET)) return 'factory'
-  if (same(process.env.LEADS_INGEST_SECRET_UV)) return 'uv'
+  const factory = await companyBySecret('ingest', got)
+  if (factory) return { companyId: factory, line: 'factory' }
+  const uv = await companyBySecret('ingest_uv', got)
+  if (uv) return { companyId: uv, line: 'uv' }
   return null
 }
 
@@ -44,8 +44,13 @@ const text = (v: unknown, max = 2000) => {
 }
 
 export async function POST(req: NextRequest) {
-  const line = authorizedLine(req)
-  if (!line) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const auth = await authorized(req)
+  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Lid kalit egasi bo'lgan kompaniyaga yoziladi (boshqa kompaniyaning lidlari bilan aralashmaydi)
+  return runAsCompany(auth.companyId, () => ingest(req, auth.line))
+}
+
+async function ingest(req: NextRequest, line: LeadLine) {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'JSON kerak' }, { status: 400 })
 

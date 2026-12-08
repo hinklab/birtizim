@@ -1,3 +1,5 @@
+import { runAsCompany, systemClient } from '@/lib/storage/access'
+import { normalizeCompanyConfig } from '@/lib/company/config'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor } from '@/lib/storage/access'
 import { seesAllLeads } from '@/lib/crm/leads'
@@ -24,7 +26,14 @@ export async function POST(req: NextRequest) {
   const now = Date.now()
   if (!followupHours(now)) return NextResponse.json({ ok: true, skipped: 'tun' })
   try {
-    const results = await runFollowups({ now })
+    // Har kompaniya alohida — faqat Instagram (ManyChat) qo'shimchasi yoqilganlari
+    const { data: companies } = await systemClient().from('companies').select('id, slug').eq('status', 'active')
+    const results: Awaited<ReturnType<typeof runFollowups>> = []
+    for (const c of (companies || []) as { id: string; slug: string }[]) {
+      const { data: cfg } = await systemClient().from('crm_settings').select('value').eq('company_id', c.id).eq('key', 'company').maybeSingle()
+      if (!normalizeCompanyConfig((cfg as { value?: unknown } | null)?.value).features.includes('crm_manychat')) continue
+      results.push(...await runAsCompany(c.id, () => runFollowups({ now })))
+    }
     return NextResponse.json({ ok: true, sent: results.filter((r) => r.sent).length, results })
   } catch (e: any) {
     console.error('ig followup:', e?.message || e)

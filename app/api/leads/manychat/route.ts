@@ -1,5 +1,6 @@
+import { companyBySecret } from '@/lib/company/integrations'
+import { runAsCompany } from '@/lib/storage/access'
 import { NextResponse, type NextRequest } from 'next/server'
-import { timingSafeEqual } from 'node:crypto'
 import { afterResponse } from '@/lib/server/afterResponse'
 import { IG_MEDIA_URL, WORKER_REPLY_URL, botPaused, fetchIgMedia, parseContact, recordMessages } from '@/lib/crm/manychat'
 import { saveChatMedia, transcribeBlob } from '@/lib/crm/media'
@@ -18,15 +19,18 @@ export const maxDuration = 25
  * Kalit: `x-bot-secret` = MANYCHAT_BOT_SECRET (Worker'ning BOT_SECRET'i bilan bir xil — ManyChat'da shu kalit allaqachon bor).
  * Bu yerda biror narsa sinsa ham bot ishlashda davom etishi kerak: yozish xatolari javobga ta'sir qilmaydi.
  */
-function authorized(req: NextRequest) {
-  const secret = process.env.MANYCHAT_BOT_SECRET?.trim()
-  if (!secret) return false
-  const a = Buffer.from(req.headers.get('x-bot-secret') || ''), b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
+/** Kalit qaysi kompaniyaniki (kompaniyaning ManyChat kaliti yoki eski MANYCHAT_BOT_SECRET); mos kelmasa — null */
+function companyOf(req: NextRequest) {
+  return companyBySecret('manychat', (req.headers.get('x-bot-secret') || '').trim())
 }
 
 export async function POST(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const companyId = await companyOf(req)
+  if (!companyId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  return runAsCompany(companyId, () => relay(req))
+}
+
+async function relay(req: NextRequest) {
   let raw = await req.text()
   let body: any = null
   try { body = JSON.parse(raw) } catch { /* Worker o'zi hal qiladi */ }

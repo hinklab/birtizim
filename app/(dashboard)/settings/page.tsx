@@ -9,6 +9,7 @@ import { KpiPanel } from '@/components/kpi/KpiPanel'
 import { CrmControlPanel } from '@/components/crm/CrmControlPanel'
 import { ReasonsEditor } from '@/components/crm/ReasonsEditor'
 import { StagesEditor } from '@/components/crm/StagesEditor'
+import { IntegrationsPanel } from '@/components/company/IntegrationsPanel'
 import { LeadTimePanel } from '@/components/reports/LeadTimePanel'
 import { PinSettings } from '@/components/auth/PinSettings'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
@@ -187,6 +188,7 @@ export default function SettingsPage() {
           <div className="space-y-6">
             <StagesEditor />
             <ReasonsEditor />
+            <IntegrationsPanel />
             <CrmControlPanel />
           </div>
         )}

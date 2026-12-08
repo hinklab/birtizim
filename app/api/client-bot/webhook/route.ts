@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { serviceClient } from '@/lib/storage/access'
+import { runAsCompany, serviceClient } from '@/lib/storage/access'
+import { companyOfTelegramUpdate } from '@/lib/company/integrations'
 import { formatUzPhone } from '@/lib/phone'
 import { BTN_MANAGER, BTN_ORDERS, CONTACT_KEYBOARD, MENU_KEYBOARD, esc, managerInlineKeyboard, managerUsername, sendText } from '@/lib/clientBot/telegram'
 import { CLIENT_ORDER_SELECT, findClientsByPhone } from '@/lib/clientBot/notify'
@@ -29,10 +30,14 @@ export async function POST(req: NextRequest) {
   }
   const update = await req.json().catch(() => null)
   try {
-    // Telegram Business (CRM yozishmasi, L23): kompaniya akkauntining chatlari — mijozlar boti menyusiga aloqasi yo'q
-    if (update?.business_connection) await saveConnection(update.business_connection)
-    else if (update?.business_message) await handleBusinessMessage(update.business_message)
-    else await handle(update)
+    // Yangilanish qaysi kompaniyaniki (xodim kodi, Business ulanishi, bog'langan mijoz) — o'sha kompaniya nomidan ishlanadi
+    const companyId = await companyOfTelegramUpdate(update, STAFF_START_PREFIX)
+    await runAsCompany(companyId, async () => {
+      // Telegram Business (CRM yozishmasi, L23): kompaniya akkauntining chatlari — mijozlar boti menyusiga aloqasi yo'q
+      if (update?.business_connection) await saveConnection(update.business_connection)
+      else if (update?.business_message) await handleBusinessMessage(update.business_message)
+      else await handle(update)
+    })
   } catch (e: any) {
     console.error('client-bot webhook:', e?.message || e)
   }
