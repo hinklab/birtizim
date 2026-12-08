@@ -31,7 +31,7 @@ import { showToast, showUndoToast } from '@/components/ui/undo-toast'
 import { formatDayTime, formatNumber } from '@/lib/utils/format'
 import {
   AlertTriangle, Archive, CalendarClock, Loader2, MoreVertical, Phone, Plus, RefreshCw,
-  Search, ShieldCheck, UserRound, X, ChevronDown, Download, Upload, } from 'lucide-react'
+  Search, ShieldCheck, UserRound, X, ChevronDown, Download, Upload, SlidersHorizontal, } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -214,6 +214,7 @@ export function LeadsBoard() {
   // Sozlama özgarsa taxta qayta çiziladi (nomlar modul darajasida turadi — lib/crm/stages.ts)
   const [stagesKey, setStagesKey] = useState('')
   const [importing, setImporting] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [managers, setManagers] = useState<Manager[]>([])
   const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'factory' | 'uv'; uv?: boolean }>({ id: null, all: false })
   // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
@@ -545,7 +546,7 @@ export function LeadsBoard() {
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Zavod / UV CRM — admin (2026-12-07). UV lidlari zavod menejerlariga körinmaydi */}
           {CRM_LEGACY_PANELS && isAdminCrm && (
             <div role="radiogroup" aria-label="CRM" className="inline-flex rounded-xl border border-slate-200 bg-white/70 p-0.5">
@@ -595,12 +596,17 @@ export function LeadsBoard() {
       {importing && <LeadImport onClose={() => setImporting(false)} onDone={() => void load()} />}
 
       {/* Filtrlar — bitta shisha panel */}
-      <div className="rounded-xl border border-slate-200 bg-white p-2 flex flex-wrap items-center gap-2">
+      <div data-open={filtersOpen} className="rounded-xl border border-slate-200 bg-white p-2 flex flex-wrap items-center gap-2 max-sm:[&>*]:!min-w-[9rem] max-sm:[&>*]:flex-1 max-sm:[&:not([data-open=true])>*:not(:first-child):not([data-toggle])]:hidden">
         <label className="relative flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Telefon, @username yoki xabar matni"
             aria-label="Qidiriş" className="h-10 w-full pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none" />
         </label>
+        {/* Telefonda filtrlar yiğilgan: bitta tugma bilan oçiladi (aks holda yarim ekranni egallaydi) */}
+        <button type="button" data-toggle="" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}
+          className="sm:hidden !flex-none h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-800 inline-flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4" aria-hidden="true" /> Filtrlar{hasFilters && !q ? ' ●' : ''}
+        </button>
         {isAdminCrm && (
           <SelectMenu value={fManager} onChange={setFManager} ariaLabel="Menejer" className="h-10 min-w-[170px]"
             options={[{ value: '', label: 'Hamma menejerlar' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
@@ -667,6 +673,22 @@ export function LeadsBoard() {
             <div key={s} className={cn('w-[288px] shrink-0 h-[360px] rounded-2xl kanban-glass-col animate-pulse', COLUMN_STYLE[s].tint)} />
           ))}
         </div>
+      ) : leads.length === 0 && !archived && !hasFilters ? (
+        // Hali bitta ham lid yöq (yangi kompaniya) — böş ustunlar örniga birinçi qadam
+        <section aria-labelledby="leads-empty" className="rounded-xl border border-slate-200 bg-white px-6 py-12 sm:px-10 sm:py-16">
+          <h2 id="leads-empty" className="text-2xl font-bold tracking-tight text-slate-900">Hali lid yöq</h2>
+          <p className="mt-2 max-w-xl text-[15px] text-slate-600">
+            Birinçi lidni qölda qöşing yoki mavjud röyxatni Excel fayldan yuklang. Qöşilgan lidlar bosqiçlar böyiça şu yerda körinadi.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <button type="button" onClick={openAdd} className={btnPrimary}><Plus className="w-5 h-5" aria-hidden="true" /> Lid qöşiş</button>
+            {isAdminCrm && (
+              <button type="button" onClick={() => setImporting(true)} className={cn(btnGhost, 'inline-flex items-center gap-2')}>
+                <Upload className="w-4 h-4" aria-hidden="true" /> Excel’dan import
+              </button>
+            )}
+          </div>
+        </section>
       ) : (
         <DndContext key={stagesKey} sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
           <div ref={setBoardEl} style={boardHeight ? { height: boardHeight } : undefined}

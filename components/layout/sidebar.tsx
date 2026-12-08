@@ -245,7 +245,7 @@ export function Sidebar({
         )}>
           {/* Logo — ochiq panelda (oq variant); yig'ilgan panelda joy yo'q, faqat ochish tugmasi */}
           {isOpen ? (
-            <Link href="/" className="min-w-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/60" aria-label="birtizim — barça bölimlar">
+            <Link href="/" className="min-w-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/60 max-lg:ml-14" aria-label="birtizim — barça bölimlar">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/birtizim-logo-white.svg" alt="birtizim" className="h-7 w-auto" />
             </Link>

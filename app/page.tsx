@@ -23,7 +23,7 @@ export default async function HubPage() {
     <div className="hub min-h-screen flex flex-col bg-[#E4E4E2] text-[#373435]">
       <header className="flex items-center justify-between gap-4 bg-white px-5 sm:px-8 h-16 flex-shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/birtizim-logo.svg" alt="birtizim" className="h-7 w-auto" />
+        <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
         <div className="flex items-center gap-1 min-w-0">
           <Link href="/profile" className="min-w-0 truncate rounded-md px-2.5 py-1.5 text-sm font-medium text-[#373435] hover:bg-[#F5F5F4] transition-colors">
             {name}

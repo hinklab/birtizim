@@ -722,3 +722,15 @@ html:not(.dark) .app-glass .border-slate-900 { border-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .lead-held, .lead-shadow { animation: none; }
 }
+
+/* Bosh ekran — qorong'i rejim: to'q fon, och yozuv; kartochka ustiga kelganda och fonga o'tadi (yorug' rejimning teskarisi) */
+html.dark .hub { background: #0b1120 !important; color: #e8edf4; }
+html.dark .hub-grid { background: rgba(148, 163, 184, 0.16); }
+html.dark .hub header { background: #0b1120; }
+html.dark .hub header a { color: #e8edf4; }
+html.dark .hub header a:hover, html.dark .hub header button:hover { background: rgba(148, 163, 184, 0.14); color: #fff; }
+html.dark .hub-logo { filter: invert(1) hue-rotate(180deg); }
+html.dark .hub-card { background: #0b1120 !important; color: #e8edf4; }
+html.dark .hub-card:hover, html.dark .hub-card:focus-visible { background: #e8edf4 !important; color: #373435 !important; }
+html.dark .hub-card:hover :is(span, svg), html.dark .hub-card:focus-visible :is(span, svg) { color: inherit; }
+html.dark .hub-card:hover span span + span, html.dark .hub-card:focus-visible span span + span { color: #5c6b80; }
