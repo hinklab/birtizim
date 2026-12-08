@@ -2,6 +2,9 @@
 
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
+import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
+import { addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, removeGroup, renameColumn, renameGroup, resolveBoard, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
+import { ArrowLeft as IconMoveLeft, ArrowRight as IconMoveRight, EyeOff as IconHide, FolderInput as IconMoveTo, Pencil as IconRename, Plus as IconAdd, RotateCcw as IconReset, Trash2 as IconRemove } from 'lucide-react'
 import { showUndoToast } from '@/components/ui/undo-toast'
 import { OrdersTabSwitcher } from '@/components/layout/tab-switcher'
 import { fileDownloadUrl } from '@/lib/storage/uploadClient'
@@ -350,6 +353,14 @@ function isPrintShadow(c: BoardColumn, o: OrderWithRelations): boolean {
   return (o.tracks_done || []).includes(c.track) && pendingPrintTracks(o as any).length > 0
 }
 const ALL_BOARD_COLUMNS = BOARD_GROUPS.flatMap(g => g.columns)
+/**
+ * Ustun qaysi taxtada va qachon ko'rinadi — koddagi o'z bo'limining qoidasi. Admin ustunni boshqa bo'limga
+ * ko'chirsa ham (lib/mes/boardLayout.ts) qoida ustun bilan birga yuradi.
+ */
+const COLUMN_FLAGS = new Map(BOARD_GROUPS.flatMap(g => g.columns.map(c =>
+  [c.key, { uvOnly: g.uvOnly, factoryOnly: g.factoryOnly, onlyWithHardCover: g.onlyWithHardCover }] as const)))
+/** Ustunning koddagi (standart) bo'limi kaliti — yashirilgan ustun shu bo'limga qaytariladi */
+const COLUMN_HOME = new Map(BOARD_GROUPS.flatMap((g, i) => g.columns.map(c => [c.key, `g${i}`] as const)))
 /**
  * Kartalar joylaşuvining "imzosi": har buyurtma qaysi ustun(lar)da, qaysi mijoz guruhida va qaysi tartibda turadi.
  * Imzo özgarmasa — kartalar joyidan qimirlamagan, FLIP animatsiyasi uçun ölçaş şart emas.
@@ -1832,9 +1843,12 @@ const DroppableColumn = memo(function DroppableColumn({
   limit,
   showAll,
   onArchiveGroup,
+  onHeaderMenu,
 }: {
   column: BoardColumn
   orders: OrderWithRelations[]
+  /** Admin: ustun sarlavhasida o'ng tugma — taxtani tahrirlash menyusi (nom, joy, yashirish) */
+  onHeaderMenu?: (e: React.MouseEvent, columnKey: string) => void
   /** "Tayyor": mijozning barcha kitoblarini bitta tugma bilan arxivga */
   onArchiveGroup?: (orders: OrderWithRelations[]) => void
   /** Bo'sh ustun — tor chiziq (nomi tik yoziladi); karta tashlash mumkin (HOLAT.md I1) */
@@ -1966,6 +1980,7 @@ const DroppableColumn = memo(function DroppableColumn({
         id={`kanban-column-${column.key}`}
         aria-label={`${column.title}: böş`}
         title={`${column.title} — böş`}
+        onContextMenu={onHeaderMenu ? (e) => onHeaderMenu(e, column.key) : undefined}
         className={cn(
           'flex-none w-14 flex flex-col items-center gap-3 py-3',
           col.color,
@@ -1996,7 +2011,8 @@ const DroppableColumn = memo(function DroppableColumn({
       )}
     >
       {/* Sarlavha aylanmaydi — kartalar ostida suriladi, ustun nomi va soni doim ko'rinadi */}
-      <div className="flex justify-between items-center mb-3 pr-1.5 shrink-0">
+      <div className="flex justify-between items-center mb-3 pr-1.5 shrink-0"
+        onContextMenu={onHeaderMenu ? (e) => onHeaderMenu(e, column.key) : undefined}>
         <div className="min-w-0">
           <h3 className={`font-bold text-sm truncate ${col.header}`}>{col.title}</h3>
         </div>
@@ -2794,6 +2810,44 @@ function OrdersPageContent() {
     return () => window.removeEventListener('keydown', onKey)
   }, [canCreateOrders, activeTab, router, boardLine])
   const visibleStages = ROLE_COLUMNS[userRole] || ROLE_COLUMNS.admin
+
+  // ── Taxta ko'rinishi: bo'limlar, ustunlar tartibi, nomlari va yashirilganlar (lib/mes/boardLayout.ts).
+  // Admin bo'lim yoki ustun sarlavhasida sichqonchaning o'ng tugmasi bilan o'zgartiradi; hamma xodim shu ko'rinishni ko'radi.
+  // Avval shu brauzerda saqlangan nusxa qo'yiladi (taxta sakramasin), keyin bazadagisi keladi
+  const [savedLayout, setSavedLayout] = useState<BoardLayout | null>(null)
+  useEffect(() => {
+    try { const c = localStorage.getItem('mes.board'); if (c) setSavedLayout(normalizeBoardLayout(JSON.parse(c))) } catch { /* jim */ }
+    let off = false
+    fetch('/api/mes/board', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (off || !j) return
+      const l = normalizeBoardLayout(j.layout)
+      setSavedLayout(l)
+      try { if (l) localStorage.setItem('mes.board', JSON.stringify(l)); else localStorage.removeItem('mes.board') } catch { /* jim */ }
+    }).catch(() => { /* tarmoq xatosi — standart yoki saqlangan nusxa qoladi */ })
+    return () => { off = true }
+  }, [])
+  const board = useMemo(() => resolveBoard(BOARD_GROUPS, savedLayout), [savedLayout])
+  const saveLayout = useCallback(async (next: BoardLayout | null) => {
+    setSavedLayout(next)
+    try { if (next) localStorage.setItem('mes.board', JSON.stringify(next)); else localStorage.removeItem('mes.board') } catch { /* jim */ }
+    try {
+      const r = await fetch('/api/mes/board', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next ? { layout: next } : { reset: true }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+    } catch (e: any) {
+      void alertDialog({ title: 'Taxta körinişi saqlanmadi', message: e?.message || 'Tarmoq xatosi', tone: 'error' })
+    }
+  }, [])
+  // Oçiq tahrirlaş menyusi: ustun, bölim yoki taxta oxiridagi tugmalar ("add" — yangi bölim, "hidden" — yaşirilgan ustunlar)
+  const [boardMenu, setBoardMenu] = useState<{ at: { x: number; y: number }; column?: string; group?: string; tool?: 'add' | 'hidden' } | null>(null)
+  const openColumnMenu = useCallback((e: React.MouseEvent, key: string) => {
+    e.preventDefault()
+    setBoardMenu({ at: { x: e.clientX, y: e.clientY }, column: key })
+  }, [])
+  const closeBoardMenu = useCallback(() => setBoardMenu(null), [])
 
   // Sichqonça — 8px surilganda sudraladi; planşet/telefon — barmoq 200ms bosib turilsa (oddiy surişda taxta aylanadi)
   const sensors = useSensors(
@@ -3825,11 +3879,20 @@ function OrdersPageContent() {
     !['ready', 'delivered', 'cancelled'].includes(o.stage || '') &&
     (o.order_items || []).some((i) => (i.spec as { coverType?: string } | null)?.coverType === 'hard')
   ), [orders])
-  const visibleGroups = useMemo(() => BOARD_GROUPS
-    .filter(g => !g.onlyWithHardCover || hasHardCover)
-    .filter(g => (boardLine === 'uv' ? !g.factoryOnly : !g.uvOnly))
-    .map(g => ({ ...g, columns: g.columns.filter(c => visibleStages.includes(c.stage)) }))
-    .filter(g => g.columns.length > 0), [visibleStages, hasHardCover, boardLine])
+  const visibleGroups = useMemo(() => board.groups
+    .map(g => ({
+      ...g,
+      // Bölimda umuman ustun yöq (admin yangi qöşgan) — rol yoki yönaliş bo'yiça yaşirilganidan farqi
+      empty: g.columns.length === 0,
+      columns: g.columns.filter(c => {
+        const f = COLUMN_FLAGS.get(c.key)
+        if (f?.onlyWithHardCover && !hasHardCover) return false
+        if (boardLine === 'uv' ? f?.factoryOnly : f?.uvOnly) return false
+        return visibleStages.includes(c.stage)
+      }),
+    }))
+    // Böş bölim faqat adminga körinadi — unga ustun köçiriladi
+    .filter(g => g.columns.length > 0 || (g.empty && isAdminUser)), [board, visibleStages, hasHardCover, boardLine, isAdminUser])
   // Har ustun ro'yxati — tarkibi o'zgarmagan bo'lsa ESKI massiv qoladi, shunda o'sha ustun (memo) qayta chizilmaydi.
   // Sudrashda faqat karta chiqqan va kirgan ustunlar yangilanadi
   const columnListsRef = useRef<Record<string, OrderWithRelations[]>>({})
@@ -4138,22 +4201,126 @@ function OrdersPageContent() {
                   stageHighlight={hoverColumn ? column.key === hoverColumn : Boolean(column.multi ? hoverMultiStage && column.stage === hoverMultiStage : hoverStage && column.stage === hoverStage)}
                   blocked={Boolean(activeOrderForBlock && blockedByCorel(activeOrderForBlock, activeOrderForBlock.stage, column.stage))}
                   preview={preview}
+                  onHeaderMenu={isAdminUser ? openColumnMenu : undefined}
                 />
                 )
               })
               return (
                 <section
-                  key={group.title}
+                  key={group.id}
                   aria-label={group.title}
                   className="shrink-0 min-h-0 flex flex-col rounded-2xl border border-white/60 bg-white/25 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
                 >
-                  <h2 className="px-1.5 pb-2 text-sm font-semibold text-gray-700 shrink-0">{group.title}</h2>
+                  {/* Admin: sarlavhada öng tugma — bölimni tahrirlaş (nom, joy, öçiriş) */}
+                  <h2 className="px-1.5 pb-2 text-sm font-semibold text-gray-700 shrink-0"
+                    title={isAdminUser ? 'Tahrirlaş uçun siçqonçaning öng tugmasini bosing' : undefined}
+                    onContextMenu={isAdminUser ? (e) => { e.preventDefault(); setBoardMenu({ at: { x: e.clientX, y: e.clientY }, group: group.id }) } : undefined}>
+                    {group.title}
+                  </h2>
                   {/* flex-1 + stretch: bo'sh ustun ham pastgacha cho'ziladi (karta tashlash maydoni ham kattalashadi); min-h-0 — ustun ichida aylanadi */}
-                  <div className="flex flex-1 min-h-0 items-stretch gap-2.5">{columns}</div>
+                  {columns.length > 0
+                    ? <div className="flex flex-1 min-h-0 items-stretch gap-2.5">{columns}</div>
+                    : (
+                      <p className="w-44 flex-1 rounded-xl border border-dashed border-slate-300 p-3 text-xs leading-relaxed text-slate-500">
+                        Bu bölimda ustun yöq. Kerakli ustun sarlavhasida öng tugmani bosib, «Boşqa bölimga köçiriş»ni tanlang.
+                      </p>
+                    )}
                 </section>
               )
             })}
+            {/* Admin: taxta oxirida — yangi bölim va yaşirilgan ustunlar */}
+            {isAdminUser && (
+              <div className="shrink-0 flex flex-col items-stretch gap-2 pr-2">
+                <button type="button" disabled={board.layout.groups.length >= MAX_GROUPS}
+                  onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setBoardMenu({ at: { x: r.left, y: r.bottom + 6 }, tool: 'add' }) }}
+                  className="h-10 px-3.5 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-slate-600 hover:bg-white/70 hover:text-slate-900 disabled:opacity-40 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                  <IconAdd className="w-4 h-4" aria-hidden="true" /> Bölim qöşiş
+                </button>
+                {(board.hidden.length > 0 || savedLayout) && (
+                  <button type="button"
+                    onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setBoardMenu({ at: { x: r.left, y: r.bottom + 6 }, tool: 'hidden' }) }}
+                    className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/60 text-sm font-semibold text-slate-600 hover:bg-white hover:text-slate-900 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                    <IconHide className="w-4 h-4" aria-hidden="true" /> {board.hidden.length > 0 ? `Yaşirilgan ustunlar: ${board.hidden.length}` : 'Taxta körinişi'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+          {boardMenu && (() => {
+            const l = board.layout
+            const done = (next: BoardLayout | null) => { void saveLayout(next) }
+            let heading = 'Taxta'
+            let items: BoardMenuItem[] = []
+            let initialView: number | undefined
+            if (boardMenu.column) {
+              const key = boardMenu.column
+              const g = l.groups.find(x => x.columns.includes(key))
+              const col = board.groups.flatMap(x => x.columns).find(c => c.key === key)
+              if (!g || !col) return null
+              const i = g.columns.indexOf(key)
+              const count = (ordersByColumn[key] || []).length
+              heading = `Ustun: ${col.title}`
+              items = [
+                { kind: 'input', label: 'Nomini özgartiriş', icon: IconRename, value: col.title, submitLabel: 'Saqlaş', onSubmit: v => done(renameColumn(l, key, v)) },
+                { kind: 'action', label: 'Çapga suriş', icon: IconMoveLeft, disabled: i === 0, onSelect: () => done(moveColumn(l, key, -1)) },
+                { kind: 'action', label: 'Öngga suriş', icon: IconMoveRight, disabled: i === g.columns.length - 1, onSelect: () => done(moveColumn(l, key, 1)) },
+                { kind: 'sub', label: 'Boşqa bölimga köçiriş', icon: IconMoveTo, items: l.groups.filter(x => x.id !== g.id).map(x => ({ label: x.title, onSelect: () => done(moveColumnTo(l, key, x.id)) })) },
+                { kind: 'sep' },
+                { kind: 'action', label: 'Ustunni yaşiriş', icon: IconHide, danger: true, onSelect: () => {
+                  void (async () => {
+                    if (count > 0 && !(await confirmDialog({
+                      title: `«${col.title}» ustuni yaşirilsinmi?`,
+                      message: `Bu ustunda hozir ${count} ta buyurtma bor. Ustun yaşirilsa ular taxtada körinmay qoladi (öçmaydi). Ustunni taxta oxiridagi «Yaşirilgan ustunlar» orqali qaytarasiz.`,
+                      tone: 'warning', confirmLabel: 'Yaşiriş', cancelLabel: 'Yöq',
+                    }))) return
+                    done(hideColumn(l, key))
+                  })()
+                } },
+              ]
+            } else if (boardMenu.group) {
+              const id = boardMenu.group
+              const i = l.groups.findIndex(x => x.id === id)
+              const g = l.groups[i]
+              if (!g) return null
+              heading = `Bölim: ${g.title}`
+              items = [
+                { kind: 'input', label: 'Nomini özgartiriş', icon: IconRename, value: g.title, submitLabel: 'Saqlaş', onSubmit: v => done(renameGroup(l, id, v)) },
+                { kind: 'action', label: 'Çapga suriş', icon: IconMoveLeft, disabled: i === 0, onSelect: () => done(moveGroup(l, id, -1)) },
+                { kind: 'action', label: 'Öngga suriş', icon: IconMoveRight, disabled: i === l.groups.length - 1, onSelect: () => done(moveGroup(l, id, 1)) },
+                { kind: 'sep' },
+                { kind: 'action', label: 'Bölimni öçiriş', icon: IconRemove, danger: true, disabled: l.groups.length <= 1, onSelect: () => {
+                  void (async () => {
+                    if (g.columns.length > 0 && !(await confirmDialog({
+                      title: `«${g.title}» bölimi öçirilsinmi?`,
+                      message: `Içidagi ${g.columns.length} ta ustun yaşiriladi — ulardagi buyurtmalar taxtada körinmay qoladi (öçmaydi). Ustunlarni «Yaşirilgan ustunlar» orqali boşqa bölimga qaytarasiz.`,
+                      tone: 'warning', confirmLabel: 'Öçiriş', cancelLabel: 'Yöq',
+                    }))) return
+                    done(removeGroup(l, id))
+                  })()
+                } },
+              ]
+            } else if (boardMenu.tool === 'add') {
+              heading = 'Yangi bölim'
+              items = [{ kind: 'input', label: 'Yangi bölim nomi', icon: IconAdd, value: '', placeholder: 'Masalan: Yetkazib beriş', submitLabel: 'Qöşiş', onSubmit: v => done(addGroup(l, v)) }]
+              initialView = 0
+            } else {
+              heading = 'Taxta körinişi'
+              items = [
+                ...board.hidden.map((c): BoardMenuItem => ({
+                  kind: 'action', label: `Qaytariş: ${c.title}`, icon: IconAdd,
+                  onSelect: () => done(moveColumnTo(l, c.key, l.groups.some(x => x.id === COLUMN_HOME.get(c.key)) ? COLUMN_HOME.get(c.key)! : l.groups[l.groups.length - 1].id)),
+                })),
+                ...(board.hidden.length > 0 ? [{ kind: 'sep' } as BoardMenuItem] : []),
+                { kind: 'action', label: 'Standart körinişga qaytariş', icon: IconReset, danger: true, disabled: !savedLayout, onSelect: () => {
+                  void (async () => {
+                    if (!(await confirmDialog({ title: 'Taxta standart körinişga qaytarilsinmi?', message: 'Özgartirilgan nomlar, tartib va qöşilgan bölimlar bekor böladi. Buyurtmalarga taʼsir qilmaydi.', tone: 'warning', confirmLabel: 'Qaytariş', cancelLabel: 'Yöq' }))) return
+                    done(null)
+                  })()
+                } },
+              ]
+            }
+            return <BoardMenu at={boardMenu.at} heading={heading} items={items} initialView={initialView} onClose={closeBoardMenu} />
+          })()}
           <DragOverlay
             dropAnimation={{
               duration: 180,
