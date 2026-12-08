@@ -8,11 +8,10 @@
 
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity, orderSnapshot } from '@/lib/activity/log'
-import { deleteObject } from '@/lib/storage/r2'
 
 /**
  * Buyurtmani butunlay o'chirish (arxivdan). FAQAT admin (Asoschi ham admin ruxsatida).
- * Avval bazadan o'chiriladi (foydalanuvchi uchun shu yetarli), keyin R2'dagi fayllar parallel o'chiriladi.
+ * Bazadan o'chiriladi; R2'dagi fayllar joyida qoladi (pastga qarang).
  */
 export async function deleteOrderAction(orderId: string): Promise<{ success: boolean; error?: string }> {
   try {
@@ -28,7 +27,7 @@ export async function deleteOrderAction(orderId: string): Promise<{ success: boo
     // Tarix uchun nusxa — o'chirilgandan keyin ham raqami, mijozi, kitobi ko'rinadi
     const snap = await orderSnapshot(orderId)
 
-    // Fayllar ro'yxati oldindan olinadi (yozuvlar buyurtma bilan birga cascade o'chadi), R2 obyektlari — oxirida
+    // Fayllar soni Tarix uchun oldindan olinadi (yozuvlar buyurtma bilan birga cascade o'chadi)
     const { data: files } = await db.from('order_files').select('r2_key').eq('order_id', orderId)
 
     // Eski Telegram jadvallaridagi havolalar (tarix sifatida qoladi) buyurtmaga bog'lanib turmasin
@@ -45,7 +44,8 @@ export async function deleteOrderAction(orderId: string): Promise<{ success: boo
       return { success: false, error: delErr.message }
     }
 
-    await Promise.all((files || []).map((f) => (f.r2_key ? deleteObject(f.r2_key).catch(() => {}) : null)))
+    // R2 obyektlari öçirilmaydi: fayllar abadiy saqlanadi (2026-11-23 qarori), ombor esa BookFactory'ning eski sayti bilan
+    // umumiy (2026-12-08) — bu yerda öçirilsa, eski saytdagi fayl ham yöqoladi.
     await logActivity({ actor, action: 'order_delete', orderId, order: snap, details: { files: (files || []).length } })
     return { success: true }
   } catch (err: any) {
