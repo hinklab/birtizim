@@ -44,7 +44,7 @@ import { durationText, leadObligations, obligationState, workDayEnd, type Obliga
 
 type Reason = { id: string; kind: 'thinking' | 'lost'; label: string; sort: number; active: boolean }
 type Manager = { id: string; full_name: string; role: string }
-type Lead = {
+export type Lead = {
   id: string
   /** 'factory' | 'uv' — UV Instagram profilidan kelgan lid (2026-12-07) */
   line?: 'factory' | 'uv' | null
@@ -122,7 +122,7 @@ const tashkentToday = () => tashkentDay(new Date())
 const plusDays = (n: number) => tashkentDay(new Date(Date.now() + n * 86_400_000))
 const fmtPhone = (p: string) => p.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4')
 const fmtDate = (d: string) => d.split('-').reverse().join('.')
-const leadTitle = (l: Lead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || '—')
+export const leadTitle = (l: Lead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || '—')
 /** Sörov qisqaça (L8): "Ertak · A5 · 200 nusxa · ~3 000 000 söm" */
 function requestLine(r: Lead['request']) {
   const parts: string[] = []
@@ -150,7 +150,7 @@ function readAwaiting(): Record<string, number> {
 }
 /** Kompyuterda `tel:` hech narsa qilmaydi — menejer raqamni körib, öz telefonidan qönğiroq qiladi (egasi, 28.11) */
 const isTouchPhone = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-function ago(iso: string, now: number) {
+export function ago(iso: string, now: number) {
   const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000))
   if (m < 1) return 'hozirgina'
   if (m < 60) return `${m} daq.`
@@ -1209,7 +1209,7 @@ function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, f
  * Lid suhbati (L22, egasi 28.11): lid oynasining o'ng yarmida. Kanallar — Instagram va (lid Telegram'da yozişgan
  * bo'lsa yoki Telegram username'i bo'lsa) Telegram. Ma'lumot — `leads.messages`; panel — umumiy ChatPanel.
  */
-function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }) {
+export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }) {
   const all: ChatMsg[] = (l.messages?.length ? l.messages : l.first_message ? [{ text: l.first_message, at: l.created_at }] : []) as ChatMsg[]
   const has = (c: ChatChannel) => all.some((m) => chOf(m) === c)
   // Kanal körinadi: yozişma bor bo'lsa yoki lidda şu kanal username'i bo'lsa (Instagram — manbasi Instagram bo'lsa ham)
