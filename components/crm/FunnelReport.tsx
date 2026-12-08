@@ -74,7 +74,7 @@ export function FunnelReport() {
               {/* Uç asosiy raqam */}
               <dl className="grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-3">
                 <Figure label="Kelgan lidlar" value={String(data.total)} />
-                <Figure label="Yakunlangan savdo" value={money(data.wonSum)} note={`${data.steps[data.steps.length - 1].count} ta lid, ${data.steps[data.steps.length - 1].share}%`} />
+                <Figure label="Yopilgan savdo" value={money(data.wonSum)} note={`${data.steps[data.steps.length - 1].count} ta lid, ${data.steps[data.steps.length - 1].share}%`} />
                 <Figure label="Oçiq lidlar summasi" value={money(data.openSum)} note="taxminiy, lidda körsatilgan summa böyiça" />
               </dl>
 
@@ -182,7 +182,7 @@ function Num({ children }: { children: React.ReactNode }) {
 
 function Breakdown({ rows, first, withFirstContact }: { rows: (FunnelRow | ManagerRow)[]; first: string; withFirstContact?: boolean }) {
   return (
-    <Table head={[first, 'Lidlar', 'Oçiq', 'Yakunlangan', 'Bekor', 'Konversiya', ...(withFirstContact ? ['Birinçi aloqa'] : []), 'Savdo']}>
+    <Table head={[first, 'Lidlar', 'Oçiq', 'Sotildi', 'Bekor', 'Konversiya', ...(withFirstContact ? ['Birinçi aloqa'] : []), 'Savdo']}>
       {rows.map((r) => (
         <tr key={r.name} className="border-t border-slate-200">
           <td className="py-2.5 pr-4 text-slate-900">{r.name}</td>

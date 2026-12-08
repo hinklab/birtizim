@@ -140,6 +140,29 @@ export async function withStageSince<T extends Record<string, any>>(list: T[]): 
   return list.map((l) => (since.has(l.id) ? { ...l, stage_since: since.get(l.id) } : l))
 }
 
+/**
+ * Lidning vazifalari (nazorat: "Jarayon"dagi lidda keyingi qadam bo'lishi kerak — lib/crm/obligations.ts):
+ * `open_task_due` — eng yaqin ochiq vazifa muddati; `task_done_at` — oxirgi bajarilgan vazifa vaqti.
+ * Faqat "Jarayon"dagi faol lidlar uchun so'raladi.
+ */
+export async function withTaskInfo<T extends Record<string, any>>(list: T[]): Promise<(T & { open_task_due?: string | null; task_done_at?: string | null })[]> {
+  const ids = list.filter((l) => !l.archived_at && l.stage === 'in_progress').map((l) => l.id as string)
+  if (!ids.length) return list
+  const db = serviceClient()
+  const open = new Map<string, string>(), done = new Map<string, string>()
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  await Promise.all(chunks.map(async (chunk) => {
+    const { data, error } = await db.from('crm_tasks').select('lead_id, due_at, done_at').in('lead_id', chunk).limit(2000)
+    if (error) { console.error('crm_tasks:', error.message); return }
+    for (const t of (data || []) as { lead_id: string; due_at: string; done_at: string | null }[]) {
+      if (t.done_at) { if (!done.has(t.lead_id) || t.done_at > done.get(t.lead_id)!) done.set(t.lead_id, t.done_at) }
+      else if (!open.has(t.lead_id) || t.due_at < open.get(t.lead_id)!) open.set(t.lead_id, t.due_at)
+    }
+  }))
+  return list.map((l) => (ids.includes(l.id) ? { ...l, open_task_due: open.get(l.id) ?? null, task_done_at: done.get(l.id) ?? null } : l))
+}
+
 /** Bazadagi mijoz: telefon (asosiy yoki qo'shimcha) yoki Telegram bo'yicha */
 export async function matchClient(c: { phone: string | null; telegram: string | null }) {
   const db = serviceClient()

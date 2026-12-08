@@ -5,7 +5,7 @@ import { formatClientLabel } from '@/lib/orders/displayNumber'
 import { appendMessage, linkTelegramChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
 import { BOT_PAUSE_HOURS, linkManychatManually, sendInstagramText } from '@/lib/crm/manychat'
 import {
-  LEAD_STAGES, canAccessLeadLine, canUseLeads, findExistingLead, isUvActor, leadLineFor, withStageSince, leadEvent, matchClient, nextAssignee, normalizeHandle, notifyLead, normalizePhone, seesAllLeads, splitContact,
+  LEAD_STAGES, canAccessLeadLine, canUseLeads, findExistingLead, isUvActor, leadLineFor, withStageSince, withTaskInfo, leadEvent, matchClient, nextAssignee, normalizeHandle, notifyLead, normalizePhone, seesAllLeads, splitContact,
   type LeadStage,
 } from '@/lib/crm/leads'
 import { LEAD_RULES, attemptCounts } from '@/lib/crm/stages'
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
     if (!lead || !canAccessLeadLine(actor!, lead.line ?? 'factory') || (!all && lead.assigned_to && lead.assigned_to !== actor!.employeeId)) {
       return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 })
     }
-    const [named] = await withStageSince(await withNetworkNames([await withClientInfo(lead)]))
+    const [named] = await withTaskInfo(await withStageSince(await withNetworkNames([await withClientInfo(lead)])))
     return NextResponse.json({ lead: named, events: events || [] })
   }
 
@@ -77,9 +77,9 @@ export async function GET(req: NextRequest) {
   }
   const visible = list.filter((l) => !won.includes(l))
   // Uchta qo'shimcha so'rov bir-biriga bog'liq emas — parallel (avval ketma-ket edi: bazaga 3 ta navbatma-navbat murojaat)
-  const [withClients, withNames, withSince] = await Promise.all([withClientInfoMany(visible), withNetworkNames(visible), withStageSince(visible)])
+  const [withClients, withNames, withSince, withTasks] = await Promise.all([withClientInfoMany(visible), withNetworkNames(visible), withStageSince(visible), withTaskInfo(visible)])
   return NextResponse.json({
-    leads: visible.map((_, i) => ({ ...withClients[i], ...withNames[i], ...withSince[i] })),
+    leads: visible.map((_, i) => ({ ...withClients[i], ...withNames[i], ...withSince[i], ...withTasks[i] })),
     reasons: reasons || [],
     stages,
     managers: (managers || []).filter((m: any) => m.role === 'manager' || m.role === 'uv' || seesAllLeads(actor!)),
@@ -378,6 +378,7 @@ export async function POST(req: NextRequest) {
       stage: prevStage, attempts, last_attempt_at: iso(p.last_attempt_at), reason_id: reasonId,
       reason_note: typeof p.reason_note === 'string' ? p.reason_note.slice(0, 1000) : null,
       next_contact_at: date, first_contact_at: iso(p.first_contact_at), updated_at: now,
+      result: prevStage === 'won' ? 'won' : null,
       substage: typeof p.substage === 'string' && p.substage ? p.substage : null,
     }).eq('id', id)
     if (e) return bad(e.message, 500)
@@ -387,9 +388,9 @@ export async function POST(req: NextRequest) {
 
   // ── Arxivga (qölda; asosan "Bekor" lidlar — egasi 28.11: avtomatik arxiv yöq, L13) va arxivdan qaytariş
   if (action === 'archive' || action === 'unarchive') {
-    // Menejer faqat "Bekor" lidni arxivlaydi — ishdagi lidni arxivga yashirib bo'lmaydi (nazorat). Admin — istalganini
-    if (action === 'archive' && lead.stage !== 'lost' && !seesAllLeads(actor!)) {
-      return bad("Arxivga faqat «Bekor» lid ötkaziladi. Avval natijani belgilang", 403)
+    // Menejer faqat yopilgan ("Bekor" yoki "Buyurtma berdi") lidni arxivlaydi — ishdagi lidni arxivga yashirib bo'lmaydi (nazorat). Admin — istalganini
+    if (action === 'archive' && lead.stage !== 'lost' && lead.stage !== 'won' && !seesAllLeads(actor!)) {
+      return bad("Arxivga faqat yopilgan lid ötkaziladi. Avval natijani belgilang", 403)
     }
     const { error: e } = await db.from('leads').update({ archived_at: action === 'archive' ? now : null, updated_at: now }).eq('id', id)
     if (e) return bad(e.message, 500)
@@ -470,7 +471,15 @@ export async function POST(req: NextRequest) {
     const sub = body.substage ? String(body.substage) : null
     const subOk = sub ? (await getStageConfig()).custom.some((c) => c.key === sub && c.base === to) : false
     if (sub && !subOk) return bad('Bosqiç notöğri')
-    const patch: Record<string, unknown> = { stage: to, substage: sub, updated_at: now, first_contact_at: lead.first_contact_at ?? (to !== 'new' ? now : null), ...claim }
+    // "Buyurtma berdi" — sotuv yopildi: result = 'won' (takroriy murojaat yangi lid bo'ladi), summa so'rov tafsilotiga yoziladi.
+    // Boshqa bosqichga qaytsa — result tozalanadi
+    const patch: Record<string, unknown> = { stage: to, substage: sub, result: to === 'won' ? 'won' : null, updated_at: now, first_contact_at: lead.first_contact_at ?? (to !== 'new' ? now : null), ...claim }
+    let amount: number | null = null
+    if (to === 'won' && body.amount !== undefined && body.amount !== null && String(body.amount).trim() !== '') {
+      amount = Math.round(Number(String(body.amount).replace(/[\s,]/g, '')))
+      if (!Number.isFinite(amount) || amount < 0) return bad('Summa notöğri')
+      patch.request = { ...(lead.request || {}), amount: amount || null }
+    }
 
     if (to === 'thinking' || to === 'lost') {
       if (!reasonId || !UUID_RE.test(reasonId)) return bad(to === 'lost' ? 'Bekor sababini tanlang' : 'Sababni tanlang')
@@ -510,8 +519,8 @@ export async function POST(req: NextRequest) {
     if (e) return bad(e.message, 500)
     await leadEvent({
       leadId: id, actorId: me, type: 'stage', fromStage: lead.stage, toStage: to,
-      note: [reasonNote, note].filter(Boolean).join(' — ') || null,
-      details: { reasonId, nextContactAt: patch.next_contact_at ?? null, attempts: patch.attempts ?? null, contacted },
+      note: [amount ? `Summa: ${amount.toLocaleString('ru-RU').replace(/,/g, ' ')} söm` : null, reasonNote, note].filter(Boolean).join(' — ') || null,
+      details: { amount, reasonId, nextContactAt: patch.next_contact_at ?? null, attempts: patch.attempts ?? null, contacted },
     })
     return NextResponse.json({ ok: true })
   }

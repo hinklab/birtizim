@@ -1,6 +1,6 @@
 // CRM bosqichlari — brauzer va server uchun umumiy (server-only emas)
 
-export const LEAD_STAGES = ['new', 'no_answer', 'thinking', 'in_progress', 'lost'] as const
+export const LEAD_STAGES = ['new', 'no_answer', 'thinking', 'in_progress', 'won', 'lost'] as const
 export type LeadStage = (typeof LEAD_STAGES)[number]
 
 /** Standart nomlar. Kompaniya o'z nomlarini qo'yishi mumkin (Sozlamalar → CRM → Bosqichlar) */
@@ -9,6 +9,7 @@ export const DEFAULT_STAGE_LABELS: Record<LeadStage, string> = {
   no_answer: 'Telefonni kötarmadi',
   thinking: 'Öylab köraman',
   in_progress: 'Jarayon',
+  won: 'Buyurtma berdi',
   lost: 'Bekor',
 }
 
@@ -17,7 +18,8 @@ export const STAGE_ROLE: Record<LeadStage, string> = {
   new: 'Yangi kelgan lid — birinçi aloqa kutilmoqda',
   no_answer: 'Boğlanib bölmadi — urinişlar sanaladi',
   thinking: 'Mijoz qaror qilmagan — sabab va qayta aloqa sanasi söraladi',
-  in_progress: 'Kelişildi — buyurtma yoziladi',
+  in_progress: 'Kelişilmoqda — sotuv hali yopilmagan',
+  won: 'Sotuv yopildi — summa söraladi',
   lost: 'Lid yöqoldi — sabab söraladi',
 }
 
@@ -33,7 +35,7 @@ export const MAX_CUSTOM_STAGES = 8
 /** Kompaniyaning bosqich sozlamasi (crm_settings, key 'stages') */
 export interface StageConfig {
   labels: Record<LeadStage, string>
-  /** Asosiy 5 bosqich tartibi (menyular va hisobot uchun) */
+  /** Asosiy bosqichlar tartibi (menyular va hisobot uchun) */
   order: LeadStage[]
   /** Qo'shimcha bosqichlar */
   custom: CustomStage[]
@@ -65,7 +67,13 @@ export function normalizeStageConfig(raw: unknown): StageConfig {
   const given = (Array.isArray(src) ? src : Array.isArray(v.order) ? v.order : []) as unknown[]
   const known = (x: unknown) => isBase(x) || custom.some((c) => c.key === x)
   const columns = Array.from(new Set(given.map(String).filter(known)))
-  for (const k of LEAD_STAGES) if (!columns.includes(k)) columns.push(k)
+  // Yetishmagan asosiy bosqich (masalan eski sozlamada yo'q "Buyurtma berdi") — o'zidan keyingi asosiy bosqich oldiga
+  for (const k of LEAD_STAGES) {
+    if (columns.includes(k)) continue
+    const after = LEAD_STAGES.slice(LEAD_STAGES.indexOf(k) + 1).find((x) => columns.includes(x))
+    if (after) columns.splice(columns.indexOf(after), 0, k)
+    else columns.push(k)
+  }
   // Sozlamada bor, tartibda yo'q qo'shimcha bosqich — o'z asosiy bosqichidan keyin
   for (const c of custom) if (!columns.includes(c.key)) columns.splice(columns.indexOf(c.base) + 1, 0, c.key)
   return { labels, order: columns.filter(isBase), custom, columns }

@@ -14,6 +14,7 @@ import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { moduleReady, takePreload } from '@/lib/moduleTransition'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
+import { LeadTasks } from '@/components/crm/LeadTasks'
 import { CRM_LEGACY_PANELS, LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
@@ -75,6 +76,9 @@ export type Lead = {
   order_id: string | null
   archived_at: string | null
   result: string | null
+  /** Eng yaqin oçiq vazifa muddati va oxirgi bajarilgan vazifa vaqti ("Jarayon"dagi lidlar uçun, server qöşadi) */
+  open_task_due?: string | null
+  task_done_at?: string | null
   /** Telegram Business chati (L23) — bor bo'lsa saytdan yozish mumkin */
   telegram_chat_id?: number | null
   /** ManyChat kontakti (Instagram suhbati, L23) va bot jim turgan vaqt (menejer suhbatni olgan) */
@@ -97,14 +101,16 @@ const COLUMN_STYLE: Record<LeadStage, { tint: string; head: string; dot: string 
   new: { tint: '', head: 'text-slate-900', dot: 'bg-sky-500' },
   no_answer: { tint: '', head: 'text-slate-900', dot: 'bg-amber-500' },
   thinking: { tint: '', head: 'text-slate-900', dot: 'bg-violet-500' },
-  in_progress: { tint: '', head: 'text-slate-900', dot: 'bg-emerald-500' },
+  in_progress: { tint: '', head: 'text-slate-900', dot: 'bg-teal-500' },
+  won: { tint: '', head: 'text-slate-900', dot: 'bg-emerald-600' },
   lost: { tint: '', head: 'text-slate-900', dot: 'bg-slate-400' },
 }
 const EMPTY_HINT: Record<LeadStage, string> = {
-  new: "Instagram'dan kelgan lidlar şu yerga tuşadi",
+  new: "Yangi kelgan lidlar şu yerga tuşadi",
   no_answer: "Javob bermaganlarni şu yerga sudrang",
   thinking: "Öylab körayotganlar — sabab va aloqa sanasi bilan",
-  in_progress: "Rozi bölganlar — buyurtma yozilgan lidlar",
+  in_progress: "Kelişilayotganlar — sotuv hali yopilmagan",
+  won: "Buyurtma berganlar — sotuv yopilganda şu yerga sudrang",
   lost: 'Töğri kelmaganlar — sabab bilan',
 }
 
@@ -124,12 +130,12 @@ const fmtPhone = (p: string) => p.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/,
 const fmtDate = (d: string) => d.split('-').reverse().join('.')
 export const leadTitle = (l: Lead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || '—')
 /** Sörov qisqaça (L8): "Ertak · A5 · 200 nusxa · ~3 000 000 söm" */
-function requestLine(r: Lead['request']) {
+function requestLine(r: Lead['request'], exact = false) {
   const parts: string[] = []
   if (r?.book_type) parts.push(String(r.book_type))
   if (r?.format) parts.push(String(r.format))
   if (r?.copies) parts.push(`${formatNumber(r.copies)} ta`)
-  if (r?.amount) parts.push(`~${formatNumber(r.amount)} söm`)
+  if (r?.amount) parts.push(`${exact ? '' : '~'}${formatNumber(r.amount)} söm`)
   return parts.join(' · ')
 }
 /** Aloqadan keyingi natija tugmalari (L5) — bosqiç bilan bir xil */
@@ -137,6 +143,7 @@ const OUTCOMES: { stage: LeadStage; label: string }[] = [
   { stage: 'no_answer', label: 'Kötarmadi' },
   { stage: 'thinking', label: 'Öylab köradi' },
   { stage: 'in_progress', label: 'Jarayon' },
+  { stage: 'won', label: 'Buyurtma berdi' },
   { stage: 'lost', label: 'Bekor' },
 ]
 /** "Natija kutilmoqda" — aloqa tugmasi bosilgan, lekin natija hali belgilanmagan lidlar (şu kompyuterda, 12 soat) */
@@ -423,7 +430,10 @@ export function LeadsBoard() {
   const doMove = useCallback(async (lead: Lead, to: LeadStage, extra: Record<string, unknown>) => {
     const prev = leadsRef.current
     const counted = to === 'no_answer' && attemptCounts(lead.last_attempt_at)
-    setLeads((ls) => (ls || []).map((l) => (l.id === lead.id ? { ...l, stage: to, substage: (extra.substage as string | undefined) ?? null, attempts: counted ? l.attempts + 1 : l.attempts } : l)))
+    setLeads((ls) => (ls || []).map((l) => (l.id === lead.id ? {
+      ...l, stage: to, substage: (extra.substage as string | undefined) ?? null, attempts: counted ? l.attempts + 1 : l.attempts,
+      result: to === 'won' ? 'won' : null, request: to === 'won' && extra.amount ? { ...l.request, amount: Number(extra.amount) } : l.request,
+    } : l)))
     const err = await api({ action: 'move', id: lead.id, toStage: to, ...extra })
     if (err) { setLeads(prev); void alertDialog({ title: "Köçirib bölmadi", message: err, tone: 'error' }); return false }
     setAwait(lead.id, false)
@@ -446,8 +456,8 @@ export function LeadsBoard() {
       showToast(`Keyingi uriniş ${LEAD_RULES.minAttemptGapHours} soatdan keyin sanaladi (oxirgisi ${stamp(lead.last_attempt_at!)})`)
       return
     }
-    // Sabab/sana kerak bo'lgan bosqiçlar va Jarayon — oyna; qolgani darhol
-    if (to === 'thinking' || to === 'lost' || to === 'in_progress') { setMoving({ lead, to }); return }
+    // Sabab/sana (Öylab köraman, Bekor) yoki summa (Buyurtma berdi) kerak bo'lgan bosqiçlar — oyna; qolgani darhol
+    if (to === 'thinking' || to === 'lost' || to === 'won' || (to === 'in_progress' && CRM_LEGACY_PANELS)) { setMoving({ lead, to }); return }
     void doMove(lead, to, {})
   }, [doMove])
   /** Asosiy bosqiç içida ustundan ustunga (qöşimça bosqiç): darhol körinadi, xato bölsa qaytadi; 10 soniya içida bekor qilinadi */
@@ -988,7 +998,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
     if (menu) { setMenu(null); return }
     const r = menuRef.current?.getBoundingClientRect()
     if (!r) return
-    const H = (LEAD_STAGES.length - (l.stage === 'lost' ? 0 : 1)) * 37 + 10 // menyu balandligi (bandlar soni bo'yiça)
+    const H = (LEAD_STAGES.length - (l.stage === 'lost' || l.stage === 'won' ? 0 : 1)) * 37 + 10 // menyu balandligi (bandlar soni bo'yiça)
     const up = window.innerHeight - r.bottom < H + 12 && r.top > H + 12
     const W = 224
     setMenu({ left: Math.max(8, Math.min(window.innerWidth - W - 8, r.right - W)), top: up ? r.top - 6 : r.bottom + 6, up })
@@ -1028,9 +1038,9 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         {obls.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">{obls.slice(0, 2).map((o) => <ObligationChip key={o.kind} o={o} now={now} />)}</div>
         )}
-        {requestLine(l.request) && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request)}</p>}
+        {requestLine(l.request, l.stage === 'won') && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request, l.stage === 'won')}</p>}
         {l.first_message && <p className="mt-1.5 text-[13px] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
-        {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}, {l.client_orders} ta buyurtma</p>}
+        {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}{CRM_LEGACY_PANELS ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
 
         {l.stage === 'no_answer' && (
           <p className="mt-1.5 text-xs font-medium text-amber-700 tabular-nums">{l.attempts}-uriniş{l.last_attempt_at ? `, ${stamp(l.last_attempt_at)}` : ''}</p>
@@ -1045,7 +1055,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         {l.order && (
           <p className="mt-1.5 text-xs text-slate-700"><span className="font-semibold tabular-nums">{l.order.order_number}</span>: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>
         )}
-        {l.stage === 'in_progress' && !l.order && <p className="mt-1.5 text-xs font-medium text-amber-700">Buyurtma hali yozilmagan</p>}
+        {CRM_LEGACY_PANELS && l.stage === 'in_progress' && !l.order && <p className="mt-1.5 text-xs font-medium text-amber-700">Buyurtma hali yozilmagan</p>}
         {showAssignee && (
           <p className="mt-1.5 text-2xs text-slate-400 inline-flex items-center gap-1"><UserRound className="w-3 h-3" aria-hidden="true" />{l.assignee?.full_name || 'Biriktirilmagan'}</p>
         )}
@@ -1097,8 +1107,8 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
                     <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[s].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[s]}
                   </button>
                 ))}
-                {/* Bekor lid — arxivga faqat qölda (egasi 28.11, L13) */}
-                {l.stage === 'lost' && (
+                {/* Yopilgan lid (Bekor, Buyurtma berdi) — arxivga faqat qölda (egasi 28.11, L13) */}
+                {(l.stage === 'lost' || l.stage === 'won') && (
                   <button role="menuitem" type="button" onClick={() => { setMenu(null); onArchive(l) }}
                     className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">
                     <Archive className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />Arxivga ötkaziş
@@ -1142,8 +1152,8 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
                 <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[s2].dot)} aria-hidden="true" />{LEAD_STAGE_LABELS[s2]} — ötkaziş
               </button>
             ))}
-            {/* Menejer — faqat "Bekor"ni arxivlaydi, öçirmaydi (nazorat); admin (showAssignee) — hammasi */}
-            {!readOnly && (l.stage === 'lost' || showAssignee) && (
+            {/* Menejer — faqat yopilgan lidni arxivlaydi, öçirmaydi (nazorat); admin (showAssignee) — hammasi */}
+            {!readOnly && (l.stage === 'lost' || l.stage === 'won' || showAssignee) && (
               <button role="menuitem" type="button" onClick={() => { setCtx(null); onArchive(l) }} className="w-full flex items-center gap-2 text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50 border-t border-slate-100">
                 <Archive className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />Arxivga ötkaziş
               </button>
@@ -1323,6 +1333,8 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
   const [err, setErr] = useState('')
   // "Dizayn kerak" — lid Jarayon'ga ötgach dizayn sörovi formasi (buyurtmasiz dizayn, A)
   const [designFor, setDesignFor] = useState(false)
+  // "Buyurtma berdi": sotuv summasi (faqat raqamlar) — lidning taxminiy summasidan boşlanadi
+  const [amount, setAmount] = useState(lead.request?.amount ? String(lead.request.amount) : '')
   const needsReason = to === 'thinking' || to === 'lost'
 
   async function submit(extra: Record<string, unknown>, after?: () => void) {
@@ -1365,6 +1377,10 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
               </button>
               )}
             </>
+          ) : to === 'won' ? (
+            <button type="button" disabled={busy} onClick={() => void submit({ note, amount: amount || undefined })} className={btnPrimary}>
+              {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}Sotuvni yopiş
+            </button>
           ) : (
             <button type="button" disabled={busy}
               onClick={() => void submit({ reasonId: reasonId || undefined, reasonNote: note, nextContactAt: to === 'thinking' ? date : undefined })}
@@ -1400,6 +1416,14 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
             </div>
             <DateInput value={date} min={tashkentToday()} onChange={setDate} aria-label="Keyingi aloqa sanasi" className={inputCls} />
           </div>
+        )}
+        {to === 'won' && (
+          <label className="block">
+            <span className="text-sm font-medium text-slate-800">Sotuv summasi, söm <span className="text-slate-400 font-normal">(ixtiyoriy)</span></span>
+            <input value={amount ? formatNumber(Number(amount)) : ''} onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 13))}
+              inputMode="numeric" autoFocus placeholder="Masalan: 1 500 000" className={cn(inputCls, 'tabular-nums')} />
+            <span className="mt-1 block text-xs text-slate-500">Hisobotdagi savdo summasi şundan yiğiladi.</span>
+          </label>
         )}
         {to === 'in_progress' && (
           <p className="text-sm leading-relaxed text-slate-600">
@@ -1495,7 +1519,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
     onChanged(); void loadEvents()
     return true
   }
-  const EVENT_LABEL: Record<string, string> = { created: 'Lid tuşdi', repeat: 'Qayta yozdi', call: 'Aloqa', note: 'Izoh', stage: 'Bosqiç', assign: 'Biriktirildi', order_link: 'Buyurtmaga boğlandi', won: 'Yakunlandi', reminder: 'Eslatma', violation: 'Qoidabuzarlik', penalty_cancel: 'Jarima bekor qilindi' }
+  const EVENT_LABEL: Record<string, string> = { created: 'Lid tuşdi', repeat: 'Qayta yozdi', call: 'Aloqa', note: 'Izoh', stage: 'Bosqiç', assign: 'Biriktirildi', order_link: 'Buyurtmaga boğlandi', won: 'Sotuv yopildi', reminder: 'Eslatma', violation: 'Qoidabuzarlik', penalty_cancel: 'Jarima bekor qilindi' }
   const st = COLUMN_STYLE[l.stage]
 
   return (
@@ -1525,6 +1549,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
               <div className="flex flex-wrap gap-1.5">{obls.map((o) => <ObligationChip key={o.kind} big o={o} now={now} />)}</div>
             </div>
           )}
+          {!l.archived_at && l.stage !== 'lost' && l.stage !== 'won' && <LeadTasks leadId={l.id} onChanged={onChanged} />}
 
           <fieldset className="min-w-0 rounded-lg border border-slate-200 p-4">
             <legend className="px-1.5 text-base font-bold tracking-tight text-slate-900">Kontakt</legend>
@@ -1552,7 +1577,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
 
           {(l.client_label || l.order) && (
             <div className="rounded-lg border border-slate-200 p-4 space-y-1 text-sm">
-              {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>, {l.client_orders} ta buyurtma</p>}
+              {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>{CRM_LEGACY_PANELS ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
               {l.order && <p className="text-slate-700">Buyurtma <b className="tabular-nums">{l.order.order_number}</b>{l.order.order_name ? `, ${l.order.order_name}` : ''}: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>}
             </div>
           )}
@@ -1567,7 +1592,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
                   <span className={cn('w-2 h-2 rounded-full', COLUMN_STYLE[c.base].dot)} aria-hidden="true" />{c.id === columnOfLead(l) ? 'Yangi aloqa sanasi' : c.label}
                 </button>
               ))}
-              {l.stage === 'lost' && !l.archived_at && (
+              {(l.stage === 'lost' || l.stage === 'won') && !l.archived_at && (
                 <button type="button" onClick={() => onArchive(l)}
                   className="h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
                   <Archive className="w-4 h-4" aria-hidden="true" />Arxivga ötkaziş
@@ -1579,7 +1604,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
                   <Users className="w-4 h-4" aria-hidden="true" />Boşqa lid bilan birlaştiriş
                 </button>
               )}
-              {l.archived_at && !l.result && (
+              {l.archived_at && (!l.result || l.stage === 'won') && (
                 <button type="button" onClick={() => onArchive(l, true)}
                   className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
                   <Archive className="w-3.5 h-3.5" aria-hidden="true" />Arxivdan qaytariş

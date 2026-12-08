@@ -3,7 +3,7 @@ import { type LeadStage } from '@/lib/crm/stages'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 
 // Voronka hisoboti: tanlangan davrda KELGAN lidlar bo'yicha — qancha lid keldi, qanchasi bilan bog'lanildi,
-// qanchasi jarayonga o'tdi va qanchasi yakunlandi; manba, menejer va bekor sabablari kesimida.
+// qanchasi jarayonga o'tdi va qanchasi buyurtma berdi (sotuv yopildi); manba, menejer va bekor sabablari kesimida.
 // Hech narsa yozmaydi.
 
 export interface FunnelStep { key: string; label: string; count: number; share: number }
@@ -29,7 +29,7 @@ interface LeadRow {
 }
 
 const amountOf = (l: LeadRow) => Number(l.request?.amount) || 0
-const isWon = (l: LeadRow) => l.result === 'won'
+const isWon = (l: LeadRow) => l.result === 'won' || l.stage === 'won'
 const isLost = (l: LeadRow) => !isWon(l) && l.stage === 'lost'
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0)
 const median = (xs: number[]) => {
@@ -77,7 +77,6 @@ export async function funnelReport(days: number, line: 'factory' | 'uv' = 'facto
   const total = leads.length
   const contacted = leads.filter((l) => l.first_contact_at || isWon(l) || l.stage !== 'new').length
   const progressed = leads.filter((l) => isWon(l) || l.stage === 'in_progress' || l.order_id).length
-  const ordered = leads.filter((l) => isWon(l) || l.order_id).length
   const won = leads.filter(isWon)
   const open = leads.filter((l) => !isWon(l) && !isLost(l))
 
@@ -85,14 +84,13 @@ export async function funnelReport(days: number, line: 'factory' | 'uv' = 'facto
     { key: 'total', label: 'Kelgan lidlar', count: total },
     { key: 'contacted', label: 'Boğlanilgan', count: contacted },
     { key: 'progress', label: 'Jarayonga ötgan', count: progressed },
-    { key: 'ordered', label: 'Buyurtma yozilgan', count: ordered },
-    { key: 'won', label: 'Yakunlangan', count: won.length },
+    { key: 'won', label: stageCfg.labels.won, count: won.length },
   ].map((s) => ({ ...s, share: pct(s.count, total) }))
 
   const stages = stageCfg.order.map((key) => {
     const items = open.filter((l) => l.stage === key)
     return { key, label: stageCfg.labels[key], count: items.length, sum: items.reduce((s, l) => s + amountOf(l), 0) }
-  }).filter((s) => s.key !== 'lost')
+  }).filter((s) => s.key !== 'lost' && s.key !== 'won')
 
   const lostMap = new Map<string, number>()
   for (const l of leads.filter(isLost)) {

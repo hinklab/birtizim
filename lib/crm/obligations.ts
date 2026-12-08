@@ -22,7 +22,7 @@ export const OBLIGATION_RULES = {
   retryMin: 3 * 60,
   /** 3 uriniştan keyin qaror (Bekor / Öylab köraman / boşqa) — 1 ish kuni */
   decideMin: (CRM_WORK.endHour - CRM_WORK.startHour) * 60,
-  /** Jarayon, buyurtma yöq: buyurtma yoziş — 1 ish kuni */
+  /** Jarayon, oçiq vazifa yöq: keyingi qadamni belgilaş (vazifa) yoki natija — 1 ish kuni */
   writeOrderMin: (CRM_WORK.endHour - CRM_WORK.startHour) * 60,
   /** Mijoz yozdi — javob */
   replyMin: 30,
@@ -103,6 +103,10 @@ export type ObligationLead = {
   last_attempt_at?: string | null
   next_contact_at?: string | null
   order_id?: string | null
+  substage?: string | null
+  /** Eng yaqin oçiq vazifa muddati va oxirgi bajarilgan vazifa vaqti (server qöşadi) */
+  open_task_due?: string | null
+  task_done_at?: string | null
   messages?: Msg[] | null
   bot_paused_until?: string | null
   manychat_contact_id?: string | null
@@ -131,9 +135,13 @@ export function leadObligations(l: ObligationLead, now = Date.now()): Obligation
   } else if (l.stage === 'thinking' && l.next_contact_at) {
     const due = workDayEnd(l.next_contact_at)
     out.push({ kind: 'follow_up', label: 'Qayta aloqa', start: due - (CRM_WORK.endHour - CRM_WORK.startHour) * HOUR, due })
-  } else if (l.stage === 'in_progress' && !l.order_id && !(l as { substage?: string | null }).substage) {
-    // Qöşimça bosqiçda (taklif, şartnoma ...) lid ataylab turibdi — "buyurtma yoziş" muddati yurmaydi
-    out.push({ kind: 'write_order', label: 'Buyurtma yoziş', start: since, due: addWorkMinutes(since, OBLIGATION_RULES.writeOrderMin) })
+  } else if (l.stage === 'in_progress' && !l.order_id && !l.substage && !l.open_task_due) {
+    // "Jarayon"dagi lid egasiz qolmasin: keyingi qadam (muddatli vazifa) yoki natija bölişi kerak. Oçiq vazifa bor — majburiyat yöq
+    // (vazifaning öz muddati bor); vazifa bajarilgaç — muddat şundan qayta sanaladi.
+    // Qöşimça bosqiçda (taklif, şartnoma ...) lid ataylab turibdi — muddat yurmaydi.
+    // Tur kaliti 'write_order' (eski nom) — eslatma va jarima yozuvlari şu kalit bilan saqlangan
+    const start = Math.max(since, Number.isFinite(ms(l.task_done_at)) ? ms(l.task_done_at) : 0)
+    out.push({ kind: 'write_order', label: 'Keyingi qadam', start, due: addWorkMinutes(start, OBLIGATION_RULES.writeOrderMin) })
   }
 
   // Mijoz yozdi, javob yöq (oxirgi 24 soat). "Yangi"da — birinçi aloqa majburiyati yetarli.
@@ -177,7 +185,7 @@ export const OBLIGATION_KIND_LABEL: Record<ObligationKind, string> = {
   retry: 'Kötarmadi: keyingi uriniş (3 soat)',
   decide: '3 uriniştan keyin qaror (1 ish kuni)',
   follow_up: 'Öylab köraman: belgilangan kuni aloqa',
-  write_order: 'Jarayon: buyurtma yoziş (1 ish kuni)',
+  write_order: 'Jarayon: keyingi qadam — vazifa yoki natija (1 ish kuni)',
   reply: 'Mijoz yozdi: javob (30 daq.)',
 }
 

@@ -1,6 +1,6 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
-import { leadEvent, withStageSince } from '@/lib/crm/leads'
+import { leadEvent, withStageSince, withTaskInfo } from '@/lib/crm/leads'
 import {
   isWorkDate, leadObligations, reminderTimes, tashkentDateOf, violationAt, workDayEnd, type ObligationKind,
 } from '@/lib/crm/obligations'
@@ -57,7 +57,7 @@ export async function employeesOffOn(day: string): Promise<Set<string>> {
   return new Set(((data || []) as { employee_id: string }[]).map((r) => r.employee_id))
 }
 
-const LEAD_FIELDS = 'id, stage, archived_at, created_at, last_inbound_at, updated_at, attempts, last_attempt_at, next_contact_at, order_id, ' +
+const LEAD_FIELDS = 'id, stage, substage, archived_at, created_at, last_inbound_at, updated_at, attempts, last_attempt_at, next_contact_at, order_id, ' +
   'messages, bot_paused_until, manychat_contact_id, assigned_to, phone, instagram, telegram, contact_raw, assignee:employees!assigned_to(full_name)'
 const fmtPhone = (p: string) => p.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4')
 const som = (n: number) => `${n.toLocaleString('ru-RU').replace(/,/g, ' ')} söm`
@@ -68,7 +68,7 @@ export async function loadControlLeads(): Promise<ControlLead[]> {
   // Faqat zavod lidlari: UV lidlari (2026-12-07) menejerlar nazorati va jarimalariga kirmaydi
   const { data, error } = await serviceClient().from('leads').select(LEAD_FIELDS).eq('line', 'factory').is('archived_at', null).limit(2000)
   if (error) throw new Error(error.message)
-  return withStageSince((data || []) as ControlLead[])
+  return withTaskInfo(await withStageSince((data || []) as ControlLead[]))
 }
 const whoOf = (l: ControlLead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || 'Lid')
 const okey = (leadId: string, kind: string, due: string | number) => `${leadId}|${kind}|${new Date(due).getTime()}`
