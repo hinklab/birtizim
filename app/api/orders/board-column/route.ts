@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
-import { normalizeBoardLayout, placementValue } from '@/lib/mes/boardLayout'
+import { SIMPLE_BOARD_CUSTOM, normalizeBoardLayout, placementValue } from '@/lib/mes/boardLayout'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
+import { hasFeature } from '@/lib/company/features'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +25,11 @@ export async function POST(req: NextRequest) {
   if (column) {
     const { data: cfg } = await db.from('crm_settings').select('value').eq('key', 'mes_board').maybeSingle()
     const layout = normalizeBoardLayout((cfg as { value?: unknown } | null)?.value)
-    if (!layout?.custom.some((c) => c.id === column)) return NextResponse.json({ error: 'Bunday ustun yöq — sahifani yangilang' }, { status: 409 })
+    // Saqlangan ko'rinish yo'q — standart taxta: kitob qo'shimchasi o'chiq kompaniyada oddiy taxtaning ustunlari
+    await syncCompanyFeatures()
+    const known = layout ? layout.custom.some((c) => c.id === column)
+      : !hasFeature('mes_books') && SIMPLE_BOARD_CUSTOM.some((c) => c.id === column)
+    if (!known) return NextResponse.json({ error: 'Bunday ustun yöq — sahifani yangilang' }, { status: 409 })
   }
   const { data: order, error: readErr } = await db.from('orders').select('id, stage').eq('id', orderId).maybeSingle()
   if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })

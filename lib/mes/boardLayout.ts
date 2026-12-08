@@ -185,3 +185,22 @@ export function placementOf(o: { stage?: string | null; board_column?: string | 
   return customIds.has(id) && v.slice(at + 1) === (o.stage || '') ? id : null
 }
 
+// ── Oddiy standart taxta: kitob qo'shimchasi (mes_books) o'chiq kompaniya uchun — bosmaxona ustunlari o'rniga
+//    "Yangi → Ishlanmoqda → Tayyor". Admin uni o'zgartirib saqlagach, saqlangani ishlaydi.
+export const SIMPLE_BOARD_CUSTOM = [{ id: 'c_ishlanmoq', title: 'Ishlanmoqda' }] as const
+
+/** Oddiy standart taxta. `allKeys` — koddagi hamma ustun kalitlari (keraksizlari yashiriladi) */
+export function simpleBoardLayout(allKeys: string[]): BoardLayout {
+  const shown = ['reception', 'ready']
+  return {
+    groups: [
+      { id: 'g0', title: 'Buyurtma', columns: ['reception'] },
+      { id: 'n_jarayon', title: 'Jarayon', columns: SIMPLE_BOARD_CUSTOM.map((c) => c.id) },
+      { id: 'g5', title: 'Tayyor', columns: ['ready'] },
+    ],
+    titles: { reception: 'Yangi' },
+    hidden: allKeys.filter((k) => !shown.includes(k)),
+    custom: SIMPLE_BOARD_CUSTOM.map((c) => ({ ...c })),
+  }
+}
+

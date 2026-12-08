@@ -4,7 +4,7 @@ import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
 import { hasFeature } from '@/lib/company/features'
-import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
+import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, simpleBoardLayout, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
 import { ArrowLeft as IconMoveLeft, ArrowRight as IconMoveRight, EyeOff as IconHide, FolderInput as IconMoveTo, Pencil as IconRename, Plus as IconAdd, RotateCcw as IconReset, Trash2 as IconRemove } from 'lucide-react'
 import { showUndoToast } from '@/components/ui/undo-toast'
 import { OrdersTabSwitcher } from '@/components/layout/tab-switcher'
@@ -2838,7 +2838,13 @@ function OrdersPageContent() {
     }).catch(() => { /* tarmoq xatosi — standart yoki saqlangan nusxa qoladi */ })
     return () => { off = true }
   }, [])
-  const board = useMemo(() => resolveBoard(BOARD_GROUPS, savedLayout, makeCustomColumn), [savedLayout])
+  // Saqlangan ko'rinish bo'lmasa: kitob qo'shimchasi yoqilgan kompaniyada — bosmaxona taxtasi, aks holda oddiy taxta
+  const board = useMemo(() => resolveBoard(BOARD_GROUPS,
+    savedLayout ?? (hasFeature('mes_books') ? null : simpleBoardLayout(ALL_BOARD_COLUMNS.map(c => c.key))), makeCustomColumn), [savedLayout])
+  // Qaytarish mumkin bo'lgan yashirin ustunlar: kitob qo'shimchasi o'chiq kompaniyada bosma va seh ustunlari taklif qilinmaydi
+  // (ular faqat kitob buyurtmasida ishlaydi)
+  const restorable = useMemo(() => (hasFeature('mes_books') ? board.hidden
+    : board.hidden.filter(c => (['reception', 'design', 'design_ready', 'ready'] as OrderStage[]).includes(c.stage))), [board])
   // Erkin ustunlar kalitlari — karta qaysi erkin ustunda turganini aniqlash uchun (sudrash paytida ham eng yangisi)
   const customIds = useMemo(() => new Set(board.layout.custom.map(c => c.id)), [board])
   const customIdsRef = useRef(customIds)
@@ -4320,11 +4326,11 @@ function OrdersPageContent() {
                   className="h-10 px-3.5 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-slate-600 hover:bg-white/70 hover:text-slate-900 disabled:opacity-40 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
                   <IconAdd className="w-4 h-4" aria-hidden="true" /> Bölim qöşiş
                 </button>
-                {(board.hidden.length > 0 || savedLayout) && (
+                {(restorable.length > 0 || savedLayout) && (
                   <button type="button"
                     onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setBoardMenu({ at: { x: r.left, y: r.bottom + 6 }, tool: 'hidden' }) }}
                     className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white/60 text-sm font-semibold text-slate-600 hover:bg-white hover:text-slate-900 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
-                    <IconHide className="w-4 h-4" aria-hidden="true" /> {board.hidden.length > 0 ? `Yaşirilgan ustunlar: ${board.hidden.length}` : 'Taxta körinişi'}
+                    <IconHide className="w-4 h-4" aria-hidden="true" /> {restorable.length > 0 ? `Yaşirilgan ustunlar: ${restorable.length}` : 'Taxta körinişi'}
                   </button>
                 )}
               </div>
@@ -4400,11 +4406,11 @@ function OrdersPageContent() {
             } else {
               heading = 'Taxta körinişi'
               items = [
-                ...board.hidden.map((c): BoardMenuItem => ({
+                ...restorable.map((c): BoardMenuItem => ({
                   kind: 'action', label: `Qaytariş: ${c.title}`, icon: IconAdd,
                   onSelect: () => done(moveColumnTo(l, c.key, l.groups.some(x => x.id === COLUMN_HOME.get(c.key)) ? COLUMN_HOME.get(c.key)! : l.groups[l.groups.length - 1].id)),
                 })),
-                ...(board.hidden.length > 0 ? [{ kind: 'sep' } as BoardMenuItem] : []),
+                ...(restorable.length > 0 ? [{ kind: 'sep' } as BoardMenuItem] : []),
                 { kind: 'action', label: 'Standart körinişga qaytariş', icon: IconReset, danger: true, disabled: !savedLayout, onSelect: () => {
                   void (async () => {
                     if (!(await confirmDialog({ title: 'Taxta standart körinişga qaytarilsinmi?', message: 'Özgartirilgan nomlar, tartib va qöşilgan bölimlar bekor böladi. Buyurtmalarga taʼsir qilmaydi.', tone: 'warning', confirmLabel: 'Qaytariş', cancelLabel: 'Yöq' }))) return
