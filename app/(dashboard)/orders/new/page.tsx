@@ -6,6 +6,7 @@
 // Tanlovga bog'liq maydonlar (Tikiliş, Daftar, muqova fayli) silliq ochiladi.
 // Eski forma: EduSystem\legacy-backup\orders-new\page.tsx.bak
 
+import { hasFeature } from '@/lib/company/features'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -1875,8 +1876,17 @@ function BookOrderForm() {
   const clientParam = useSearchParams().get('client')
   // UV pechat buyurtmasi (egasi, 2026-12-07): kitob emas — mahsulot, soni, narxi, fayl yoki dizayn. ?kind=uv bilan oçiladi
   const kindParam = useSearchParams().get('kind')
-  const [orderKind, setOrderKind] = useState<'book' | 'uv'>(kindParam === 'uv' ? 'uv' : 'book')
+  // Buyurtma turlari — kompaniya qo'shimchalariga qarab (lib/company/features.ts): kitob (mes_books), UV (mes_uv).
+  // Kitob qo'shimchasi yo'q kompaniyada — oddiy buyurtma: mahsulot yoki xizmat, soni, narxi, izoh, fayllar
+  const kinds = [
+    ...(hasFeature('mes_books') ? [['book', 'Kitob']] : [['simple', 'Buyurtma']]),
+    ...(hasFeature('mes_uv') ? [['uv', 'UV pechat']] : []),
+  ] as ['book' | 'simple' | 'uv', string][]
+  const [orderKind, setOrderKind] = useState<'book' | 'simple' | 'uv'>(
+    kinds.some(([k]) => k === kindParam) ? (kindParam as 'book' | 'simple' | 'uv') : kinds[0][0])
   const isUvForm = orderKind === 'uv' && !editId
+  /** Bitta mahsulotli buyurtma (oddiy yoki UV): kitob formasi o'rniga qisqa forma */
+  const isItemForm = (orderKind === 'uv' || orderKind === 'simple') && !editId
   const [uvName, setUvName] = useState('')
   const [uvQty, setUvQty] = useState('')
   const [uvPrice, setUvPrice] = useState('') // jami summa, faqat raqamlar
@@ -2176,10 +2186,10 @@ function BookOrderForm() {
     : (phoneProblem(newClientPhone.trim()) || (newCode.retail ? null : telegramProblem(newTg)) || undefined)
   const deadlineError = !deadline ? 'Kerakli sanani tanlang' : undefined
   const uvQtyNum = Math.max(0, Math.floor(Number(uvQty) || 0))
-  const uvErrors: Record<string, string> = !isUvForm ? {} : Object.fromEntries(Object.entries({
-    uvName: !uvName.trim() ? 'Mahsulot nomini kiriting' : '',
+  const uvErrors: Record<string, string> = !isItemForm ? {} : Object.fromEntries(Object.entries({
+    uvName: !uvName.trim() ? (isUvForm ? 'Mahsulot nomini kiriting' : 'Nimani buyurtma qilişganini yozing') : '',
     uvQty: uvQtyNum < 1 ? 'Sonini kiriting' : uvQtyNum > 20_000 ? '20 000 dan oşmasin' : '',
-    uvFile: uvFileReady && !uvFiles.length ? 'Tayyor faylni yuklang yoki «Dizayn kerak»ni tanlang' : '',
+    uvFile: isUvForm && uvFileReady && !uvFiles.length ? 'Tayyor faylni yuklang yoki «Dizayn kerak»ni tanlang' : '',
   }).filter(([, v]) => v))
   // Har qanday kun (qizil, sariq, yashil) — soat majburiy: yangi buyurtmada ham, tahrirlashda ham
   // (o'tib ketgan eski sana bundan mustasno)
@@ -2267,8 +2277,8 @@ function BookOrderForm() {
   async function uploadFiles(orders: { orderId: string; orderNumber: string; itemId: string | null }[]) {
     const queue: { file: File; kind: UploadKind; orderId: string; itemId: string | null }[] = []
     // UV: fayl tayyor bölsa — bosiladigan fayl (pdf), dizayn kerak bölsa — dizaynerga namuna/logo (design)
-    if (isUvForm && orders[0]) for (const f of uvFiles) queue.push({ file: f, kind: uvFileReady ? 'pdf' : 'design', orderId: orders[0].orderId, itemId: orders[0].itemId })
-    if (!isUvForm) books.forEach((b, i) => {
+    if (isItemForm && orders[0]) for (const f of uvFiles) queue.push({ file: f, kind: isUvForm && !uvFileReady ? 'design' : 'pdf', orderId: orders[0].orderId, itemId: orders[0].itemId })
+    if (!isItemForm) books.forEach((b, i) => {
       const o = orders[i]
       if (!o) return
       if (b.pdfFile && !b.fileReady) queue.push({ file: b.pdfFile, kind: 'pdf', orderId: o.orderId, itemId: o.itemId })
@@ -2371,15 +2381,15 @@ function BookOrderForm() {
     ...(phoneError ? [pickedNoContact ? 'Mijoz telefoni' : 'Yangi mijoz telefoni'] : []),
     ...(deadlineError ? ['Kerakli sana'] : []),
     ...(deadlineTimeError ? ['Soat'] : []),
-    ...(isUvForm ? Object.keys(uvErrors).map((k) => ({ uvName: 'Mahsulot nomi', uvQty: 'Soni', uvFile: 'Fayl' } as Record<string, string>)[k]) : []),
-    ...(isUvForm ? [] : books).flatMap((b, i) => Object.keys(bookErrors(b)).map((k) =>
+    ...(isItemForm ? Object.keys(uvErrors).map((k) => ({ uvName: isUvForm ? 'Mahsulot nomi' : 'Mahsulot yoki xizmat', uvQty: 'Soni', uvFile: 'Fayl' } as Record<string, string>)[k]) : []),
+    ...(isItemForm ? [] : books).flatMap((b, i) => Object.keys(bookErrors(b)).map((k) =>
       `${books.length > 1 ? `${i + 1}-kitob: ` : ''}${FIELD_LABELS[k] || k}`)),
   ]
   async function submit() {
     setSubmitError('')
     // Hammasini tekshiramiz; xato bo'lsa birinchi xatoli joyni ochib ko'rsatamiz
-    const firstBad = isUvForm ? undefined : books.find((b) => Object.keys(bookErrors(b)).length > 0)
-    const uvBad = isUvForm && Object.keys(uvErrors).length > 0
+    const firstBad = isItemForm ? undefined : books.find((b) => Object.keys(bookErrors(b)).length > 0)
+    const uvBad = isItemForm && Object.keys(uvErrors).length > 0
     if (clientError || phoneError || deadlineError || deadlineTimeError || firstBad || uvBad) {
       setShowErrors(true)
       if (firstBad && !(clientError || phoneError || deadlineError || deadlineTimeError)) setOpenKey(firstBad.key)
@@ -2449,8 +2459,9 @@ function BookOrderForm() {
         setNewClientPhone('')
       }
 
-      // ── UV pechat: bitta oddiy buyurtma (kitob emas) — PDF buyurtma yoki Dizayn → UV → Tayyor
-      if (isUvForm) {
+      // ── Bitta mahsulotli buyurtma: UV pechat (PDF buyurtma yoki Dizayn → UV → Tayyor) yoki oddiy buyurtma
+      //    (kitob qo'shimchasi yo'q kompaniya: taxtaning birinchi ustuniga tushadi; bosma qismlari yo'q)
+      if (isItemForm) {
         const total = Math.max(0, Number(uvPrice) || 0)
         const name = uvName.trim()
         const note = uvNote.trim()
@@ -2458,18 +2469,19 @@ function BookOrderForm() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            line: 'uv',
+            ...(isUvForm ? { line: 'uv' } : { tracksExpected: [] }),
             clientId: cid || null,
             leadId: leadId || null,
             deadline: deadline || null,
             deadlineTime: needsTime && isValidTime(deadlineTime) ? deadlineTime : null,
             isUrgent: false,
-            intakeType: uvFileReady ? 'pdf' : 'design',
+            intakeType: isUvForm && !uvFileReady ? 'design' : 'pdf',
             customerSegment: effectiveSegment,
             items: [{ name, quantity: uvQtyNum, unitPrice: uvQtyNum ? Math.round(total / uvQtyNum) : total, totalPrice: total, notes: note || null }],
             totalAmount: total,
             quantity: uvQtyNum,
-            description: [`UV pechat: ${name}, ${uvQtyNum} dona`, note ? `Izoh: ${note}` : ''].filter(Boolean).join(' | '),
+            description: [isUvForm ? `UV pechat: ${name}, ${uvQtyNum} dona` : `${name}, ${uvQtyNum} dona`, note ? `Izoh: ${note}` : ''].filter(Boolean).join(' | '),
+            ...(isUvForm ? {} : { orderName: name }),
           }),
         })
         const json = await res.json().catch(() => ({}))
@@ -2585,12 +2597,12 @@ function BookOrderForm() {
           <p className="text-sm text-slate-500 truncate min-w-0">
             {editing
               ? "Bosqiç özgarmaydi. Narx — yuqoridagi «1 kitob narxi» böyiça. Yangi tanlangan fayllar qöşiladi."
-              : <>{isUvForm ? 'UV pechat buyurtmasi — UV xodimning Kanbaniga tuşadi' : 'Har bir kitob alohida buyurtma bölib oçiladi'}{nextNumber && !created ? ` · keyingi raqam ${nextNumber}` : ''}</>}
+              : <>{isUvForm ? 'UV pechat buyurtmasi — UV xodimning Kanbaniga tuşadi' : isItemForm ? 'Buyurtma taxtaning birinçi ustuniga tuşadi' : 'Har bir kitob alohida buyurtma bölib oçiladi'}{nextNumber && !created ? ` · keyingi raqam ${nextNumber}` : ''}</>}
           </p>
           </div>
-          {!editing && (
+          {!editing && kinds.length > 1 && (
             <div role="radiogroup" aria-label="Buyurtma turi" className="mt-2 inline-flex rounded-lg bg-slate-100 p-0.5">
-              {([['book', 'Kitob'], ['uv', 'UV pechat']] as const).map(([k, label]) => (
+              {kinds.map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={orderKind === k} disabled={Boolean(created)}
                   onClick={() => { setOrderKind(k); setShowErrors(false) }}
                   className={cn('h-8 px-3.5 rounded-md text-sm font-medium transition-colors disabled:opacity-60',
@@ -2600,7 +2612,7 @@ function BookOrderForm() {
               ))}
             </div>
           )}
-          {draftOffer && !editing && !isUvForm && (
+          {draftOffer && !editing && !isItemForm && (
             <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <span>Tugallanmagan buyurtma qoralamasi bor{draftOffer.books[0]?.spec?.title ? ` («${draftOffer.books[0].spec.title}»)` : ''}. Fayllarni qayta tanlaş kerak bo'ladi.</span>
               <span className="flex gap-1.5">
@@ -2656,17 +2668,17 @@ function BookOrderForm() {
           </div>
         </section>
 
-        {/* UV pechat: kitob o'rniga bitta oddiy mahsulot (2026-12-07) */}
-        {isUvForm && (
-          <section aria-labelledby="uv-h" className="rounded-xl border border-violet-200 bg-white">
+        {/* Bitta mahsulotli buyurtma: UV pechat (2026-12-07) yoki oddiy buyurtma (kitob qo'shimchasi yo'q kompaniya) */}
+        {isItemForm && (
+          <section aria-labelledby="uv-h" className={cn('rounded-xl border bg-white', isUvForm ? 'border-violet-200' : 'border-slate-200')}>
             <div className="px-4 pt-3.5 flex items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">UV</span>
-              <h2 id="uv-h" className="text-sm font-semibold text-slate-900">UV pechat — lazerli böyoq bilan bosiş</h2>
+              {isUvForm && <span className="inline-flex items-center rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">UV</span>}
+              <h2 id="uv-h" className="text-sm font-semibold text-slate-900">{isUvForm ? 'UV pechat — lazerli böyoq bilan bosiş' : 'Nima buyurtma qilindi'}</h2>
             </div>
             <div className="p-4 grid gap-3 lg:grid-cols-2 lg:gap-x-8">
               <div className="space-y-3 min-w-0">
-                <Field id="uv-name" label="Mahsulot" required value={uvName} onChange={setUvName}
-                  placeholder="Masalan: ruçka, bloknot, termos" error={showErrors ? uvErrors.uvName : undefined} />
+                <Field id="uv-name" label={isUvForm ? 'Mahsulot' : 'Mahsulot yoki xizmat'} required value={uvName} onChange={setUvName}
+                  placeholder={isUvForm ? 'Masalan: ruçka, bloknot, termos' : 'Masalan: oşxona mebeli, 3 ta stol'} error={showErrors ? uvErrors.uvName : undefined} />
                 <div className="grid grid-cols-2 gap-3">
                   <Field id="uv-qty" label="Soni" required value={uvQty} inputMode="numeric"
                     onChange={(v) => setUvQty(v.replace(/\D/g, '').slice(0, 6))} placeholder="0"
@@ -2686,31 +2698,35 @@ function BookOrderForm() {
                 <div>
                   <label htmlFor="uv-note" className="block text-sm font-medium text-slate-800 mb-1.5">Izoh <span className="font-normal text-slate-500">(ixtiyoriy)</span></label>
                   <textarea id="uv-note" value={uvNote} onChange={(e) => setUvNote(e.target.value.slice(0, 1000))} rows={3}
-                    placeholder="Rangi, joylaşuvi, ölçami…"
+                    placeholder={isUvForm ? 'Rangi, joylaşuvi, ölçami…' : 'Ölçami, rangi, yetkazib beriş manzili…'}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 outline-none resize-y" />
                 </div>
               </div>
               <div className="space-y-3 min-w-0 lg:border-l lg:border-slate-100 lg:pl-8">
+                {isUvForm && (
                 <Choice name="uv-intake" label="Fayl" value={uvFileReady ? 'ready' : 'design'}
                   onChange={(v) => setUvFileReady(v === 'ready')}
                   options={[{ value: 'ready', label: 'Fayl tayyor' }, { value: 'design', label: 'Dizayn kerak' }]} />
+                )}
                 <MultiFilePick id="uv-files"
-                  label={uvFileReady ? 'Bosiladigan fayl (PDF, rasm, AI, CDR)' : 'Namuna, logo (ixtiyoriy)'}
+                  label={!isUvForm ? 'Fayllar: rasm, çizma, şartnoma (ixtiyoriy)' : uvFileReady ? 'Bosiladigan fayl (PDF, rasm, AI, CDR)' : 'Namuna, logo (ixtiyoriy)'}
                   accept="image/*,application/pdf,.pdf,.ai,.psd,.cdr,.eps,.svg,.zip"
                   files={uvFiles} onAdd={(fs) => setUvFiles((p) => [...p, ...fs])} onRemove={(i) => setUvFiles((p) => p.filter((_, j) => j !== i))} />
                 {showErrors && uvErrors.uvFile && <FieldError id="uv-files-error" msg={uvErrors.uvFile} />}
+                {isUvForm && (
                 <p className="text-xs text-slate-500">
                   {uvFileReady
                     ? 'Karta «PDF buyurtma» ustuniga tuşadi, dizayner tekşirib UV ga yuboradi.'
                     : 'Karta dizaynerga («Dizayn» ustuni) tuşadi, tayyor bölgaç UV ga yuboriladi.'}
                 </p>
+                )}
               </div>
             </div>
           </section>
         )}
 
         {/* Kitoblar */}
-        {!isUvForm && books.map((b, i) => {
+        {!isItemForm && books.map((b, i) => {
           // Bitta kitob bo'lsa doim ochiq — yopib bo'lmaydi
           const single = books.length === 1
           const open = single || openKey === b.key
@@ -3176,13 +3192,13 @@ function BookOrderForm() {
           </p>
         ) : (
         <p className="text-sm text-slate-500 tabular-nums">
-          {editing ? `${editing.orderNumber} · ${totalCopies} nusxa` : isUvForm ? `UV pechat · ${uvQtyNum} dona${Number(uvPrice) > 0 ? ` · ${fmtSum(Number(uvPrice))} söm` : ''}` : `${books.length} ta kitob · ${totalCopies} nusxa${totalPrice > 0 ? ` · ${fmtSum(totalPrice)} söm` : ''}`}
+          {editing ? `${editing.orderNumber} · ${totalCopies} nusxa` : isItemForm ? `${isUvForm ? 'UV pechat' : uvName.trim() || 'Buyurtma'} · ${uvQtyNum} dona${Number(uvPrice) > 0 ? ` · ${fmtSum(Number(uvPrice))} söm` : ''}` : `${books.length} ta kitob · ${totalCopies} nusxa${totalPrice > 0 ? ` · ${fmtSum(totalPrice)} söm` : ''}`}
           {created ? ` · ${created.map((o) => o.orderNumber).join(', ')} yaratildi` : ''}
         </p>
         )}
         <div className="flex items-center gap-2">
           {/* Yana kitob — oldin kitoblar ostida alohida katta tugma edi (HOLAT.md 6.1 Y2) */}
-          {!editing && !isUvForm && (
+          {!editing && !isItemForm && (
             <button type="button" onClick={() => addBook()}
               className="shrink-0 h-10 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors">
               <Plus className="w-4 h-4" aria-hidden="true" /> Kitob qöşiş
@@ -3203,7 +3219,7 @@ function BookOrderForm() {
                 ? 'Saqlaş'
                 : created
                   ? 'Fayllarni qayta yuklaş'
-                  : !isUvForm && books.length > 1 ? `${books.length} ta buyurtma yaratiş` : 'Buyurtma yaratiş'}
+                  : !isItemForm && books.length > 1 ? `${books.length} ta buyurtma yaratiş` : 'Buyurtma yaratiş'}
           </button>
         </div>
       </div>

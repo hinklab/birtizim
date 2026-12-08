@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { hasExternalCover } from '@/lib/orders/externalCover'
+import { hasFeature } from '@/lib/company/features'
 
 /**
  * Kanban taxtasi uchun buyurtmalar — serverda (birinchi yuklash) va brauzerda (yangilash) bir xil so'rov.
@@ -73,6 +74,8 @@ const AFTER_PRINT = new Set(['print', 'cutting', 'ready', 'delivered'])
 /** true — buyurtma shu bosqichga Corel fayli yo'qligi sababli o'ta olmaydi (server ham xuddi shunday tekshiradi) */
 // Muqovasi tashqarida chiqadigan (rasm yuklangan) buyurtmaga .cdr shart emas
 export function blockedByCorel(order: { stage?: string | null; corel?: unknown[] | null; cover_imgs?: unknown[] | null }, fromStage: string | null | undefined, toStage: string) {
+  // Kitob buyurtmalari qo'shimchasi yo'q kompaniyada muqova yo'q — shart ishlamaydi
+  if (!hasFeature('mes_books')) return false
   return PRE_PRINT.has(fromStage || order.stage || 'reception') && AFTER_PRINT.has(toStage) && !(order.corel && order.corel.length > 0) && !hasExternalCover(order)
 }
 

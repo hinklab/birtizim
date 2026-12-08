@@ -3,6 +3,7 @@
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
+import { hasFeature } from '@/lib/company/features'
 import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
 import { ArrowLeft as IconMoveLeft, ArrowRight as IconMoveRight, EyeOff as IconHide, FolderInput as IconMoveTo, Pencil as IconRename, Plus as IconAdd, RotateCcw as IconReset, Trash2 as IconRemove } from 'lucide-react'
 import { showUndoToast } from '@/components/ui/undo-toast'
@@ -329,6 +330,8 @@ const STAGE_SEQ: OrderStage[] = ['reception', 'design', 'design_ready', 'print',
  * (tizim ularni "bajarildi" deb belgilaydi — xodimlarga ball yozilmay qoladi; 2026-11-25 dagi ORD-041 holati).
  */
 function riskyMoveMessage(order: OrderWithRelations, fromStage: OrderStage, toStage: OrderStage): string | null {
+  // Bosma qismlari va bosmadan keyingi işlar — kitob buyurtmalari qöşimçasiniki; boşqa kompaniyada ogohlantiriş yöq
+  if (!hasFeature('mes_books')) return null
   const fi = STAGE_SEQ.indexOf(fromStage)
   const ti = STAGE_SEQ.indexOf(toStage)
   if (fi < 0 || ti <= fi) return null // orqaga, bekor qiliş — alohida
@@ -2641,11 +2644,12 @@ function OrdersPageContent() {
   // Ruxsatlar baribir serverda (API/RPC) tekshiriladi — bu faqat ko'rinish uchun.
   const userRole = (dashboardUser?.role || '').toLowerCase()
   const isAdminUser = userRole === 'admin'
-  const canSwitchLine = userRole === 'admin' || userRole === 'manager'
+  // Zavod / UV — faqat UV yönalişi qöşimçasi yoqilgan kompaniyada
+  const canSwitchLine = hasFeature('mes_uv') && (userRole === 'admin' || userRole === 'manager')
   const boardLine: 'factory' | 'uv' = userRole === 'uv' ? 'uv' : canSwitchLine ? lineChoice : 'factory'
   // Riso / Epson filtri — admin, menejerlar va tanlangan 2 bosmaçi (boşqalarda körinmaydi va taxtaga ta'sir qilmaydi)
   // UV taxtasida Riso/Epson yöq — u yerda filtr körinmaydi va filtrlamaydi
-  const canPrinterFilter = boardLine !== 'uv' && (userRole === 'admin' || userRole === 'manager'
+  const canPrinterFilter = hasFeature('mes_books') && boardLine !== 'uv' && (userRole === 'admin' || userRole === 'manager'
     || (userRole === 'printer' && PRINTER_FILTER_NAMES.has(normName(dashboardUser?.fullName || dashboardUser?.name || ''))))
   // Dizayn bosqichida tahrirlangan buyurtmalar ("Tahrirlandi" belgisi) — dizayner "Kördim" bosguncha
   const [editAlerts, setEditAlerts] = useState<Set<string>>(() => new Set())

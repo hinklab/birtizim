@@ -1,3 +1,5 @@
+import { hasFeature } from '@/lib/company/features'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
 import 'server-only'
 import { SupabaseClient, User, createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { OrderStage } from '@/lib/types'
@@ -98,7 +100,9 @@ export async function advanceOrder(
 
     // 1–3. Foydalanuvchi, buyurtma va Corel fayli — BIR VAQTDA so'raladi (ketma-ket bo'lsa har biri
     //      bazaga alohida borib-kelish — "Tayyor"/sudrash bir necha soniya kechikardi)
-    const needsCorel = toStage !== 'cancelled' && ORDER_STAGE_SEQUENCE.indexOf(toStage) >= ORDER_STAGE_SEQUENCE.indexOf('print')
+    // Corel sharti — faqat kitob buyurtmalari qo'shimchasi yoqilgan kompaniyada (lib/company/features.ts)
+    await syncCompanyFeatures()
+    const needsCorel = hasFeature('mes_books') && toStage !== 'cancelled' && ORDER_STAGE_SEQUENCE.indexOf(toStage) >= ORDER_STAGE_SEQUENCE.indexOf('print')
     const [actor, orderRes, corelRes] = await Promise.all([
       opts.actor
         ? Promise.resolve(opts.actor)

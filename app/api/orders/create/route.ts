@@ -273,6 +273,8 @@ export async function POST(req: NextRequest) {
       const order = await insertOrder(intakeType, {
         description: body.description ? String(body.description).slice(0, 4000) : null,
         ...(isUv ? { line: 'uv', order_name: String(body.items[0]?.name ?? '').trim().slice(0, 200) || 'UV pechat' } : {}),
+        // Oddiy buyurtma (kitob qo'shimchasi yo'q kompaniya): kartada mahsulot yoki xizmat nomi ko'rinadi
+        ...(!isUv && typeof body.orderName === 'string' && body.orderName.trim() ? { order_name: body.orderName.trim().slice(0, 200) } : {}),
         quantity: Math.min(MAX_COPIES, Math.max(1, Math.floor(Number(body.quantity) || 1))),
         total_amount: totalAmount,
         remaining_amount: totalAmount,

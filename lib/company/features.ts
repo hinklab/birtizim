@@ -21,6 +21,14 @@ export interface FeatureInfo {
 }
 
 export const COMPANY_FEATURES = {
+  mes_books: {
+    module: 'mes', label: 'Kitob buyurtmalari',
+    about: 'Kitob texnik körsatkiçi bilan buyurtma formasi, muqova Corel (.cdr) fayli şarti, bosma qismlari va Riso/Epson filtri. Bölmasa — oddiy buyurtma formasi.',
+  },
+  mes_uv: {
+    module: 'mes', label: 'UV pechat yönalişi',
+    about: 'Alohida UV buyurtma formasi, taxtada «Zavod / UV» almaştirgiçi va UV xodim roli.',
+  },
   crm_orders: {
     module: 'crm', label: 'Lidni buyurtmaga boğlaş',
     about: 'Kelişilgan lidga işlab çiqariş buyurtmasi yoziladi: «Buyurtma yoziş» tugmasi, kartada buyurtma holati, nazoratda buyurtma yoziş muddati. Işlab çiqariş bölimi kerak.',
