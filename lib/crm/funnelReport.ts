@@ -1,6 +1,7 @@
 import { serviceClient } from '@/lib/storage/access'
 import { type LeadStage } from '@/lib/crm/stages'
 import { getStageConfig } from '@/lib/crm/stageConfig'
+import { CRM_ORDERS } from '@/lib/crm/fields'
 
 // Voronka hisoboti: tanlangan davrda KELGAN lidlar bo'yicha — qancha lid keldi, qanchasi bilan bog'lanildi,
 // qanchasi jarayonga o'tdi va qanchasi buyurtma berdi (sotuv yopildi); manba, menejer va bekor sabablari kesimida.
@@ -84,6 +85,8 @@ export async function funnelReport(days: number, line: 'factory' | 'uv' = 'facto
     { key: 'total', label: 'Kelgan lidlar', count: total },
     { key: 'contacted', label: 'Boğlanilgan', count: contacted },
     { key: 'progress', label: 'Jarayonga ötgan', count: progressed },
+    // Buyurtma qöşimçasi yoqilgan kompaniyada — oraliq qadam: lidga buyurtma yozilgan
+    ...(CRM_ORDERS ? [{ key: 'ordered', label: 'Buyurtma yozilgan', count: leads.filter((l) => isWon(l) || l.order_id).length }] : []),
     { key: 'won', label: stageCfg.labels.won, count: won.length },
   ].map((s) => ({ ...s, share: pct(s.count, total) }))
 

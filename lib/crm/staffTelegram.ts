@@ -7,7 +7,8 @@ import { esc, sendText } from '@/lib/clientBot/telegram'
 // Saytdagi bildirişnoma (user_notifications) bilan bir vaqtda — CRM bildirişnomalari (kind 'lead': yangi lid, mijoz yozdi,
 // eslatma, kechikiş, jarima) Telegram'i ulangan xodimga ham boradi. Ulaş — bir martalik kod (employee_telegram).
 
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.bookfactory.uz').replace(/\/$/, '')
+// Xabardagi havolalar şu manzilga olib boradi — har o'rnatma o'z manzilini NEXT_PUBLIC_SITE_URL bilan beradi
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.1tzm.com').replace(/\/$/, '')
 const CODE_MINUTES = 30
 export const STAFF_START_PREFIX = 'emp_'
 

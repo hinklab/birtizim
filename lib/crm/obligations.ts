@@ -5,6 +5,7 @@
 // Brauzer va server uçun umumiy (server-only emas).
 
 import { LEAD_RULES } from '@/lib/crm/stages'
+import { CRM_ORDERS } from '@/lib/crm/fields'
 
 /** Ish vaqti (Toshkent, UTC+5, yozgi vaqt yöq). Egasi tasdiqlaşi kerak — taklif: Du–Sh 09:00–19:00 */
 export const CRM_WORK = {
@@ -135,6 +136,9 @@ export function leadObligations(l: ObligationLead, now = Date.now()): Obligation
   } else if (l.stage === 'thinking' && l.next_contact_at) {
     const due = workDayEnd(l.next_contact_at)
     out.push({ kind: 'follow_up', label: 'Qayta aloqa', start: due - (CRM_WORK.endHour - CRM_WORK.startHour) * HOUR, due })
+  } else if (CRM_ORDERS && l.stage === 'in_progress' && !l.order_id && !l.substage) {
+    // Buyurtma qöşimçasi yoqilgan kompaniya: kelişilgan lidga 1 ish kuni içida buyurtma yozilişi kerak
+    out.push({ kind: 'write_order', label: 'Buyurtma yoziş', start: since, due: addWorkMinutes(since, OBLIGATION_RULES.writeOrderMin) })
   } else if (l.stage === 'in_progress' && !l.order_id && !l.substage && !l.open_task_due) {
     // "Jarayon"dagi lid egasiz qolmasin: keyingi qadam (muddatli vazifa) yoki natija bölişi kerak. Oçiq vazifa bor — majburiyat yöq
     // (vazifaning öz muddati bor); vazifa bajarilgaç — muddat şundan qayta sanaladi.
@@ -185,7 +189,7 @@ export const OBLIGATION_KIND_LABEL: Record<ObligationKind, string> = {
   retry: 'Kötarmadi: keyingi uriniş (3 soat)',
   decide: '3 uriniştan keyin qaror (1 ish kuni)',
   follow_up: 'Öylab köraman: belgilangan kuni aloqa',
-  write_order: 'Jarayon: keyingi qadam — vazifa yoki natija (1 ish kuni)',
+  write_order: CRM_ORDERS ? 'Jarayon: buyurtma yoziş (1 ish kuni)' : 'Jarayon: keyingi qadam — vazifa yoki natija (1 ish kuni)',
   reply: 'Mijoz yozdi: javob (30 daq.)',
 }
 
