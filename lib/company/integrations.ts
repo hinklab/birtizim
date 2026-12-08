@@ -32,6 +32,8 @@ export type IntegrationConfig = IntegrationKeys & {
   /** AI bot: Instagram'ga avtomatik javob (ManyChat → sayt → AI bot /reply) va eslatma (/followup) */
   ai_bot_url?: string
   ai_bot_secret?: string
+  /** ElevenLabs API kaliti — mijozning ovozli xabarini matnga aylantirish (Instagram, Telegram Business) */
+  elevenlabs_api_key?: string
 }
 
 /** Kompaniyaning hozir ishlaydigan xizmatlari (o'z sozlamasi, bo'lmasa — standart kompaniyada eski Vercel o'zgaruvchilari) */
@@ -44,6 +46,7 @@ export type Services = {
   manychatPage: string | null
   aiBotUrl: string | null
   aiBotSecret: string | null
+  elevenlabsKey: string | null
 }
 
 const CACHE_MS = 30_000
@@ -84,6 +87,7 @@ export async function companyServices(companyId?: string | null): Promise<Servic
     manychatPage: pick(c.manychat_page, 'NEXT_PUBLIC_MANYCHAT_PAGE'),
     aiBotUrl: pick(c.ai_bot_url, 'MANYCHAT_WORKER_URL'),
     aiBotSecret: pick(c.ai_bot_secret, 'MANYCHAT_BOT_SECRET'),
+    elevenlabsKey: pick(c.elevenlabs_api_key, 'ELEVENLABS_API_KEY'),
   }
 }
 

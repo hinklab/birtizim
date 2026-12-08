@@ -19,7 +19,7 @@ const ROWS: { kind: Kind; title: string; about: string; path: string; header: st
   { kind: 'manychat', title: 'ManyChat', about: 'ManyChat External Request şu manzilga yuboriladi.', path: '/api/leads/manychat', header: 'x-bot-secret: <kalit>', show: () => hasFeature('crm_manychat') },
 ]
 
-type Field = 'tg_manager' | 'manychat_api_key' | 'manychat_page' | 'ai_bot_url' | 'ai_bot_secret'
+type Field = 'tg_manager' | 'manychat_api_key' | 'manychat_page' | 'ai_bot_url' | 'ai_bot_secret' | 'elevenlabs_api_key'
 type Services = {
   tg_bot: { username: string | null } | null
   tg_manager: string | null
@@ -27,6 +27,7 @@ type Services = {
   manychat_page: string | null
   ai_bot_url: string | null
   ai_bot_secret: string | null
+  elevenlabs_api_key: string | null
 }
 type State = { keys: Record<Kind, string | null>; services: Services; inherited: Record<'tg_bot' | Field, boolean> }
 
@@ -37,6 +38,7 @@ const FIELD_ROWS: { field: Field; title: string; about: string; placeholder: str
   { field: 'manychat_page', title: 'ManyChat sahifasi', about: 'Lid kartasidan ManyChat suhbatini oçiş uçun. ManyChat manzilidagi fb… raqami.', placeholder: 'fb1234567890', show: () => hasFeature('crm_manychat') },
   { field: 'ai_bot_url', title: 'AI bot manzili', about: 'Instagram’ga avtomatik javob beradigan bot. Sayt mijoz xabarini şu manzilga uzatadi.', placeholder: 'https://…/reply', show: () => hasFeature('crm_manychat') },
   { field: 'ai_bot_secret', title: 'AI bot kaliti', about: 'AI bot sörovni şu kalit bilan tanib oladi (x-bot-secret).', placeholder: 'Kalit', secret: true, show: () => hasFeature('crm_manychat') },
+  { field: 'elevenlabs_api_key', title: 'Ovozni matnga (ElevenLabs)', about: 'Mijozning Instagram va Telegram’dagi ovozli xabari CRM’da matn bölib körinadi, AI bot ham uni tuşunadi.', placeholder: 'ElevenLabs API kaliti', secret: true, show: () => true },
 ]
 
 const input = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none'

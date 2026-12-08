@@ -1,6 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { presignPut } from '@/lib/storage/r2'
+import { companyServices } from '@/lib/company/integrations'
 
 // CRM suhbatidagi media (HOLAT.md L24): mijoz yuborgan ovozli xabar, rasm, video, fayl — R2 ga saqlanadi (Instagram va
 // Telegram havolalari eskiradi), suhbat xabarida `media` bo'lib turadi, chatda /api/leads/media orqali ko'rsatiladi.
@@ -51,9 +52,12 @@ export async function saveChatMedia(
   }
 }
 
-/** Ovozni matnga aylantirish (ElevenLabs Speech-to-Text, scribe_v2). Kalit yo'q yoki xato — null */
+/**
+ * Ovozni matnga aylantirish (ElevenLabs Speech-to-Text, scribe_v2). Kalit — kompaniyaniki (Sozlamalar → Tashqi ulanishlar).
+ * Kalit yo'q yoki xato — null
+ */
 export async function transcribeBlob(blob: Blob, fileName: string, timeoutMs = 7_000): Promise<string | null> {
-  const key = process.env.ELEVENLABS_API_KEY?.trim()
+  const key = (await companyServices()).elevenlabsKey
   if (!key || blob.size === 0 || blob.size > 25 * 1024 * 1024) return null
   try {
     const form = new FormData()

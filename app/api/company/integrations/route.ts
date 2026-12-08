@@ -22,6 +22,7 @@ const FIELDS = {
   manychat_page: { secret: false, check: (v: string) => /^fb\d{5,}$/.test(v) || "Sahifa id'si: fb va raqamlar (ManyChat manzilida körinadi)", norm: (v: string) => v },
   ai_bot_url: { secret: false, check: (v: string) => /^https:\/\/[^\s]+$/.test(v) || 'Manzil https:// bilan boşlanişi kerak', norm: (v: string) => v.replace(/\/+$/, '') },
   ai_bot_secret: { secret: true, check: (v: string) => /^\S{8,300}$/.test(v) || 'Kalit kamida 8 belgi', norm: (v: string) => v },
+  elevenlabs_api_key: { secret: true, check: (v: string) => /^\S{20,300}$/.test(v) || 'ElevenLabs API kaliti notöğri', norm: (v: string) => v },
 } as const
 type Field = keyof typeof FIELDS
 const isField = (f: unknown): f is Field => typeof f === 'string' && f in FIELDS
@@ -50,6 +51,7 @@ async function view(c: IntegrationConfig) {
       manychat_page: c.manychat_page || null,
       ai_bot_url: c.ai_bot_url || null,
       ai_bot_secret: tail(c.ai_bot_secret),
+      elevenlabs_api_key: tail(c.elevenlabs_api_key),
     },
     inherited: {
       tg_bot: !c.tg_bot_token && Boolean(s.botToken),
@@ -58,6 +60,7 @@ async function view(c: IntegrationConfig) {
       manychat_page: !c.manychat_page && Boolean(s.manychatPage),
       ai_bot_url: !c.ai_bot_url && Boolean(s.aiBotUrl),
       ai_bot_secret: !c.ai_bot_secret && Boolean(s.aiBotSecret),
+      elevenlabs_api_key: !c.elevenlabs_api_key && Boolean(s.elevenlabsKey),
     },
   }
 }
