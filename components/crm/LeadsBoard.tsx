@@ -15,7 +15,7 @@ import { moduleReady, takePreload } from '@/lib/moduleTransition'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
-import { LEAD_REQUEST_FIELDS, LEAD_SOURCES } from '@/lib/crm/fields'
+import { applyLeadForm, leadForm, visibleFields } from '@/lib/crm/fields'
 import { hasFeature, manychatPage } from '@/lib/company/features'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
@@ -61,7 +61,8 @@ export type Lead = {
   updated_at?: string | null
   /** Joriy bosqiçga qaçon tuşgan (server, aloqa tarixidan) — majburiyat muddati uçun */
   stage_since?: string | null
-  request: { book_type?: string | null; copies?: number | null; format?: string | null; amount?: number | null }
+  /** Sörov tafsiloti: maydon kaliti → qiymat (maydonlar — kompaniya sozlamasi, lib/crm/fields.ts) */
+  request: { book_type?: string | null; copies?: number | null; format?: string | null; amount?: number | null; [key: string]: string | number | null | undefined }
   stage: LeadStage
   /** Kompaniya qöşgan bosqiç (bölsa) — taxtada alohida ustun; asosiy bosqiç özgarmaydi */
   substage?: string | null
@@ -273,6 +274,7 @@ export function LeadsBoard() {
       seenRef.current = new Set(list.map((l) => l.id))
       // Bosqiç nomlari va ustun tartibi (kompaniya sozlamasi) — kartalar çizilişidan oldin qöyiladi
       applyStageConfig(j.stages)
+      applyLeadForm(j.leadForm)
       setStagesKey(JSON.stringify(j.stages || ''))
       setLeads((prev) => shareUnchanged(prev, list))
       setReasons(j.reasons)
@@ -360,13 +362,15 @@ export function LeadsBoard() {
 
   /** Körinib turgan (filtrlangan) lidlarni Excel uçun yuklab oliş */
   const exportLeads = useCallback(() => {
+    // Sörov maydonlari — kompaniya sozlamasidagi tartibda
+    const fields = visibleFields(leadForm())
     const rows = filtered.map((l) => [
       l.phone || '', l.instagram || '', l.telegram || '', l.source || '', stageLabelOfLead(l), l.reason?.label || '',
-      l.assignee?.full_name || '', l.request?.book_type || '', l.request?.amount ?? '', l.first_message || '',
+      l.assignee?.full_name || '', ...fields.map((f) => l.request?.[f.key] ?? ''), l.first_message || '',
       l.created_at ? String(l.created_at).slice(0, 10) : '',
     ])
     downloadCsv(`lidlar-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(
-      ['Telefon', 'Instagram', 'Telegram', 'Manba', 'Bosqiç', 'Sabab', 'Masʼul', 'Mahsulot yoki xizmat', 'Summa', 'Birinçi xabar', 'Kelgan sana'], rows))
+      ['Telefon', 'Instagram', 'Telegram', 'Manba', 'Bosqiç', 'Sabab', 'Masʼul', ...fields.map((f) => f.label), 'Birinçi xabar', 'Kelgan sana'], rows))
   }, [filtered])
   const byStage = useMemo(() => {
     // Kalit — ustun: asosiy bosqiç yoki kompaniya qöşgan bosqiç (lib/crm/stages.ts columnOfLead)
@@ -1486,7 +1490,11 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   const cntDirty = (['phone', 'instagram', 'telegram'] as const).some((k) => k === 'phone'
     ? cnt.phone.replace(/\D/g, '') !== contactInit.phone.replace(/\D/g, '')
     : cnt[k].trim().replace(/^@/, '') !== contactInit[k])
-  const [req, setReq] = useState({ book_type: l.request?.book_type || '', copies: l.request?.copies ? String(l.request.copies) : '', format: l.request?.format || '', amount: l.request?.amount ? String(l.request.amount) : '' })
+  // Sörov tafsiloti — kompaniya sozlagan maydonlar (Sozlamalar → CRM nazorati → Lid maydonlari)
+  const fields = visibleFields(leadForm())
+  const reqInit = Object.fromEntries(fields.map((f) => [f.key, l.request?.[f.key] == null ? '' : String(l.request[f.key])])) as Record<string, string>
+  const [req, setReq] = useState(reqInit)
+  const reqDirty = fields.some((f) => (req[f.key] ?? '').trim() !== (reqInit[f.key] ?? '').trim())
   const [saving, setSaving] = useState(false)
   // Tarix yuklanmasa — "bo'sh" emas, xato va "Qayta uriniş" (HOLAT.md I2)
   const [eventsErr, setEventsErr] = useState(false)
@@ -1622,15 +1630,26 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           <fieldset className="min-w-0 rounded-lg border border-slate-200 p-4">
             <legend className="px-1.5 text-base font-bold tracking-tight text-slate-900">Sörov tafsiloti</legend>
             <div className="grid grid-cols-2 gap-2">
-              {LEAD_REQUEST_FIELDS.map(({ key: k, label, numeric }) => (
-                <label key={k} className="block text-[13px] font-medium text-slate-600">{label}
-                  <input value={req[k]} inputMode={numeric ? 'numeric' : undefined}
-                    onChange={(e) => setReq((r) => ({ ...r, [k]: e.target.value }))} className={inputCls} />
-                </label>
-              ))}
+              {fields.map((f) => {
+                const set = (v: string) => setReq((r) => ({ ...r, [f.key]: v }))
+                const v = req[f.key] ?? ''
+                return (
+                  // Sana — öz qatorida (kalendar tugmasi bilan yarim kenglikka "kk.oo.yyyy" sığmaydi)
+                  <div key={f.key} className={cn('block text-[13px] font-medium text-slate-600', f.type === 'date' && 'col-span-2')}>
+                    <span id={`lf-${f.key}`}>{f.label}</span>
+                    {f.type === 'date'
+                      ? <DateInput value={v} onChange={set} aria-label={f.label} className={cn(inputCls, 'max-w-[13rem]')} />
+                      : f.type === 'select'
+                        ? <SelectMenu value={v} onChange={set} ariaLabel={f.label} className="mt-1 h-10 w-full"
+                            options={[{ value: '', label: '—' }, ...(v && !(f.options || []).includes(v) ? [{ value: v, label: v }] : []), ...(f.options || []).map((o) => ({ value: o, label: o }))]} />
+                        : <input value={v} aria-labelledby={`lf-${f.key}`} inputMode={f.type === 'number' || f.type === 'money' ? 'numeric' : undefined}
+                            onChange={(e) => set(e.target.value)} className={cn(inputCls, (f.type === 'number' || f.type === 'money') && 'tabular-nums')} />}
+                  </div>
+                )
+              })}
             </div>
             <div className="mt-2.5 flex justify-end">
-              <button type="button" disabled={saving} onClick={() => void act({ action: 'update', request: req })} className={cn(btnPrimary, 'h-9 px-3 text-xs')}>Saqlaş</button>
+              <button type="button" disabled={saving || !reqDirty} onClick={() => void act({ action: 'update', request: req })} className={cn(btnPrimary, 'h-9 px-3 text-xs')}>Saqlaş</button>
             </div>
           </fieldset>
         </div>
@@ -1678,7 +1697,8 @@ function AddLeadDialog({ line, onClose, onDone }: { line: 'factory' | 'uv'; onCl
   const [telegram, setTelegram] = useState('')
   const [instagram, setInstagram] = useState('')
   const [message, setMessage] = useState('')
-  const [source, setSource] = useState("Qönğiroq")
+  const sourceList = leadForm().sources
+  const [source, setSource] = useState(sourceList[0] || 'Qölda')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   async function save() {
@@ -1714,7 +1734,7 @@ function AddLeadDialog({ line, onClose, onDone }: { line: 'factory' | 'uv'; onCl
         <div>
           <span className="block text-sm font-medium text-slate-800">Qayerdan keldi</span>
           <SelectMenu value={source} onChange={setSource} ariaLabel="Manba" className="mt-1 h-10 w-full"
-            options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))} />
+            options={sourceList.map((s) => ({ value: s, label: s }))} />
         </div>
         <label className="block text-sm font-medium text-slate-800">Mijoz nima dedi<textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className={cn(inputCls, 'h-auto py-2')} /></label>
         {err && <p role="alert" className="text-sm font-medium text-rose-600">{err}</p>}

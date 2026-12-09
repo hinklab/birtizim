@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getStageConfig } from '@/lib/crm/stageConfig'
+import { getLeadForm } from '@/lib/crm/leadFormConfig'
+import { cleanFieldValue } from '@/lib/crm/fields'
 import { UUID_RE, getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
 import { formatClientLabel } from '@/lib/orders/displayNumber'
 import { appendMessage, linkTelegramChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
@@ -58,12 +60,14 @@ export async function GET(req: NextRequest) {
   q = archived ? q.not('archived_at', 'is', null) : q.is('archived_at', null)
   q = q.eq('line', line)
   if (!all) q = q.or(`assigned_to.eq.${actor!.employeeId},assigned_to.is.null`)
-  const [{ data: leads, error: e }, { data: reasons }, { data: managers }, stages] = await Promise.all([
+  const [{ data: leads, error: e }, { data: reasons }, { data: managers }, stages, leadForm] = await Promise.all([
     q,
     db.from('lead_reasons').select('id, kind, label, sort, active').order('kind').order('sort'),
     db.from('employees').select('id, full_name, role').in('role', line === 'uv' ? ['uv', 'admin'] : ['manager', 'admin']).eq('is_active', true).order('full_name'),
     // Bosqiç nomlari va ustunlar tartibi (kompaniya sozlamasi) — alohida sörov bölmasin
     getStageConfig(),
+    // Lid maydonlari va manbalar (kompaniya sozlamasi)
+    getLeadForm(),
   ])
   if (e) return NextResponse.json({ error: e.message }, { status: 500 })
 
@@ -82,6 +86,7 @@ export async function GET(req: NextRequest) {
     leads: visible.map((_, i) => ({ ...withClients[i], ...withNames[i], ...withSince[i], ...withTasks[i] })),
     reasons: reasons || [],
     stages,
+    leadForm,
     managers: (managers || []).filter((m: any) => m.role === 'manager' || m.role === 'uv' || seesAllLeads(actor!)),
     me: { id: actor!.employeeId, all, line, uv: isUvActor(actor!) },
   })
@@ -312,14 +317,16 @@ export async function POST(req: NextRequest) {
   if (action === 'update') {
     const patch: Record<string, unknown> = { updated_at: now, ...claim }
     if (body.request && typeof body.request === 'object') {
+      // Maydonlar — kompaniya sozlamasidan (lib/crm/fields.ts); sozlamada yo'q kalit e'tiborga olinmaydi
       const r = body.request as Record<string, unknown>
-      patch.request = {
-        ...(lead.request || {}),
-        ...(r.book_type !== undefined ? { book_type: String(r.book_type || '').slice(0, 100) || null } : {}),
-        ...(r.copies !== undefined ? { copies: Math.max(0, Math.floor(Number(r.copies) || 0)) || null } : {}),
-        ...(r.format !== undefined ? { format: String(r.format || '').slice(0, 40) || null } : {}),
-        ...(r.amount !== undefined ? { amount: Math.max(0, Math.round(Number(r.amount) || 0)) || null } : {}),
+      const next: Record<string, unknown> = { ...(lead.request || {}) }
+      for (const f of (await getLeadForm()).fields) {
+        if (r[f.key] === undefined) continue
+        const c = cleanFieldValue(f, r[f.key])
+        if ('error' in c) return bad(c.error)
+        next[f.key] = c.value
       }
+      patch.request = next
     }
     // Kontakt (L7): böş — öçiriladi; notöğri yozilgan bo'lsa — jimgina öçirilmaydi, xato qaytadi
     const filled = (v: unknown) => String(v ?? '').trim() !== ''

@@ -8,6 +8,7 @@ import { Loader2, Save, Building2, DollarSign, Calculator, Check, Printer, FileT
 import { KpiPanel } from '@/components/kpi/KpiPanel'
 import { CrmControlPanel } from '@/components/crm/CrmControlPanel'
 import { ReasonsEditor } from '@/components/crm/ReasonsEditor'
+import { LeadFormEditor } from '@/components/crm/LeadFormEditor'
 import { StagesEditor } from '@/components/crm/StagesEditor'
 import { IntegrationsPanel } from '@/components/company/IntegrationsPanel'
 import { LeadTimePanel } from '@/components/reports/LeadTimePanel'
@@ -188,6 +189,7 @@ export default function SettingsPage() {
           <div className="space-y-6">
             <StagesEditor />
             <ReasonsEditor />
+            <LeadFormEditor />
             <IntegrationsPanel />
             <CrmControlPanel />
           </div>
