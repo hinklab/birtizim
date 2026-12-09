@@ -17,7 +17,7 @@ import { confirmDialog } from '@/components/ui/app-dialog'
 
 type Step = 'modules' | ModuleId
 
-const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-[#373435] focus-visible:ring-offset-2 dark:focus-visible:ring-slate-200 dark:focus-visible:ring-offset-[#0b1120]'
+const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-[#373435] focus-visible:ring-offset-2 dark:focus-visible:ring-[#dfdcda] dark:focus-visible:ring-offset-[#1b1a1a]'
 
 /** Yoqiq / öçiq belgisi: tölgan yoki böş doira */
 function Mark({ on, light }: { on: boolean; light?: boolean }) {
@@ -25,8 +25,8 @@ function Mark({ on, light }: { on: boolean; light?: boolean }) {
     <span aria-hidden="true"
       className={cn('inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-150',
         on
-          ? (light ? 'border-white bg-white text-[#373435]' : 'border-[#373435] bg-[#373435] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-[#0b1120]')
-          : (light ? 'border-white/25 text-transparent' : 'border-[#C9C8C6] text-transparent dark:border-slate-600'))}>
+          ? (light ? 'border-white bg-white text-[#373435]' : 'border-[#373435] bg-[#373435] text-white dark:border-[#eceae8] dark:bg-[#eceae8] dark:text-[#1b1a1a]')
+          : (light ? 'border-white/25 text-transparent' : 'border-[#C9C8C6] text-transparent dark:border-[#57534f]'))}>
       <Check className="h-3.5 w-3.5" strokeWidth={3} />
     </span>
   )
@@ -96,14 +96,14 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
   }
 
   return (
-    <div className="hub flex min-h-screen flex-col bg-white text-[#373435] dark:text-slate-100">
-      <header className="flex h-16 flex-shrink-0 items-center justify-between gap-4 border-b border-[#E4E4E2] bg-white px-5 dark:border-slate-700/60 sm:px-8">
+    <div className="hub flex min-h-screen flex-col bg-white text-[#373435] dark:text-[#eceae8]">
+      <header className="flex h-16 flex-shrink-0 items-center justify-between gap-4 border-b border-[#E4E4E2] bg-white px-5 dark:border-[#363433] sm:px-8">
         <div className="flex min-w-0 items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
           <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
         </div>
-        <button type="button" onClick={() => void close()} className={cn('inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] dark:text-slate-100 dark:hover:bg-slate-700/40', focusRing)}>
+        <button type="button" onClick={() => void close()} className={cn('inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] dark:text-[#eceae8] dark:hover:bg-white/5', focusRing)}>
           <X className="h-4 w-4" aria-hidden="true" />Yopiş
         </button>
       </header>
@@ -113,12 +113,12 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
           <section aria-labelledby="setup-modules">
             <div className="px-5 pb-6 pt-8 sm:px-8 lg:px-10">
               <h2 id="setup-modules" className="text-3xl font-bold tracking-tight sm:text-4xl">Qaysi bölimlar kerak?</h2>
-              <p className="mt-2 max-w-2xl text-[15px] text-[#6B6968] dark:text-slate-400">
+              <p className="mt-2 max-w-2xl text-[15px] text-[#6B6968] dark:text-[#94908d]">
                 Kerak emasini bosib öçiring. Öçirilgan bölim xodimlarning boş ekranida yopiq turadi, uning sahifalari oçilmaydi.
               </p>
               {hint && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700 dark:text-rose-400">{hint}</p>}
             </div>
-            <ul className="grid grid-cols-1 gap-px border-y border-[#E4E4E2] bg-[#E4E4E2] dark:border-slate-700/60 dark:bg-slate-700/60 sm:grid-cols-2 lg:grid-cols-3 lg:[grid-auto-rows:minmax(13rem,calc((100vh-17.5rem)/2))]">
+            <ul className="grid grid-cols-1 gap-px border-y border-[#E4E4E2] bg-[#E4E4E2] dark:border-[#363433] dark:bg-[#383636] sm:grid-cols-2 lg:grid-cols-3 lg:[grid-auto-rows:minmax(13rem,calc((100vh-17.5rem)/2))]">
               {MODULES.map((m) => {
                 const on = !modulesOff.has(m.id)
                 const Icon = MODULE_ICONS[m.id]
@@ -126,7 +126,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
                   <li key={m.id} className="flex">
                     <button type="button" role="switch" aria-checked={on} onClick={() => toggleModule(m.id)}
                       className={cn('group flex min-h-[13rem] flex-1 flex-col justify-between gap-8 p-6 text-left transition-colors duration-150 sm:p-8', focusRing, 'focus-visible:ring-inset focus-visible:ring-offset-0',
-                        on ? 'bg-white dark:bg-[#0b1120]' : 'bg-[#F5F5F4] text-[#B5B3B1] dark:bg-[#0e1628] dark:text-slate-600')}>
+                        on ? 'bg-white dark:bg-[#1b1a1a]' : 'bg-[#F5F5F4] text-[#B5B3B1] dark:bg-[#201f1f] dark:text-[#4a4745]')}>
                       <span className="flex items-start justify-between gap-4">
                         <span className="block text-6xl font-semibold leading-none tracking-[-0.04em] sm:text-7xl">{m.short}</span>
                         <Mark on={on} />
@@ -134,9 +134,9 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
                       <span className="flex items-end justify-between gap-4">
                         <span className="block min-w-0">
                           <span className="block text-xl font-bold tracking-tight">{m.name}</span>
-                          <span className={cn('mt-1 block text-sm', on ? 'text-[#8A8887] dark:text-slate-400' : 'text-inherit')}>{on ? (m.empty ? 'Sahifalari hali tayyor emas' : m.about) : 'Öçiq — xodimlarga yopiq'}</span>
+                          <span className={cn('mt-1 block text-sm', on ? 'text-[#8A8887] dark:text-[#94908d]' : 'text-inherit')}>{on ? (m.empty ? 'Sahifalari hali tayyor emas' : m.about) : 'Öçiq — xodimlarga yopiq'}</span>
                         </span>
-                        {Icon && <Icon className={cn('h-6 w-6 shrink-0', on ? 'text-[#8A8887] dark:text-slate-500' : 'text-inherit')} strokeWidth={1.75} aria-hidden="true" />}
+                        {Icon && <Icon className={cn('h-6 w-6 shrink-0', on ? 'text-[#8A8887] dark:text-[#7a7673]' : 'text-inherit')} strokeWidth={1.75} aria-hidden="true" />}
                       </span>
                     </button>
                   </li>
@@ -152,9 +152,9 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
       </main>
 
       {/* Pastki qator: çapda — orqaga, örtada — qadamlar, öngda — keyingi bosqiç */}
-      <footer className="fixed inset-x-0 bottom-0 z-10 flex h-20 items-center justify-between gap-3 border-t border-[#E4E4E2] bg-white px-5 dark:border-slate-700/60 dark:bg-[#0b1120] sm:px-8">
+      <footer className="fixed inset-x-0 bottom-0 z-10 flex h-20 items-center justify-between gap-3 border-t border-[#E4E4E2] bg-white px-5 dark:border-[#363433] dark:bg-[#1b1a1a] sm:px-8">
         <button type="button" onClick={() => setStep(steps[index - 1])} disabled={index === 0 || busy}
-          className={cn('inline-flex h-12 items-center gap-2 rounded-lg border border-[#E4E4E2] px-4 text-[15px] font-semibold hover:bg-[#F5F5F4] disabled:invisible dark:border-slate-700 dark:hover:bg-slate-700/40', focusRing)}>
+          className={cn('inline-flex h-12 items-center gap-2 rounded-lg border border-[#E4E4E2] px-4 text-[15px] font-semibold hover:bg-[#F5F5F4] disabled:invisible dark:border-[#454242] dark:hover:bg-white/5', focusRing)}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />Orqaga
         </button>
         <ol className="hidden min-w-0 items-center gap-1 md:flex" aria-label="Qadamlar">
@@ -164,7 +164,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
               <li key={s}>
                 <button type="button" onClick={() => setStep(s)} aria-current={i === index ? 'step' : undefined}
                   className={cn('h-9 rounded-lg px-3 text-sm transition-colors', focusRing,
-                    i === index ? 'bg-[#373435] font-bold text-white dark:bg-slate-100 dark:text-[#0b1120]' : 'font-medium text-[#8A8887] hover:bg-[#F5F5F4] hover:text-[#373435] dark:hover:bg-slate-700/40 dark:hover:text-slate-100')}>
+                    i === index ? 'bg-[#373435] font-bold text-white dark:bg-[#eceae8] dark:text-[#1b1a1a]' : 'font-medium text-[#8A8887] hover:bg-[#F5F5F4] hover:text-[#373435] dark:hover:bg-white/5 dark:hover:text-[#eceae8]')}>
                   {label}
                 </button>
               </li>
@@ -174,7 +174,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
         <div className="flex items-center gap-3">
           {err && <span role="alert" className="max-w-[16rem] text-right text-sm font-semibold text-rose-700 dark:text-rose-400">{err}</span>}
           <button type="button" disabled={busy} onClick={() => (isLast ? void save() : setStep(steps[index + 1]))}
-            className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-60 dark:bg-slate-100 dark:text-[#0b1120] dark:hover:bg-white', focusRing)}>
+            className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-60 dark:bg-[#eceae8] dark:text-[#1b1a1a] dark:hover:bg-white', focusRing)}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {isLast ? saveLabel : 'Keyingi bosqiç'}
             {!isLast && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
@@ -223,17 +223,17 @@ function ModuleStep({ moduleId, navOff, features, onNav, onFeature }: {
 
       <div className="px-5 pb-10 pt-8 sm:px-8 lg:px-12">
         <h2 id="setup-module" className="text-3xl font-bold tracking-tight sm:text-4xl">{mod.name} menyusi</h2>
-        <p className="mt-2 max-w-xl text-[15px] text-[#6B6968] dark:text-slate-400">
+        <p className="mt-2 max-w-xl text-[15px] text-[#6B6968] dark:text-[#94908d]">
           Çapdagi bandlarni bosib yoqing yoki öçiring. Öçirilgan band xodimlar menyusida körinmaydi va sahifasi oçilmaydi.
         </p>
-        {mod.empty && <p className="mt-3 max-w-xl text-sm font-medium text-[#8A8887] dark:text-slate-400">Bu bölimning sahifalari hali tayyor emas — yoqiq bölsa ham içi böş turadi.</p>}
+        {mod.empty && <p className="mt-3 max-w-xl text-sm font-medium text-[#8A8887] dark:text-[#94908d]">Bu bölimning sahifalari hali tayyor emas — yoqiq bölsa ham içi böş turadi.</p>}
         {allOff && <p role="status" className="mt-3 max-w-xl text-sm font-semibold text-amber-800 dark:text-amber-400">Hamma band öçiq — bölim xodimlarning boş ekranida yopiq turadi.</p>}
 
         {feats.length > 0 && (
           <div className="mt-10 max-w-2xl">
             <h3 className="text-xl font-bold tracking-tight">Qöşimçalar</h3>
-            <p className="mt-1 text-sm text-[#6B6968] dark:text-slate-400">Har kompaniyaga kerak emas. Kerak bölsa yoqing.</p>
-            <ul className="mt-4 divide-y divide-[#E4E4E2] border-y border-[#E4E4E2] dark:divide-slate-700/60 dark:border-slate-700/60">
+            <p className="mt-1 text-sm text-[#6B6968] dark:text-[#94908d]">Har kompaniyaga kerak emas. Kerak bölsa yoqing.</p>
+            <ul className="mt-4 divide-y divide-[#E4E4E2] border-y border-[#E4E4E2] dark:divide-[#363433] dark:border-[#363433]">
               {feats.map((k) => {
                 const on = features.has(k)
                 return (
@@ -242,8 +242,8 @@ function ModuleStep({ moduleId, navOff, features, onNav, onFeature }: {
                       className={cn('flex w-full items-start gap-4 py-4 text-left', focusRing)}>
                       <span className="mt-0.5"><Mark on={on} /></span>
                       <span className="min-w-0">
-                        <span className={cn('block text-[17px] tracking-tight', on ? 'font-bold' : 'font-semibold text-[#6B6968] dark:text-slate-400')}>{COMPANY_FEATURES[k].label}</span>
-                        <span className="mt-0.5 block text-sm text-[#8A8887] dark:text-slate-500">{COMPANY_FEATURES[k].about}</span>
+                        <span className={cn('block text-[17px] tracking-tight', on ? 'font-bold' : 'font-semibold text-[#6B6968] dark:text-[#94908d]')}>{COMPANY_FEATURES[k].label}</span>
+                        <span className="mt-0.5 block text-sm text-[#8A8887] dark:text-[#7a7673]">{COMPANY_FEATURES[k].about}</span>
                       </span>
                     </button>
                   </li>

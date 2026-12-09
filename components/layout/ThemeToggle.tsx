@@ -126,17 +126,17 @@ export function ThemeToggle({ expanded = true }: { expanded?: boolean }) {
       onClick={toggle}
       title={dark ? "Yorug' rejimga öting" : "Qorongi rejimga öting"}
       className={cn(
-        'w-full flex items-center rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors select-none',
+        'w-full flex items-center rounded-xl text-white/75 hover:bg-white/10 hover:text-white transition-colors select-none',
         expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
       )}
     >
-      <Icon ref={iconRef} className={cn('w-[18px] h-[18px] shrink-0', dark ? 'text-blue-300' : 'text-amber-300')} aria-hidden="true" />
+      <Icon ref={iconRef} className={cn('w-[18px] h-[18px] shrink-0', dark ? 'text-white/80' : 'text-amber-300')} aria-hidden="true" />
       {expanded && (
         <>
           <span className="flex-1 text-left text-sm font-medium">Qorongi rejim</span>
-          {/* Almashtirgich */}
-          <span aria-hidden="true" className={cn('relative w-9 h-5 rounded-full transition-colors', dark ? 'bg-blue-500' : 'bg-slate-700')}>
-            <span className={cn('absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform', dark && 'translate-x-4')} />
+          {/* Almashtirgich — menyu rangida (ko'k yo'q): yoqilganda och yo'lak, to'q tugmacha */}
+          <span aria-hidden="true" className={cn('relative w-9 h-5 rounded-full transition-colors', dark ? 'bg-[#eceae8]' : 'bg-white/20')}>
+            <span className={cn('absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform', dark ? 'translate-x-4 bg-[#373435]' : 'bg-white')} />
           </span>
         </>
       )}

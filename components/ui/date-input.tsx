@@ -8,7 +8,8 @@
 //
 //   <DateInput id="d" value={date} onChange={setDate} min={today} quick={[{ label: 'Ertaga', days: 1 }]} />
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -49,13 +50,34 @@ export function DateInput({
   const base = value || min || todayTashkent()
   const [view, setView] = useState({ y: +base.slice(0, 4), m: +base.slice(5, 7) - 1 })
   const wrapRef = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  // Kalendar body'ga (portal) va `fixed` bo'lib chiqadi: kartaning overflow-hidden'i qirqmaydi, qatorni surmaydi.
+  // Pastda joy yetmasa — maydon ustida ochiladi (2026-12-09)
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return }
+    const place = () => {
+      const r = wrapRef.current?.getBoundingClientRect()
+      if (!r) return
+      const h = popRef.current?.offsetHeight || 340
+      const below = window.innerHeight - r.bottom
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - 288))
+      setPos(below < h + 12 && r.top > below ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 })
+    }
+    place()
+    // Ochilgandan keyin haqiqiy balandlik bilan yana bir bor
+    const raf = requestAnimationFrame(place)
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place) }
+  }, [open])
 
   useEffect(() => { if (toDmy(value) !== text && (value || !text.includes('.'))) setText(toDmy(value)) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return
     const v = value || min || todayTashkent()
     setView({ y: +v.slice(0, 4), m: +v.slice(5, 7) - 1 })
-    const down = (e: MouseEvent) => { if (!wrapRef.current?.contains(e.target as Node)) setOpen(false) }
+    const down = (e: MouseEvent) => { const t = e.target as Node; if (!wrapRef.current?.contains(t) && !popRef.current?.contains(t)) setOpen(false) }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
     document.addEventListener('mousedown', down)
     document.addEventListener('keydown', esc, true)
@@ -101,15 +123,17 @@ export function DateInput({
         </button>
       </div>
       {err && <p className="mt-1 text-xs text-rose-600" role="alert">{err}</p>}
-      {open && (
-        <div role="dialog" aria-label="Sana tanlaş" className="absolute left-0 top-full mt-1.5 z-[120] w-[280px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+      {open && typeof document !== 'undefined' && createPortal(
+        <div ref={popRef} role="dialog" aria-label="Sana tanlaş"
+          style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top, bottom: pos?.bottom, visibility: pos ? 'visible' : 'hidden' }}
+          className="z-[130] w-[280px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-slate-900">
           {quick && quick.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5">
               {quick.map((q) => {
                 const d = plusDaysTashkent(q.days)
                 return (
                   <button key={q.label} type="button" disabled={Boolean(outOfRange(d))} onClick={() => pick(d)}
-                    className={cn('h-8 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-40', value === d ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50')}>
+                    className={cn('h-8 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-40', value === d ? 'border-[#373435] bg-[#373435] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50')}>
                     {q.label}
                   </button>
                 )
@@ -132,13 +156,14 @@ export function DateInput({
               return (
                 <button key={v} type="button" disabled={off} onClick={() => pick(v)} aria-pressed={sel} aria-label={toDmy(v)}
                   className={cn('h-9 rounded-lg text-sm tabular-nums transition-colors disabled:opacity-30 disabled:cursor-not-allowed',
-                    sel ? 'bg-slate-900 text-white font-semibold' : v === today ? 'ring-1 ring-slate-300 font-semibold text-slate-900 hover:bg-slate-100' : sunday ? 'text-rose-600 hover:bg-slate-100' : 'text-slate-700 hover:bg-slate-100')}>
+                    sel ? 'bg-[#373435] text-white font-semibold' : v === today ? 'ring-1 ring-slate-300 font-semibold text-slate-900 hover:bg-slate-100' : sunday ? 'text-rose-600 hover:bg-slate-100' : 'text-slate-700 hover:bg-slate-100')}>
                   {d}
                 </button>
               )
             })}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

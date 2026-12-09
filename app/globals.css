@@ -189,9 +189,14 @@ html[data-input="pointer"] :focus-visible:not(input):not(textarea):not(select):n
   color-scheme: light;
 }
 /* Liquid glass — Kanban kartasi va barcha bo'limlardagi oq panellar uchun umumiy ko'rinish */
+/* position: relative — faqat oqimdagi panellarga. Ochiladigan oynalar (kalendar, menyu: .absolute/.fixed) ham shu
+   selektorga tushardi va relative bo'lib qatorni surib yuborardi (2026-12-09, "Ishda emas" kalendari) */
+.liquid-glass:not(.absolute):not(.fixed):not(.sticky),
+.app-glass :is(div, section, article, aside, form, nav, header, ul)[class*="rounded-"].bg-white:is(.border, [class*="shadow"]):not(.tech-card):not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
 .liquid-glass,
 .app-glass :is(div, section, article, aside, form, nav, header, ul)[class*="rounded-"].bg-white:is(.border, [class*="shadow"]):not(.tech-card) {
-  position: relative;
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.72) 55%, rgba(255, 255, 255, 0.78) 100%);
   -webkit-backdrop-filter: blur(30px) saturate(190%) brightness(1.04);
   backdrop-filter: blur(30px) saturate(190%) brightness(1.04);
@@ -762,3 +767,7 @@ html.dark :is(.pf-shell, [role="dialog"]) :is(button, a, label, span).bg-\[\#373
 html.dark :is(.pf-shell, [role="dialog"]) .bg-\[\#373435\].hover\:bg-\[\#4a4748\]:not(#app-sidebar *):not(.hub *):hover { background-color: #ffffff; }
 html.dark :is(.pf-shell, [role="dialog"]) .text-\[\#373435\]:not(#app-sidebar *):not(.hub *):not(.tech-card *) { color: #eceae8; }
 html.dark :is(.pf-shell, [role="dialog"]) .border-\[\#373435\]:not(#app-sidebar *):not(.hub *):not(.tech-card *) { border-color: #eceae8; }
+
+/* Belgilash katakchalari va radio — brauzerning ko'k rangi o'rniga logo rangi (qorong'ida — och) */
+input:is([type="checkbox"], [type="radio"]) { accent-color: #373435; }
+html.dark input:is([type="checkbox"], [type="radio"]):not(.tech-card *) { accent-color: #eceae8; }
