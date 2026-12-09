@@ -17,7 +17,8 @@ interface Card extends AppModule { href: string; /** Kompaniya sozlamasida öçi
 /** Bölim sahifasi oçilganda birinçi bölib söraydigan maʼlumot — oldindan yuboriladi */
 const PRELOAD: Record<string, string> = { '/leads': '/api/leads' }
 
-export function HubGrid({ cards }: { cards: Card[] }) {
+/** guest — kirmagan odam uçun: kartochka oddiy havola (login sahifasiga), yoyiliş animatsiyasisiz */
+export function HubGrid({ cards, guest = false }: { cards: Card[]; guest?: boolean }) {
   const router = useRouter()
   const lastClick = useRef(0)
 
@@ -62,10 +63,10 @@ export function HubGrid({ cards }: { cards: Card[] }) {
           <li key={c.id} className="flex">
             <Link
               href={c.href}
-              onClick={(e) => open(e, c)}
+              onClick={guest ? undefined : (e) => open(e, c)}
               // Kursor kelganda yoki barmoq tegganda sahifa oldindan yuklana boşlaydi
-              onMouseEnter={() => router.prefetch(c.href)}
-              onTouchStart={() => router.prefetch(c.href)}
+              onMouseEnter={guest ? undefined : () => router.prefetch(c.href)}
+              onTouchStart={guest ? undefined : () => router.prefetch(c.href)}
               className="hub-card group flex flex-1 flex-col justify-between gap-10 bg-white p-6 sm:p-8 lg:p-10 transition-colors duration-200 hover:bg-[#373435] hover:text-white focus-visible:bg-[#373435] focus-visible:text-white outline-none"
             >
               <span className="flex items-start justify-between gap-4">

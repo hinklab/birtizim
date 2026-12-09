@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react'
+import { MODULES } from '@/lib/modules'
 import { m } from 'motion/react'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { sectionItem, sectionParent } from '@/lib/motion/variants'
@@ -23,11 +25,14 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [moved, setMoved] = useState(false)
+  // Bosh ekrandagi bölim kartochkasidan kelgan (?bolim=crm) — kirgandan keyin öşa bölim oçiladi
+  const [section, setSection] = useState<(typeof MODULES)[number] | null>(null)
 
   // Kompaniya kodi: ?kod=… (eski saytdan yo'naltirilganda) yoki shu brauzerda oxirgi kiritilgani.
   // ?kochdi=1 — tizim yangi manzilga ko'chgani haqida izoh
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
+    setSection(MODULES.find((m) => m.id === q.get('bolim')) ?? null)
     const kod = (q.get('kod') || '').trim().toLowerCase()
     if (COMPANY_SLUG_RE.test(kod)) setCompany(kod)
     else try { setCompany(localStorage.getItem(COMPANY_KEY) || '') } catch { /* jim */ }
@@ -76,7 +81,8 @@ export default function LoginPage() {
       markLoginPass()
       // Qayta kirildi — chiqqan belgisini olib tashlaymiz
       document.cookie = 'pf_logged_out=; Max-Age=0; path=/'
-      window.location.href = '/'
+      // replace — "Orqaga" login sahifasiga emas, bölimlar ekraniga qaytaradi
+      window.location.replace(section ? `/?bolim=${section.id}` : '/')
     } catch (err: any) {
       setError(err.message || 'Tizimga kirişda xatolik yuz berdi')
       setLoading(false)
@@ -102,7 +108,12 @@ export default function LoginPage() {
             <m.div variants={sectionItem}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/birtizim-logo.svg" alt="birtizim" className="lg:hidden w-[180px] h-auto" />
-              <h1 className="mt-8 lg:mt-0 text-2xl font-semibold tracking-tight text-slate-900">Tizimga kiriş</h1>
+              <Link href="/" className="mt-8 lg:mt-0 inline-flex items-center gap-1.5 rounded-md text-sm text-slate-500 hover:text-slate-900 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />Bölimlar
+              </Link>
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
+                {section ? `${section.name} bölimiga kiriş` : 'Tizimga kiriş'}
+              </h1>
               <p className="mt-1 text-sm text-slate-500">Kompaniya kodi, login va parolingizni kiriting</p>
               {moved && (
                 <p role="status" className="mt-5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700">

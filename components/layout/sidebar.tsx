@@ -194,7 +194,7 @@ export function Sidebar({
     try { await fetch('/api/auth/logout', { method: 'POST' }) } catch { /* tarmoq xatosi — baribir davom etamiz */ }
     try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* ignore */ }
     // To'liq qayta yuklash — Next.js keshidagi eski (kirilgan) sahifa ko'rinib qolmasin
-    window.location.href = '/login'
+    window.location.href = '/'
   }
 
   const roleLabel: Record<string, string> = {

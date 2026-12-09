@@ -5,18 +5,47 @@ import { getCurrentUser } from '@/lib/auth/currentUser'
 import { MODULES, modulesForRole, moduleHome } from '@/lib/modules'
 import { HubLogout } from '@/components/layout/HubLogout'
 import { getCompanyConfig } from '@/lib/company/configServer'
-import { Building2, SlidersHorizontal } from 'lucide-react'
+import { Building2, LogIn, SlidersHorizontal } from 'lucide-react'
 import { currentCompany, isPlatformAdmin } from '@/lib/company/companyServer'
+import { createClient } from '@/lib/supabase/server'
+
+// Kirmagan odamning bosh ekrani: hamma bölim kartochkasi, har biri login sahifasiga (qaysi bölimga kirişi bilan)
+function GuestHub() {
+  const cards = MODULES.map((m) => ({ ...m, href: `/login?bolim=${m.id}` }))
+  return (
+    <div className="hub min-h-screen flex flex-col bg-[#E4E4E2] text-[#373435]">
+      <header className="flex items-center justify-between gap-4 bg-white px-5 sm:px-8 h-16 flex-shrink-0">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+        <Link href="/login" className="inline-flex h-9 items-center gap-2 rounded-md bg-[#373435] px-4 text-sm font-semibold text-white hover:bg-[#4a4748] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
+          <LogIn className="h-4 w-4" aria-hidden="true" />Kiriş
+        </Link>
+      </header>
+      <main>
+        <h1 className="sr-only">Bölimlar</h1>
+        <HubGrid cards={cards} guest />
+      </main>
+    </div>
+  )
+}
 
 // Bosh ekran: kirgandan keyin bo'limlar (MES, CRM, POS, WMS, HR, Marketing) butun ekranda kartochka bo'lib turadi.
-export default async function HubPage() {
+export default async function HubPage({ searchParams }: { searchParams: { bolim?: string } }) {
   const me = await getCurrentUser()
-  if (!me) redirect('/login?e=noaccess')
+  if (!me) {
+    // Kirmagan odam — bölimlar kartochkasi va "Kiriş"; sessiya bor-u, xodim yozuvi yöq — eski tartib (izoh bilan login)
+    const { data: { user } } = await createClient().auth.getUser()
+    if (user) redirect('/login?e=noaccess')
+    return <GuestHub />
+  }
 
   // Kompaniya sozlamasi: admin o'chirgan bo'limlar xodimga yopiq ko'rinadi (kartochkasi turadi, bosilmaydi)
   const [company, org, platformAdmin] = await Promise.all([getCompanyConfig(), currentCompany(), isPlatformAdmin()])
   const isAdmin = String(me.role || '').toLowerCase() === 'admin'
   const allowed = modulesForRole(me.role, company)
+  // Loginga bölim kartochkasidan kelgan (?bolim=crm) — öşa bölimga; ruxsati yöq bölsa bosh ekran qoladi
+  const wanted = allowed.find((m) => m.id === searchParams?.bolim)
+  if (wanted) redirect(moduleHome(wanted.id, me.role, company) || '/')
   // Bitta bo'limga ruxsati bor xodim (masalan seh xodimi) — tanlash ekransiz to'g'ri o'sha bo'limga.
   // Admin doim bosh ekranni ko'radi — "Tizimni sozlaş" shu yerda
   if (!isAdmin && allowed.length === 1) redirect(moduleHome(allowed[0].id, me.role, company) || '/dashboard')

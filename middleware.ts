@@ -75,6 +75,8 @@ export async function middleware(request: NextRequest) {
   const { response, user } = await updateSession(request)
 
   if (!user) {
+    // Bosh sahifa kirmagan odamga ham oçiq: bölimlar kartochkasi va "Kiriş" (app/page.tsx — GuestHub)
+    if (pathname === '/') return pass(request, null, response)
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

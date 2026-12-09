@@ -14,7 +14,7 @@ export function HubLogout() {
     clearUnlocked()
     try { await fetch('/api/auth/logout', { method: 'POST' }) } catch { /* tarmoq xatosi — baribir davom etamiz */ }
     try { await createClient().auth.signOut({ scope: 'local' }) } catch { /* ignore */ }
-    window.location.href = '/login'
+    window.location.href = '/'
   }
   return (
     <button
