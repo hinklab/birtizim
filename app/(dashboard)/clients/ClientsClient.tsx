@@ -30,6 +30,7 @@ import {
 import { TWO_MONTHS_MS } from '@/lib/clients/activitySync'
 import { ORDER_MONEY_COLUMNS, createOrderMoneyFilter } from '@/lib/realtime/orderMoneyFilter'
 import { VipPaymentModal } from '@/components/clients/VipPaymentModal'
+import { ClientSalesHistory } from '@/components/clients/ClientSalesHistory'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { isStaleData } from '@/lib/perf/freshness'
 import { formatCurrency, formatDate, formatDayShort } from '@/lib/utils/format'
@@ -544,9 +545,13 @@ interface AddClientModalProps {
   existingClients?: Client[]
   /** Donalik mijoz: kod #Ism_001D shaklida */
   retail?: boolean
+  /** Oldindan to'ldiriladigan qiymatlar (masalan lid kartasidan: telefon, Telegram) */
+  initial?: { phone?: string | null; telegram?: string | null }
+  /** Saqlangan mijoz — çaqiruvçiga (lidni yangi mijozga boğlaş uçun) */
+  onCreated?: (client: Client) => void
 }
 
-function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = false }: AddClientModalProps) {
+export function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = false, initial, onCreated }: AddClientModalProps) {
   // Tartib raqami: asosiy — umumiy 4 xonali; donalik — alohida 3 xonali
   const nextSeqOf = retail ? calculateNextRetailSequence : calculateNextSequence
   const blankCode = (seq: string) => (retail ? `#Client_${seq}D` : `#Client${seq}`)
@@ -595,6 +600,8 @@ function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = 
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       resetFields()
+      if (initial?.phone) setPhone(initial.phone)
+      if (initial?.telegram) setTelegram(initial.telegram.replace(/^@/, ''))
 
       let initialSeq = retail ? '001' : '0001'
       let initialNum = 1
@@ -738,6 +745,7 @@ function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = 
       if (error) throw error
 
       onSuccess()
+      if (onCreated && data) onCreated(data as Client)
 
       setSavedClient({
         code: code,
@@ -761,6 +769,8 @@ function AddClientModal({ isOpen, onClose, onSuccess, existingClients, retail = 
     <Modal
       isOpen={isOpen}
       onClose={loading ? () => {} : onClose}
+      // z-[120]: lid oynasi (z-[101]) va undan oçilgan "Mijozga boğlaş" oynasi (z-[110]) ustida oçiladi
+      className="z-[120]"
       contentClassName="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
     >
       {savedClient ? (
@@ -1662,6 +1672,9 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 )}
               </section>
             ) : null}
+
+            {/* Sotuv tarixi: murojaatlar (lidlar) va buyurtmalar */}
+            <ClientSalesHistory clientId={shown.id} />
 
             {extraNotes && (
               <div>

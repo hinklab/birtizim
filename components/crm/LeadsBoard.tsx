@@ -37,7 +37,12 @@ import {
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { formatClientLabel } from '@/lib/orders/displayNumber'
+import dynamic from 'next/dynamic'
 import { Modal } from '@/components/ui/modal'
+
+// "Mijoz qöşiş" oynasi — mijozlar sahifasidagi bilan bir xil (bir xil qoidalar, ID); faqat kerak bölganda yuklanadi
+const AddClientModal = dynamic(() => import('@/app/(dashboard)/clients/ClientsClient').then((m) => m.AddClientModal), { ssr: false })
 import { SelectMenu } from '@/components/ui/select-menu'
 import { DateRangePicker } from '@/components/activity/DateRangePicker'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
@@ -197,6 +202,17 @@ function ObligationChip({ o, now, big }: { o: Obligation; now: number; big?: boo
   )
 }
 
+/** api() kabi, lekin javob ma'lumoti ham qaytadi */
+async function apiData(body: Record<string, unknown>): Promise<{ err: string | null; data: any }> {
+  try {
+    const r = await fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const j = await r.json().catch(() => ({}))
+    return r.ok ? { err: null, data: j } : { err: j?.error || `Xato (${r.status})`, data: null }
+  } catch (e: any) {
+    return { err: e?.message || 'Tarmoq xatosi', data: null }
+  }
+}
+
 async function api(body: Record<string, unknown>): Promise<string | null> {
   try {
     const r = await fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -248,6 +264,8 @@ export function LeadsBoard() {
   const [onlyOverdue, setOnlyOverdue] = usePersistentState('leads.overdue', false)
   // Oynalar
   const [moving, setMoving] = useState<{ lead: Lead; to: LeadStage } | null>(null)
+  // Lidni bazadagi mijozga boğlaş oynasi (lid kartasidan yoki sotuv yopilgaç mijoz topilmasa)
+  const [linkFor, setLinkFor] = useState<{ lead: Lead; afterWon?: boolean } | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   // Har daqiqada: "15 daqiqa", "bugun", "muddati o'tgan" belgilari yangilansin
@@ -439,10 +457,12 @@ export function LeadsBoard() {
       ...l, stage: to, substage: (extra.substage as string | undefined) ?? null, attempts: counted ? l.attempts + 1 : l.attempts,
       result: to === 'won' ? 'won' : null, request: to === 'won' && extra.amount ? { ...l.request, amount: Number(extra.amount) } : l.request,
     } : l)))
-    const err = await api({ action: 'move', id: lead.id, toStage: to, ...extra })
+    const { err, data } = await apiData({ action: 'move', id: lead.id, toStage: to, ...extra })
     if (err) { setLeads(prev); void alertDialog({ title: "Köçirib bölmadi", message: err, tone: 'error' }); return false }
     setAwait(lead.id, false)
     void load()
+    // Sotuv yopildi, bazada mos mijoz topilmadi — mijozni tanlaş yoki bazaga qöşiş taklif qilinadi (sotuv tarixi uçun)
+    if (to === 'won' && !data?.clientId) setLinkFor({ lead, afterWon: true })
     // Xato köçiriş (tasodifiy sudraş ham) 10 soniya içida qaytariladi: bosqiç, urinişlar soni, sabab, sana (L10)
     const snap = { stage: lead.stage, substage: lead.substage ?? null, attempts: lead.attempts, last_attempt_at: lead.last_attempt_at, reason_id: lead.reason_id,
       reason_note: lead.reason_note, next_contact_at: lead.next_contact_at, first_contact_at: lead.first_contact_at }
@@ -551,7 +571,9 @@ export function LeadsBoard() {
   // Oçiq lid manzilda (L11): /leads?lead=<id> — yangilansa ham, bildirişnomadan kelsa ham öşa lid oçiladi
   const searchParams = useSearchParams()
   const urlLead = searchParams.get('lead')
-  useEffect(() => { if (urlLead) setOpenId(urlLead) }, [urlLead])
+  // ?arxiv=1 — arxivdagi lid (mijoz kartasidagi sotuv tarixidan): taxta arxiv körinişida oçiladi
+  const urlArchived = searchParams.get('arxiv') === '1'
+  useEffect(() => { if (urlLead) { if (urlArchived) setArchived(true); setOpenId(urlLead) } }, [urlLead, urlArchived])
   const firstUrlSync = useRef(true)
   useEffect(() => {
     // Birinçi çizişda openId hali URL'dan olinmagan — manzildagi ?lead= öçirib yuborilmasin
@@ -795,7 +817,11 @@ export function LeadsBoard() {
           others={(leads || []).filter((x) => x.id !== openLead.id && !x.archived_at && !x.result)}
           onStartMerge={() => { setMergeFor(openLead); setOpenId(null) }}
           onMove={(to) => requestMove(openLead, to)} onColumn={(colId) => moveToColumn(openLead, colId)} awaiting={Boolean(awaiting[openLead.id])} onContact={contact}
-          onDismissAwait={setAwait} onArchive={archiveLead} />
+          onDismissAwait={setAwait} onArchive={archiveLead} onLinkClient={() => setLinkFor({ lead: openLead })} />
+      )}
+      {linkFor && (
+        <ClientLinkDialog lead={linkFor.lead} afterWon={linkFor.afterWon} onClose={() => setLinkFor(null)}
+          onLinked={(label) => { setLinkFor(null); void load(); showToast(`${leadTitle(linkFor.lead)} → ${label}`) }} />
       )}
       {adding && <AddLeadDialog line={me.line === 'uv' ? 'uv' : 'factory'} onClose={() => setAdding(false)} onDone={(id, existing) => {
         setAdding(false)
@@ -1470,7 +1496,7 @@ function MergePicker({ lead, others, onClose, onPick }: { lead: Lead; others: Le
   )
 }
 
-function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, onColumn, others, onStartMerge, awaiting, onContact, onDismissAwait, onArchive }: {
+function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, onColumn, others, onStartMerge, awaiting, onContact, onDismissAwait, onArchive, onLinkClient }: {
   lead: Lead; managers: Manager[]; canAssign: boolean; onClose: () => void; onChanged: () => void; onMove: (to: LeadStage) => void
   /** Ustunga köçiriş (kompaniya qöşgan bosqiç yoki öşa asosiy bosqiçga qaytiş) */
   onColumn: (colId: string) => void
@@ -1479,6 +1505,8 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   others: Lead[]
   onStartMerge: () => void
   awaiting: boolean; onContact: CardActions['onContact']; onDismissAwait: CardActions['onDismissAwait']; onArchive: CardActions['onArchive']
+  /** Bazadagi mijozga boğlaş yoki almaştiriş oynasi */
+  onLinkClient: () => void
 }) {
   const [events, setEvents] = useState<LeadEvent[] | null>(null)
   // Yopiliş — avval siljib ketiş harakati, keyin oyna yopiladi; harakatni kamaytirish yoqilgan bo'lsa — darhol
@@ -1495,6 +1523,9 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   const reqInit = Object.fromEntries(fields.map((f) => [f.key, l.request?.[f.key] == null ? '' : String(l.request[f.key])])) as Record<string, string>
   const [req, setReq] = useState(reqInit)
   const reqDirty = fields.some((f) => (req[f.key] ?? '').trim() !== (reqInit[f.key] ?? '').trim())
+  // Lid serverda özgarsa (masalan "Buyurtma berdi"da summa yozildi) — maydonlar yangi qiymatni körsatsin
+  const reqKey = JSON.stringify(l.request || {})
+  useEffect(() => { setReq(reqInit) }, [reqKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const [saving, setSaving] = useState(false)
   // Tarix yuklanmasa — "bo'sh" emas, xato va "Qayta uriniş" (HOLAT.md I2)
   const [eventsErr, setEventsErr] = useState(false)
@@ -1581,12 +1612,19 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
             )}
           </fieldset>
 
-          {(l.client_label || l.order) && (
-            <div className="rounded-lg border border-slate-200 p-4 space-y-1 text-sm">
-              {l.client_label && <p className="text-emerald-700">Bazadagi mijoz: <b>{l.client_label}</b>{hasFeature('crm_orders') ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
-              {l.order && <p className="text-slate-700">Buyurtma <b className="tabular-nums">{l.order.order_number}</b>{l.order.order_name ? `, ${l.order.order_name}` : ''}: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>}
+          {/* Bazadagi mijoz: boğlangan bo'lsa — kim (almaştiriş mumkin); bo'lmasa — boğlaş tugmasi (mijoz kartasidagi sotuv tarixi uçun) */}
+          <div className="rounded-lg border border-slate-200 p-4 space-y-1 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {l.client_label
+                ? <p className="text-emerald-700 min-w-0">Bazadagi mijoz: <b>{l.client_label}</b>{hasFeature('crm_orders') ? `, ${l.client_orders} ta buyurtma` : ''}</p>
+                : <p className="text-slate-600">Mijozlar bazasiga boğlanmagan</p>}
+              {/* Arxivdagi lid ham boğlanadi — yopilgan sotuv mijoz tarixida körinsin */}
+              <button type="button" onClick={onLinkClient} className={cn(btnGhost, 'h-9 px-3 text-xs inline-flex items-center gap-1.5')}>
+                <Users className="w-3.5 h-3.5" aria-hidden="true" />{l.client_label ? 'Almaştiriş' : 'Mijozga boğlaş'}
+              </button>
             </div>
-          )}
+            {l.order && <p className="text-slate-700">Buyurtma <b className="tabular-nums">{l.order.order_number}</b>{l.order.order_name ? `, ${l.order.order_name}` : ''}: {ORDER_STAGE_FOR_LEAD[l.order.stage] || l.order.stage}</p>}
+          </div>
 
           <div>
             <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Bosqiçni özgartiriş</p>
@@ -1689,6 +1727,93 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
         </div>
       </div>
     </DialogShell>
+  )
+}
+
+type ClientHit = { id: string; client_code: string | null; first_name: string | null; last_name: string | null; company_name: string | null; phone_primary: string | null; telegram_username: string | null }
+
+/** Qidiruv matni PostgREST or() filtri uçun: vergul, qavs va % tozalanadi */
+const cleanQ = (s: string) => s.replace(/[,()%*\\]/g, ' ').trim().slice(0, 60)
+
+/**
+ * Lidni bazadagi mijozga boğlaş: ism, ID, telefon yoki Telegram bo'yiça qidiriş; topilmasa — odatdagi "Mijoz qöşiş"
+ * oynasi (telefon va Telegram lidan töldirilgan), saqlangan mijozga lid boğlanadi. Sotuv yopilgaç mijoz bazada
+ * topilmasa ham şu oyna oçiladi (afterWon) — "Keyinroq" bilan yopsa böladi.
+ */
+function ClientLinkDialog({ lead, afterWon, onClose, onLinked }: { lead: Lead; afterWon?: boolean; onClose: () => void; onLinked: (label: string) => void }) {
+  const digits = (lead.phone || '').replace(/\D/g, '')
+  const [q, setQ] = useState(digits ? digits.slice(-9) : lead.telegram || '')
+  const [hits, setHits] = useState<ClientHit[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState('')
+  const [adding, setAdding] = useState(false)
+
+  useEffect(() => {
+    const s = cleanQ(q).replace(/^@/, '')
+    if (s.length < 2) { setHits([]); return }
+    let alive = true
+    const t = setTimeout(async () => {
+      const d = s.replace(/\D/g, '')
+      // Telefon bazada turli körinişda (+998 90 123 45 67, 901234567 ...) — raqamlar orasida istalgan belgi
+      const or = d.length >= 4 && d.length === s.replace(/[\s+\-]/g, '').length
+        ? `phone_primary.ilike.%${d.split('').join('%')}%,phone_secondary.ilike.%${d.split('').join('%')}%`
+        : ['first_name', 'last_name', 'company_name', 'client_code', 'telegram_username'].map((c) => `${c}.ilike.%${s}%`).join(',')
+      const { data, error } = await createClient().from('clients')
+        .select('id, client_code, first_name, last_name, company_name, phone_primary, telegram_username').or(or).order('client_code').limit(15)
+      if (!alive) return
+      if (error) { setErr(error.message); setHits([]) } else { setErr(''); setHits((data || []) as ClientHit[]) }
+    }, 250)
+    return () => { alive = false; clearTimeout(t) }
+  }, [q])
+
+  async function link(c: ClientHit) {
+    setBusy(c.id); setErr('')
+    const { err: e } = await apiData({ action: 'link_client', id: lead.id, clientId: c.id })
+    setBusy(null)
+    if (e) { setErr(e); return }
+    onLinked(formatClientLabel(c, c.client_code || '—'))
+  }
+
+  return (
+    <>
+      <DialogShell title={afterWon ? 'Sotuv yopildi' : 'Mijozga boğlaş'} width="max-w-lg"
+        subtitle={afterWon
+          ? 'Bu odam mijozlar bazasida topilmadi. Mijozni tanlang yoki bazaga qöşing — sotuv uning tarixida körinadi.'
+          : `${leadTitle(lead)} — qaysi mijoz? Mijoz kartasida şu lid tarixi körinadi.`}
+        onClose={onClose}
+        footer={(
+          <>
+            <button type="button" onClick={onClose} className={btnGhost}>{afterWon ? 'Keyinroq' : 'Bekor qiliş'}</button>
+            <button type="button" onClick={() => setAdding(true)} className={btnPrimary}><Plus className="w-4 h-4" aria-hidden="true" />Bazaga yangi mijoz</button>
+          </>
+        )}>
+        <label className="block text-sm font-medium text-slate-800">Qidiriş
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, ID, telefon yoki Telegram" className={inputCls} />
+        </label>
+        {err && <p role="alert" className="mt-2 text-sm text-rose-700">{err}</p>}
+        <ul className="mt-3 space-y-1.5 min-h-[3rem]">
+          {hits === null ? null : hits.length === 0
+            ? <li className="text-sm text-slate-500">{cleanQ(q).length < 2 ? 'Kamida 2 ta belgi yozing.' : 'Topilmadi. Mijoz bazada yöq bo‘lsa — “Bazaga yangi mijoz”.'}</li>
+            : hits.map((c) => (
+              <li key={c.id}>
+                <button type="button" disabled={busy !== null} onClick={() => void link(c)}
+                  className="w-full min-h-11 px-3 py-2 rounded-lg border border-slate-200 text-left hover:bg-slate-50 disabled:opacity-50 flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-slate-900">{c.company_name || [c.first_name, c.last_name].filter(Boolean).join(' ') || '—'}</span>
+                    <span className="block truncate text-xs text-slate-500 tabular-nums">{[c.client_code, c.phone_primary && c.phone_primary !== '—' ? c.phone_primary : null, c.telegram_username ? `@${c.telegram_username.replace(/^@/, '')}` : null].filter(Boolean).join(' · ') || '—'}</span>
+                  </span>
+                  {busy === c.id ? <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" /> : <span className="shrink-0 text-xs font-semibold text-slate-700">Boğlaş</span>}
+                </button>
+              </li>
+            ))}
+        </ul>
+      </DialogShell>
+      {adding && (
+        <AddClientModal isOpen onClose={() => setAdding(false)} onSuccess={() => {}}
+          initial={{ phone: lead.phone, telegram: lead.telegram }}
+          onCreated={(c) => { setAdding(false); void link(c as unknown as ClientHit) }} />
+      )}
+    </>
   )
 }
 

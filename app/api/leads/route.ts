@@ -455,6 +455,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
+  // ── Lidni bazadagi mijozga boğlaş (yoki boğlanişni olib taşlaş: clientId = null). Mijoz kartasidagi sotuv tarixi şu boğlanişdan
+  if (action === 'link_client') {
+    const cid = body.clientId ? String(body.clientId) : null
+    if (cid && !UUID_RE.test(cid)) return bad('Mijoz notöğri')
+    let label: string | null = null
+    if (cid) {
+      const { data: c } = await db.from('clients').select('id, client_code, first_name, last_name, company_name').eq('id', cid).maybeSingle()
+      if (!c) return bad('Mijoz topilmadi', 404)
+      label = formatClientLabel(c, (c as { client_code?: string }).client_code || '—')
+    }
+    if ((lead.client_id ?? null) === cid) return NextResponse.json({ ok: true })
+    const { error: e } = await db.from('leads').update({ client_id: cid, updated_at: now, ...claim }).eq('id', id)
+    if (e) return bad(e.message, 500)
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note: cid ? `Mijozga boğlandi: ${label}` : 'Mijoz boğlanişi olib taşlandi', details: { clientId: cid, from: lead.client_id ?? null } })
+    return NextResponse.json({ ok: true, clientId: cid })
+  }
+
   // ── Qöşimça bosqiç: asosiy bosqiç özgarmaydi, lid faqat boşqa ustunga ötadi (masalan Jarayon → Taklif yuborildi)
   if (action === 'substage') {
     const sub = body.substage ? String(body.substage) : null
@@ -486,6 +503,13 @@ export async function POST(req: NextRequest) {
       amount = Math.round(Number(String(body.amount).replace(/[\s,]/g, '')))
       if (!Number.isFinite(amount) || amount < 0) return bad('Summa notöğri')
       patch.request = { ...(lead.request || {}), amount: amount || null }
+    }
+    // Sotuv yopildi, lid hali mijozga boğlanmagan — bazada telefon yoki Telegram bo'yiça mos mijoz bölsa, unga boğlanadi
+    // (mijoz kartasidagi sotuv tarixi uçun). Topilmasa — brauzer "Mijozlar bazasiga qöşiş"ni taklif qiladi
+    let clientId: string | null = lead.client_id ?? null
+    if (to === 'won' && !clientId) {
+      clientId = await matchClient({ phone: lead.phone ?? null, telegram: lead.telegram ?? null })
+      if (clientId) patch.client_id = clientId
     }
 
     if (to === 'thinking' || to === 'lost') {
@@ -527,9 +551,9 @@ export async function POST(req: NextRequest) {
     await leadEvent({
       leadId: id, actorId: me, type: 'stage', fromStage: lead.stage, toStage: to,
       note: [amount ? `Summa: ${amount.toLocaleString('ru-RU').replace(/,/g, ' ')} söm` : null, reasonNote, note].filter(Boolean).join(' — ') || null,
-      details: { amount, reasonId, nextContactAt: patch.next_contact_at ?? null, attempts: patch.attempts ?? null, contacted },
+      details: { amount, reasonId, nextContactAt: patch.next_contact_at ?? null, attempts: patch.attempts ?? null, contacted, ...(patch.client_id ? { clientMatched: patch.client_id } : {}) },
     })
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, clientId })
   }
 
   return bad("Notöğri amal")
