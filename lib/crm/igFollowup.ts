@@ -18,7 +18,8 @@ const REPEAT_MS = 7 * 24 * 60 * 60_000
 /** Bir çaqiruvda ko'pi bilan (Vercel vaqti — 30 s) */
 const PER_RUN = 6
 
-const CONTACT_RE = /(?:\+?998[\s\-()]*)?\(?\d{2}\)?[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}|(?:^|[^\w])@[A-Za-z][A-Za-z0-9_]{3,31}/
+/** Mijoz xabarida telefon raqami yoki @username (Telegram) — kontakt qoldirgan (igReport.ts ham ishlatadi) */
+export const CONTACT_RE = /(?:\+?998[\s\-()]*)?\(?\d{2}\)?[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}|(?:^|[^\w])@[A-Za-z][A-Za-z0-9_]{3,31}/
 
 type Row = { contact_id: string; ig_username: string | null; name: string | null; lead_id: string | null; messages: ChatMessage[] | null; followup_at?: string | null }
 export type FollowupCandidate = { contactId: string; name: string | null; lastClient: string; minutes: number }
