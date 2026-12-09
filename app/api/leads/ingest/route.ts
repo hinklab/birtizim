@@ -19,6 +19,9 @@ export const dynamic = 'force-dynamic'
  *     request: { book_type, copies, format, amount } }
  * → { ok: true, id, repeat: boolean }
  *
+ * Sayt formasi (Book Factory katalogi, 2026-12-09): { source: "Katalog sayti", channel: "site", phone, message, request }.
+ * Kalit faqat sayt serverida turadi (brauzerga çiqmaydi). Matn suhbat paneliga emas, lid tarixiga yoziladi.
+ *
  * UV Instagram profili (2026-12-07): öz kaliti bilan keladi — `LEADS_INGEST_SECRET_UV`. Bunday lid 'uv' liniyasiga
  * yoziladi: faqat UV xodim (va admin) köradi, zavod menejerlariga tuşmaydi. Liniya kalitdan aniqlanadi, tanadan emas.
  *
@@ -65,9 +68,12 @@ async function ingest(req: NextRequest, line: LeadLine) {
   const source = text(body.source, 80) || (line === 'uv' ? 'UV Instagram' : 'Instagram DM')
   // Xabar qaysi kanaldan (lid oynasidagi suhbat paneli kanal bo'yiça ajratadi, L22). Yuborilmasa — Instagram
   const channel = body.channel === 'telegram' ? 'telegram' : 'instagram'
+  // Sayt formasi (masalan katalog saytidagi "Buyurtma beriş", channel: "site") — yozişma emas: matn suhbat paneliga
+  // tuşmaydi, faqat lid tarixiga va birinçi xabar sifatida yoziladi
+  const fromSite = body.channel === 'site'
   const message = text(body.message)
   const now = new Date().toISOString()
-  const incoming = [
+  const incoming = fromSite ? [] : [
     // Xabar matn yoki { text } obyekt bo'lişi mumkin (ko'prik formati özgarsa ham sinmasin)
     ...(Array.isArray(body.messages) ? body.messages : [])
       .map((m: unknown) => text(m && typeof m === 'object' ? (m as { text?: unknown }).text : m)).filter(Boolean),
@@ -76,7 +82,10 @@ async function ingest(req: NextRequest, line: LeadLine) {
   // Bot mijoz aytmagan maydonni null yuboradi — null/bo'ş qiymat eski ma'lumotni öçirib yubormasin
   const request = Object.fromEntries(
     Object.entries(body.request && typeof body.request === 'object' ? body.request : {})
-      .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== ''),
+      .filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object' && String(v).trim() !== '')
+      // Taşqi forma — qiymat qisqa matn yoki son bölsin (uzun matn / obyekt kartani buzmasin)
+      .slice(0, 20)
+      .map(([k, v]) => [String(k).slice(0, 40), typeof v === 'number' ? v : String(v).slice(0, 300)]),
   )
 
   const db = serviceClient()
