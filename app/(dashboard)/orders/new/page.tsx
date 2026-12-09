@@ -2045,7 +2045,14 @@ function BookOrderForm() {
         if (lead) {
           const phone = lead.phone ? String(lead.phone).replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4') : ''
           setLeadInfo({ contact: phone || (lead.telegram ? `@${lead.telegram}` : lead.instagram || ''), clientLabel: lead.client_label || null })
+          // Lid mijozga boğlanmagan bölsa — bazadan telefon (oxirgi 9 raqam) yoki Telegram böyiça mos mijoz qidiriladi
+          const last9 = (v: unknown) => String(v || '').replace(/\D/g, '').slice(-9)
+          const tg = (v: unknown) => String(v || '').trim().replace(/^@/, '').toLowerCase()
+          const match = lead.client?.id ? null : ((clientsData as ClientOption[]) || []).find((c) =>
+            (last9(lead.phone).length === 9 && last9(c.phone_primary) === last9(lead.phone))
+            || (!!tg(lead.telegram) && tg(c.telegram_username) === tg(lead.telegram)))
           if (lead.client?.id) setClientId(lead.client.id)
+          else if (match) setClientId(match.id)
           else {
             if (phone) setNewClientPhone(phone)
             if (lead.telegram) setNewClientTelegram(`@${lead.telegram}`)
