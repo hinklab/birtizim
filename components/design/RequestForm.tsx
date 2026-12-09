@@ -113,7 +113,8 @@ export function RequestForm({ onClose, leadId: presetLead, clientId: presetClien
   }
 
   return (
-    <Modal isOpen onClose={saving ? () => {} : onClose} contentClassName="bg-white rounded-2xl w-full max-w-3xl shadow-2xl max-h-[94vh]">
+    // z-[110]: lid oynasidan ochilsa uning suhbat yarmi (z-[101]) ustida tursin
+    <Modal isOpen onClose={saving ? () => {} : onClose} className="z-[110]" contentClassName="bg-white rounded-2xl w-full max-w-3xl shadow-2xl max-h-[94vh]">
       <div className="px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">{edit ? 'Dizayn sörovini tahrirlaş' : 'Yangi dizayn sörovi'}</h3>

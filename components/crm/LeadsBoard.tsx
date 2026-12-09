@@ -1206,7 +1206,9 @@ function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, f
     </>
   )
   if (!side) {
-    return <Modal isOpen onClose={onClose} contentClassName={cn('bg-white rounded-2xl w-full shadow-2xl max-h-[90vh] flex flex-col overflow-hidden', width)}>{body}</Modal>
+    // z-[110]: lid oynasi (SplitWindow) ustidan ochiladi — uning suhbat yarmi z-[101] da, oddiy Modal (z-[100]) uning
+    // ostida qolib, tugmalari körinmay qolardi (2026-12-09, "Jarayon ga ötkaziş")
+    return <Modal isOpen onClose={onClose} className="z-[110]" contentClassName={cn('bg-white rounded-2xl w-full shadow-2xl max-h-[90vh] flex flex-col overflow-hidden', width)}>{body}</Modal>
   }
   return <SplitWindow left={body} right={side} onClose={onClose} closing={closing} narrowWidth={width} />
 }
