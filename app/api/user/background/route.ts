@@ -5,7 +5,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js'
 export const dynamic = 'force-dynamic'
 
 // Shaxsiy orqa fon: har bir xodim o'z orqa fonini qo'ya oladi (faqat o'zida ko'rinadi).
-// Saqlanmasa — hamma uchun standart fon (public/bg/dashboard-bg.jpg).
+// Saqlanmasa — fon tekis (2026-12-09 dan standart rasm yo'q). Oq va qorong'i rejimda ham ishlaydi.
 // Rasm Supabase Storage'ning "avatars" bucketiga (bg/ papkasi) yoziladi, manzili — user_metadata.background_url.
 
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp']

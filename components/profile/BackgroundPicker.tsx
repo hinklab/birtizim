@@ -1,11 +1,11 @@
 'use client'
 
-// Profil → "Orqa fon": o'z orqa fon rasmini qo'yish yoki standartga qaytarish.
+// Profil → "Orqa fon": o'z orqa fon rasmini qo'yish yoki olib tashlash (rasmsiz — tekis fon).
 // O'zgarish darhol saqlanadi va sahifa foni shu zahoti almashadi (DashboardShell 'pf-background' hodisasini tinglaydi).
 
 import { useRef, useState } from 'react'
-import { ImageIcon, ImageOff, Loader2, RotateCcw, Upload } from 'lucide-react'
-import { DEFAULT_BACKGROUND, setLiveBackground } from '@/components/layout/dashboard-shell'
+import { ImageIcon, ImageOff, Loader2, Upload } from 'lucide-react'
+import { setLiveBackground } from '@/components/layout/dashboard-shell'
 
 /**
  * Fon rasmi butun ekran orqasida turadi va ustidagi har bir "şişa" panel uni qayta-qayta xiralaştiradi —
@@ -40,7 +40,7 @@ async function shrinkBackground(file: File): Promise<File> {
 
 export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
   const [url, setUrl] = useState(initialUrl)
-  const [busy, setBusy] = useState<'upload' | 'reset' | 'off' | null>(null)
+  const [busy, setBusy] = useState<'upload' | 'reset' | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -70,7 +70,8 @@ export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
     }
   }
 
-  async function reset() {
+  /** Rasmni olib taşlaş — fon tekis böladi (fayl ham öçiriladi) */
+  async function remove() {
     setError('')
     setNotice('')
     setBusy('reset')
@@ -80,7 +81,7 @@ export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       setUrl('')
       setLiveBackground('')
-      setNotice('Standart orqa fon qaytarildi')
+      setNotice('Rasm olib taşlandi — fon tekis')
     } catch (e: any) {
       setError(e?.message || 'Saqlanmadi')
     } finally {
@@ -88,43 +89,23 @@ export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
     }
   }
 
-  /** Orqa fon rasmini öçiriş / qayta yoqiş — tekis fon (2026-11-26). Rasm özi saqlanib turadi */
-  async function setOff(next: boolean) {
-    setError('')
-    setNotice('')
-    setBusy('off')
-    try {
-      const r = await fetch('/api/user/background', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ off: next }) })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
-      const u = next ? 'none' : String(j.url || '')
-      setUrl(u)
-      setLiveBackground(u)
-      setNotice(next ? 'Orqa fon rasmi öçirildi' : 'Orqa fon rasmi qaytdi')
-    } catch (e: any) {
-      setError(e?.message || 'Saqlanmadi')
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const off = url === 'none'
-  const shown = off ? '' : url || DEFAULT_BACKGROUND
+  // 'none' — eski "fonni öçiriş" holati: rasmsiz deb sanaladi
+  const hasImage = Boolean(url) && url !== 'none'
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
       <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200 rounded-t-xl">
         <h2 className="text-base font-semibold text-slate-900">Orqa fon</h2>
-        <p className="mt-0.5 text-xs text-slate-500">Faqat sizda körinadi. Boşqa xodimlarda standart fon qoladi.</p>
+        <p className="mt-0.5 text-xs text-slate-500">Faqat sizda körinadi, oq va qorong'i rejimda ham. Rasm qöyilmasa — fon tekis.</p>
       </div>
       <div className="p-6 flex flex-col sm:flex-row gap-5 sm:items-center">
         <div className="relative w-full sm:w-56 aspect-video shrink-0 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
-          {off ? (
+          {hasImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt="Joriy orqa fon" className="w-full h-full object-cover" />
+          ) : (
             <span className="w-full h-full flex items-center justify-center text-slate-400">
               <ImageOff className="w-6 h-6" aria-hidden="true" />
             </span>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={shown} alt="Joriy orqa fon" className="w-full h-full object-cover" />
           )}
           {busy === 'upload' && (
             <span className="absolute inset-0 bg-white/60 flex items-center justify-center">
@@ -133,9 +114,7 @@ export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
           )}
         </div>
         <div className="min-w-0 space-y-3">
-          <p className="text-sm text-slate-700">
-            {off ? 'Rasmsiz (tekis fon)' : url ? 'Sizning rasmingiz' : 'Standart fon'}
-          </p>
+          <p className="text-sm text-slate-700">{hasImage ? 'Sizning rasmingiz' : 'Rasmsiz (tekis fon)'}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -143,27 +122,18 @@ export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
               disabled={busy !== null}
               className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
             >
-              {busy === 'upload' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : url && !off ? <ImageIcon className="w-4 h-4" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
-              Orqa fonni almaştiriş
+              {busy === 'upload' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : hasImage ? <ImageIcon className="w-4 h-4" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
+              {hasImage ? 'Rasmni almaştiriş' : 'Rasm qöyiş'}
             </button>
-            <button
-              type="button"
-              onClick={() => void setOff(!off)}
-              disabled={busy !== null}
-              className="h-10 px-4 rounded-lg ring-1 ring-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
-            >
-              {busy === 'off' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : off ? <ImageIcon className="w-4 h-4" aria-hidden="true" /> : <ImageOff className="w-4 h-4" aria-hidden="true" />}
-              {off ? 'Fonni yoqiş' : 'Fonni öçiriş'}
-            </button>
-            {url && !off && (
+            {hasImage && (
               <button
                 type="button"
-                onClick={reset}
+                onClick={remove}
                 disabled={busy !== null}
                 className="h-10 px-4 rounded-lg ring-1 ring-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
               >
-                {busy === 'reset' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="w-4 h-4" aria-hidden="true" />}
-                Standartga qaytariş
+                {busy === 'reset' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <ImageOff className="w-4 h-4" aria-hidden="true" />}
+                Rasmni olib taşlaş
               </button>
             )}
           </div>

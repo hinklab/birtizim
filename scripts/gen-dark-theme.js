@@ -46,10 +46,13 @@ const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join
 const rgba = (rgb, a) => `rgba(${rgb}, ${Math.round(a * 1000) / 1000})`
 
 // Neytral palitra (qorong'i)
-const N_BG = { 50: '#0f1729', 100: '#1a2438', 200: '#243049', 300: '#334155', 400: '#475569' }
-// Kontrast: to'q shisha fonida (~#1e2840) 500 — 6:1, 400 — 4,6:1, 300 — bezak/ajratgich (3:1)
-const N_TEXT = { 950: '#f1f5f9', 900: '#e8edf4', 800: '#dce2eb', 700: '#c8d1dd', 600: '#b3bfce', 500: '#9eabbe', 400: '#8a98ad', 300: '#718198', 200: '#3f4b60' }
-const LINE = '148,163,184'
+// birtizim minimalist (2026-12-09): ko'kish emas — logodagi #373435 oilasidagi iliq kulranglar
+const N_BG = { 50: '#222121', 100: '#2f2d2d', 200: '#383636', 300: '#454242', 400: '#57534f' }
+// Kontrast: panel fonida (#2a2828) 500 — 5,8:1, 400 — 4,7:1, 300 — bezak/ajratgich (3:1)
+const N_TEXT = { 950: '#f5f4f2', 900: '#eceae8', 800: '#dfdcda', 700: '#ccc9c6', 600: '#b7b3b0', 500: '#a5a19e', 400: '#94908d', 300: '#7a7673', 200: '#4a4745' }
+const LINE = '214,211,208'
+/** Panel (oq kartaning qorong'i muqobili) */
+const PAPER = '#2a2828'
 const N_BORDER = { 50: 0.08, 100: 0.10, 200: 0.16, 300: 0.26, 400: 0.36, 500: 0.5 }
 
 function decl(c) {
@@ -60,7 +63,7 @@ function decl(c) {
   if (fam === 'white') {
     if (prop === 'bg') {
       if (variant === 'hover' || variant === 'focus' || variant === 'focus-visible' || variant === 'active') return `background-color: ${rgba('255,255,255', 0.06 * Math.min(1, a * 4))}`
-      return alpha != null && alpha < 0.95 ? `background-color: ${rgba('17,26,46', Math.max(0.35, a))}` : 'background-color: #111a2e'
+      return alpha != null && alpha < 0.95 ? `background-color: ${rgba(hexRgb(PAPER), Math.max(0.35, a))}` : `background-color: ${PAPER}`
     }
     if (prop === 'border' || prop === 'divide' || prop === 'ring') return null // shisha chegaralari alohida
     return null // text-white / fill-white — o'zgarmaydi
@@ -77,7 +80,7 @@ function decl(c) {
       return null // 500+ — allaqachon to'q
     }
     if (prop === 'text') {
-      if (variant === 'hover' || variant === 'group-hover') return shade >= 600 ? 'color: #f1f5f9' : null
+      if (variant === 'hover' || variant === 'group-hover') return shade >= 600 ? `color: ${N_TEXT[950]}` : null
       if (variant === 'placeholder') return `color: ${N_TEXT[400]}`
       if (shade === 100 || shade === 50) return null
       return N_TEXT[shade] ? `color: ${N_TEXT[shade]}` : null
@@ -89,8 +92,8 @@ function decl(c) {
       return v != null ? `${key}: ${rgba(LINE, v * (variant === 'hover' ? 1.6 : 1))}` : null
     }
     if (prop === 'fill' || prop === 'stroke') {
-      if (shade <= 300) return `${prop}: ${N_BG[Math.max(200, shade)] || '#334155'}`
-      if (shade >= 700) return `${prop}: #cbd5e1`
+      if (shade <= 300) return `${prop}: ${N_BG[Math.max(200, shade)] || N_BG[300]}`
+      if (shade >= 700) return `${prop}: ${N_TEXT[700]}`
       return null
     }
     return null
@@ -143,73 +146,73 @@ const header = `/* AVTOMATIK YARATILGAN — scripts/gen-dark-theme.js (loyihadag
    Yangi rang klassi qo'shilsa va qorong'ida noto'g'ri ko'rinsa — shu ro'yxatga qo'shing. */
 @media screen {
 html.dark { color-scheme: dark; }
-html.dark body { background-color: #0b1120; color: #e2e8f0; }
+html.dark body { background-color: #1b1a1a; color: #e6e4e2; }
 html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
 `
 const footer = `
-/* ── Orqa fon, shisha va to'q elementlar ── */
-html.dark .dashboard-bg {
-  background-image:
-    linear-gradient(180deg, rgba(8, 13, 26, 0.88) 0%, rgba(8, 13, 26, 0.8) 140px, rgba(8, 13, 26, 0.72) 50%, rgba(8, 13, 26, 0.86) 100%),
-    var(--dash-bg, url('/bg/dashboard-bg.jpg'));
-}
+/* ── Minimalist qorong'i (2026-12-09): oq rejimning teskarisi — tekis panellar, bitta ingichka chiziq,
+   shisha, gradient va soyalar yo'q. Asosiy tugma — och (oq rejimdagi to'q tugmaning teskarisi) ── */
+html.dark .dashboard-bg { background-image: none; background-color: #1b1a1a; }
 html.dark .liquid-glass:not(#app-sidebar *),
+html.dark .glass-bar,
 html.dark .app-glass :is(div, section, article, aside, form, nav, header, ul)[class*="rounded-"].bg-white:is(.border, [class*="shadow"]):not(.tech-card):not(#app-sidebar *) {
-  background: linear-gradient(150deg, rgba(30, 41, 66, 0.72) 0%, rgba(17, 26, 46, 0.6) 55%, rgba(22, 32, 56, 0.68) 100%);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
-    0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  background: ${PAPER} !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: #363433;
+  box-shadow: none !important;
+  transition: border-color 0.15s ease;
 }
-html.dark .liquid-glass::after {
-  background: radial-gradient(140% 70% at 0% 0%, rgba(148, 197, 255, 0.10) 0%, rgba(148, 197, 255, 0) 55%);
+html.dark .liquid-glass::after { display: none; }
+html.dark .liquid-glass:not(#app-sidebar *):hover { border-color: #4f4b49; }
+html.dark .kanban-glass-col {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: #222121 !important;
+  border-color: transparent;
+  box-shadow: none;
 }
-html.dark .liquid-glass:not(#app-sidebar *):hover {
-  background: linear-gradient(150deg, rgba(38, 52, 82, 0.8) 0%, rgba(22, 32, 56, 0.7) 55%, rgba(28, 40, 68, 0.76) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 36px -14px rgba(0, 0, 0, 0.7);
-}
-html.dark .liquid-glass.border-white\\/70, html.dark .liquid-glass:hover { border-color: rgba(255, 255, 255, 0.1); }
-html.dark .kanban-glass-col { border-color: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+/* Bo'lim tablari qatori — ramkasiz, faqat tagidagi chiziq */
 html.dark .app-glass .border-b:has(> [role="tablist"], > .tab-strip, > div > [role="tablist"]):not([class*="rounded-"].bg-white .border-b):not(#app-sidebar *) {
-  background: linear-gradient(150deg, rgba(30, 41, 66, 0.7) 0%, rgba(17, 26, 46, 0.58) 100%);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -14px rgba(0, 0, 0, 0.6);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #363433;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
-html.dark .app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.bg-slate-50, .bg-gray-50):not(#app-sidebar *) { background-color: rgba(148, 163, 184, 0.06); }
+html.dark .app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.bg-slate-50, .bg-gray-50):not(#app-sidebar *) { background-color: rgba(${LINE}, 0.05); }
 html.dark .app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(li, tr, td, a, div, section).bg-white:not([class*="rounded-"]):not(#app-sidebar *) { background-color: transparent; }
-html.dark .app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.border-slate-100, .border-slate-200, .divide-slate-100 > *):not(#app-sidebar *) { border-color: rgba(148, 163, 184, 0.12); }
-html.dark .app-glass :is(.border-white\\/60, .border-white\\/70, .border-white\\/80) { border-color: rgba(255, 255, 255, 0.08); }
-html.dark .app-glass :is(.bg-white\\/25, .bg-white\\/30):not(#app-sidebar *) { background-color: rgba(17, 26, 46, 0.35); }
-/* Asosiy to'q tugmalar va sarlavha ikonkalari — qorong'i fonda ko'rinsin: menyudan bir pog'ona ochroq ko'k */
+html.dark .app-glass [class*="rounded-"].bg-white:is(.border, [class*="shadow"]) :is(.border-slate-100, .border-slate-200, .divide-slate-100 > *):not(#app-sidebar *) { border-color: rgba(${LINE}, 0.12); }
+html.dark .app-glass :is(.border-white\\/60, .border-white\\/70, .border-white\\/80) { border-color: #363433; }
+html.dark .app-glass :is(.bg-white\\/25, .bg-white\\/30):not(#app-sidebar *) { box-shadow: none; }
+/* Asosiy tugmalar va faol filtrlar: och fon, to'q yozuv (ichidagi oq/kulrang yozuvlar ham to'q bo'ladi).
+   Oynalar (Modal, body'ga chiqadi) uchun xuddi shu qoida — globals.css, [role="dialog"] */
 html.dark .app-glass :is(.bg-slate-900, .bg-gray-900):not(.tech-card *):not(#app-sidebar *) {
-  background-color: #22345c;
-  background-image: linear-gradient(180deg, rgba(147, 197, 253, 0.16) 0%, rgba(59, 130, 246, 0.04) 60%, rgba(15, 23, 42, 0) 100%);
-  box-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.18), 0 0 0 1px rgba(147, 197, 253, 0.12);
+  background-color: #eceae8;
+  background-image: none;
+  box-shadow: none;
+  color: #1b1a1a;
 }
-html.dark .app-glass :is(.hover\\:bg-slate-700, .hover\\:bg-slate-800, .hover\\:bg-gray-800):not(#app-sidebar *):hover { background-color: #2c4272; }
-html.dark .app-glass .border-slate-900:not(.tech-card *):not(#app-sidebar *) { border-color: #93c5fd; }
-html.dark .glass-bar {
-  background: linear-gradient(150deg, rgba(30, 41, 66, 0.82) 0%, rgba(17, 26, 46, 0.72) 100%);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 32px -14px rgba(0, 0, 0, 0.7);
-}
-/* Kuchsiz kompyuter (lite-glass): qorong'i panellar zichroq, xiralashtirishsiz */
+html.dark .app-glass :is(.bg-slate-900, .bg-gray-900):not(.tech-card *):not(#app-sidebar *) :is(.text-white, [class*="text-white/"], [class*="text-slate-"], [class*="text-gray-"]):not(#app-sidebar *) { color: inherit; }
+html.dark .app-glass :is(.bg-slate-900, .bg-gray-900):is(.hover\\:bg-slate-700, .hover\\:bg-slate-800, .hover\\:bg-gray-800):not(#app-sidebar *):hover { background-color: #ffffff; }
+html.dark .app-glass .border-slate-900:not(.tech-card *):not(#app-sidebar *) { border-color: #eceae8; }
+/* Kuchsiz kompyuter (lite-glass) — xuddi shunday tekis */
 html.dark.lite-glass .liquid-glass:not(#app-sidebar *),
 html.dark.lite-glass .glass-bar,
-html.dark.lite-glass .app-glass [class*="rounded-"].bg-white:not(.tech-card):not(#app-sidebar *) { background: rgba(17, 26, 46, 0.94) !important; }
-html.dark.lite-glass .kanban-glass-col:not(#app-sidebar *) { background-color: rgba(15, 23, 41, 0.86) !important; }
-html.dark .kanban-glass-col .liquid-glass:not(#app-sidebar *) { background: linear-gradient(150deg, rgba(30, 41, 66, 0.9) 0%, rgba(17, 26, 46, 0.82) 100%); }
+html.dark.lite-glass .app-glass [class*="rounded-"].bg-white:not(.tech-card):not(.tech-card *):not(#app-sidebar *) { background: ${PAPER} !important; }
+html.dark.lite-glass .kanban-glass-col:not(#app-sidebar *) { background-color: #222121 !important; }
 /* Shakl maydonlari */
-html.dark :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not(.tech-card *):not(.bg-transparent) { background-color: rgba(11, 17, 32, 0.6); color: #e2e8f0; }
+html.dark :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not(.tech-card *):not(.bg-transparent) { background-color: #222121; color: #e6e4e2; }
 /* Fonsiz maydonlar (qidiruv chizig'i va h.k.) — fon qo'shilmaydi, faqat matn rangi */
-html.dark :is(input, textarea).bg-transparent:not(.tech-card *) { color: #e2e8f0; }
-html.dark .search-underline:hover { border-bottom-color: rgba(148, 163, 184, 0.35); }
-html.dark .search-underline:focus, html.dark .search-underline:focus-visible { border-bottom-color: #93c5fd; }
-html.dark .search-underline::placeholder { color: #8a98ad; }
-html.dark :is(input, textarea)::placeholder { color: #7a8aa0; }
-html.dark ::-webkit-scrollbar-thumb { background-color: rgba(148, 163, 184, 0.25); }
-}
-`
+html.dark :is(input, textarea).bg-transparent:not(.tech-card *) { color: #e6e4e2; }
+html.dark .search-underline:hover { border-bottom-color: rgba(${LINE}, 0.35); }
+html.dark .search-underline:focus, html.dark .search-underline:focus-visible { border-bottom-color: #eceae8; }
+html.dark .search-underline::placeholder { color: ${N_TEXT[400]}; }
+html.dark :is(input, textarea)::placeholder { color: ${N_TEXT[400]}; }
+html.dark ::-webkit-scrollbar-thumb { background-color: rgba(${LINE}, 0.22); }
+}`
 fs.writeFileSync(ROOT + 'app/theme-dark.css', header + rules.join('\n') + '\n' + footer)
 console.log('classes:', found.size, 'rules:', rules.length)

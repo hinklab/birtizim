@@ -16,10 +16,8 @@ import type { ProfileUser } from '@/lib/auth/profileUser'
 import { cn } from '@/lib/utils'
 import { usePreventWindowFileDrop } from '@/lib/hooks/useFileDrop'
 
-/** Hamma uchun standart orqa fon */
-export const DEFAULT_BACKGROUND = '/bg/dashboard-bg.jpg'
 const BG_EVENT = 'pf-background'
-/** Profil sahifasidan: orqa fonni shu zahoti almashtirish ('' — standart) */
+/** Profil sahifasidan: orqa fonni shu zahoti almashtirish ('' yoki 'none' — rasmsiz, tekis fon) */
 export function setLiveBackground(url: string) {
   window.dispatchEvent(new CustomEvent(BG_EVENT, { detail: url }))
 }
@@ -50,8 +48,9 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
   useEffect(() => { if (blocked) router.replace(blocked) }, [blocked, router])
   const [isOpen, setIsOpen] = useState(initialOpen)
   const [mounted, setMounted] = useState(false)
-  // Shaxsiy orqa fon (bo'sh — standart)
+  // Shaxsiy orqa fon rasmi (bo'sh yoki 'none' — rasmsiz, tekis fon; 2026-12-09 dan standart rasm yo'q)
   const [background, setBackground] = useState(user.backgroundUrl || '')
+  const hasImage = Boolean(background) && background !== 'none'
   useEffect(() => {
     const on = (e: Event) => setBackground(String((e as CustomEvent).detail || ''))
     window.addEventListener(BG_EVENT, on)
@@ -117,13 +116,13 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
   return (
     <DashboardUserContext.Provider value={user}>
     <CompanyConfigContext.Provider value={company}>
-    <div className="pf-shell relative min-h-screen bg-gray-50 isolate">
-      {/* Orqa fon — rasm yumshoq oq qatlam ostida: kontentga xalal bermaydi, shisha kartalar uchun rang beradi */}
+    <div className={cn('pf-shell relative min-h-screen bg-gray-50 isolate', hasImage && 'has-bg')}>
+      {/* Orqa fon — tekis; xodim rasm qo'ygan bo'lsa rasm yumshoq parda ostida (globals.css, .dashboard-bg[data-image]) */}
       <div
         aria-hidden="true"
         className="dashboard-bg pointer-events-none fixed inset-0 -z-10"
-        // 'none' — xodim orqa fon rasmini öçirgan (tekis fon)
-        style={background ? ({ ['--dash-bg' as any]: background === 'none' ? 'none' : `url("${background.replace(/"/g, '%22')}")` } as React.CSSProperties) : undefined}
+        data-image={hasImage ? '' : undefined}
+        style={hasImage ? ({ ['--dash-bg' as any]: `url("${background.replace(/"/g, '%22')}")` } as React.CSSProperties) : undefined}
       />
       <Sidebar user={user} isOpen={isOpen} onToggle={handleToggle} mounted={mounted} />
       {/* 1, 2, 3 ... — sahifaning ichki bo'limlari (tablar) */}

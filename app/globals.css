@@ -70,11 +70,11 @@
     border-color: #94a3b8 !important;
   }
   html.dark :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):not(.search-underline):not(.tk-pop-input):is(:focus, :focus-visible) {
-    border-color: rgba(148, 163, 184, 0.55) !important;
+    border-color: rgba(214, 211, 208, 0.55) !important;
   }
   /* Telefon maydoni (components/ui/phone-input.tsx): qobig'i maydon kabi fokuslanadi */
   .phone-field:focus-within { outline: none !important; box-shadow: none !important; border-color: #94a3b8 !important; }
-  html.dark .phone-field:focus-within { border-color: rgba(148, 163, 184, 0.55) !important; }
+  html.dark .phone-field:focus-within { border-color: rgba(214, 211, 208, 0.55) !important; }
 
   /* Minimal qidiruv maydoni (Xodimlar, Mijozlar, Buyurtmalar): ko'k ramka o'rniga fokusni tagidagi chiziq
      ko'rsatadi (to'q rangga o'tadi). Bosilganda yordamchi matn so'nib yo'qoladi, chiqilganda qaytadi. */
@@ -139,9 +139,6 @@
 
 /* ── Orqa fon va "liquid glass" ── */
 .dashboard-bg {
-  background-image:
-    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(248, 250, 252, 0.76) 140px, rgba(248, 250, 252, 0.64) 50%, rgba(248, 250, 252, 0.78) 100%),
-    var(--dash-bg, url('/bg/dashboard-bg.jpg'));
   background-size: cover;
   background-position: center;
 }
@@ -392,10 +389,10 @@ html.dark [data-tone="green"] { --tk-num: #ecfdf5; --tk-tile-a: rgba(167, 243, 2
 .tk-shine { background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), transparent); }
 
 html.dark .tk-frame {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.2));
-  box-shadow: 0 18px 40px -20px rgba(2, 6, 23, 0.75);
+  background: #363433;
+  box-shadow: none;
 }
-html.dark .tk-glass { background-color: rgba(2, 6, 23, 0.7); }
+html.dark .tk-glass { background-color: #2a2828; }
 html.dark .tk-text { color: rgba(255, 255, 255, 0.88); }
 html.dark .tk-glint { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent); }
 html.dark .tk-edge { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent); }
@@ -409,7 +406,7 @@ html.lite-glass .ticker-glass {
   backdrop-filter: none !important;
   background-color: rgba(255, 255, 255, 0.94);
 }
-html.lite-glass.dark .ticker-glass { background-color: rgba(2, 6, 23, 0.88); }
+html.lite-glass.dark .ticker-glass { background-color: #2a2828; }
 
 /* Skeleton animation */
 @keyframes shimmer {
@@ -553,8 +550,8 @@ html:not(.dark) .app-glass :is(.bg-white\/25, .bg-white\/30) { background-color:
 }
 .print-shadow-tag svg { color: #047857; }
 html.dark .print-shadow-tag {
-  color: #e2e8f0;
-  background-color: rgba(17, 26, 46, 0.94);
+  color: #e6e4e2;
+  background-color: rgba(42, 40, 40, 0.96);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.6);
 }
 html.dark .print-shadow-tag svg { color: #6ee7b7; }
@@ -571,11 +568,11 @@ html.dark .print-shadow-tag svg { color: #6ee7b7; }
 .tk-btn:focus-visible { box-shadow: 0 0 0 2px #3b82f6; }
 .tk-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 html.dark .tk-btn {
-  color: #e2e8f0;
-  background: linear-gradient(150deg, rgba(30, 41, 66, 0.86), rgba(17, 26, 46, 0.78));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 24px -14px rgba(0, 0, 0, 0.7);
+  color: #e6e4e2;
+  background: #2a2828;
+  box-shadow: inset 0 0 0 1px #363433;
 }
-html.dark .tk-btn:hover:not(:disabled) { color: #fff; background: rgba(44, 66, 114, 0.95); }
+html.dark .tk-btn:hover:not(:disabled) { color: #fff; background: #383636; }
 .tk-pop {
   color: #0f172a;
   background: rgba(255, 255, 255, 0.98);
@@ -589,13 +586,13 @@ html.dark .tk-btn:hover:not(:disabled) { color: #fff; background: rgba(44, 66, 1
 .tk-pop-primary { color: #fff; background: #0f172a; }
 .tk-pop-primary:hover:not(:disabled) { background: #1e293b; }
 .tk-pop button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
-html.dark .tk-pop { color: #e2e8f0; background: rgba(17, 26, 46, 0.98); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 20px 44px -18px rgba(0, 0, 0, 0.8); }
-html.dark .tk-pop-label { color: #9eabbe; }
-html.dark .tk-pop .tk-pop-input { color: #f1f5f9; background: rgba(11, 17, 32, 0.8); box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.3); }
-html.dark .tk-pop .tk-pop-input:focus, html.dark .tk-pop .tk-pop-input:focus-visible { outline: none !important; box-shadow: inset 0 0 0 1.5px #94a3b8; }
-html.dark .tk-pop-ghost { color: #cbd5e1; }
-html.dark .tk-pop-ghost:hover { background: rgba(148, 163, 184, 0.12); }
-html.dark .tk-pop-primary { color: #0f172a; background: #e2e8f0; }
+html.dark .tk-pop { color: #e6e4e2; background: #2a2828; box-shadow: 0 0 0 1px #363433, 0 20px 44px -18px rgba(0, 0, 0, 0.8); }
+html.dark .tk-pop-label { color: #a5a19e; }
+html.dark .tk-pop .tk-pop-input { color: #f5f4f2; background: #222121; box-shadow: inset 0 0 0 1px #454242; }
+html.dark .tk-pop .tk-pop-input:focus, html.dark .tk-pop .tk-pop-input:focus-visible { outline: none !important; box-shadow: inset 0 0 0 1.5px #a5a19e; }
+html.dark .tk-pop-ghost { color: #ccc9c6; }
+html.dark .tk-pop-ghost:hover { background: rgba(214, 211, 208, 0.1); }
+html.dark .tk-pop-primary { color: #1b1a1a; background: #eceae8; }
 html.dark .tk-pop-primary:hover:not(:disabled) { background: #fff; }
 /* Xabar qo'shish oynasidagi maydonlar: umumiy ko'k fokus halqasi o'rniga chegaraning o'zi to'qlashadi
    (umumiy qoida @layer base ichida !important — bekor qilish ham shu qatlamda bo'lishi kerak) */
@@ -631,19 +628,21 @@ html.theme-reveal-out::view-transition-new(root) { z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .lead-chat-in { animation: none; } }
 /* Lid oynasi (keng ekran) harakati — components/crm/LeadsBoard.tsx da motion/react bilan (CSS emas) */
 
-/* Oynalar (Modal — body'ga chiqadi, .app-glass tashqarisida) — asosiy to'q tugma qorong'i rejimda sahifadagi kabi
-   ko'k bo'lsin (theme-dark.css dagi .app-glass qoidasi bilan bir xil). Shunda butun saytda asosiy tugma BITTA ko'rinishda */
-html.dark [role="dialog"] :is(.bg-slate-900, .bg-gray-900):not(.tech-card *) {
-  background-color: #22345c;
-  background-image: linear-gradient(180deg, rgba(147, 197, 253, 0.16) 0%, rgba(59, 130, 246, 0.04) 60%, rgba(15, 23, 42, 0) 100%);
-  box-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.18), 0 0 0 1px rgba(147, 197, 253, 0.12);
+/* Oynalar (Modal — body'ga chiqadi, .app-glass tashqarisida) — asosiy tugma qorong'i rejimda sahifadagi kabi
+   och fon, to'q yozuv (theme-dark.css dagi .app-glass qoidasi bilan bir xil). Butun saytda asosiy tugma BITTA ko'rinishda */
+html.dark [role="dialog"] :is(.bg-slate-900, .bg-gray-900):not(.tech-card *):not(#app-sidebar *) {
+  background-color: #eceae8;
+  background-image: none;
+  box-shadow: none;
+  color: #1b1a1a;
 }
-html.dark [role="dialog"] :is(.hover\:bg-slate-700, .hover\:bg-slate-800):hover { background-color: #2c4272; }
-html.dark [role="dialog"] .border-slate-900:not(.tech-card *) { border-color: #93c5fd; }
+html.dark [role="dialog"] :is(.bg-slate-900, .bg-gray-900):not(.tech-card *):not(#app-sidebar *) :is(.text-white, [class*="text-white/"], [class*="text-slate-"], [class*="text-gray-"]):not(#app-sidebar *) { color: inherit; }
+html.dark [role="dialog"] :is(.bg-slate-900, .bg-gray-900):is(.hover\:bg-slate-700, .hover\:bg-slate-800):not(#app-sidebar *):hover { background-color: #ffffff; }
+html.dark [role="dialog"] .border-slate-900:not(.tech-card *) { border-color: #eceae8; }
 
 /* ══ birtizim: minimalist ko'rinish (2026-12-07) ══════════════════════════════════════════════════════
-   Asos — logodagi to'q kulrang #373435, oq fon, ingichka chiziqlar. Orqa fon rasmi, shisha effekti va
-   ko'p qatlamli soyalar yorug' rejimda o'chirilgan. Qorong'i rejim (theme-dark.css) o'zgarmagan. */
+   Asos — logodagi to'q kulrang #373435, oq fon, ingichka chiziqlar. Shisha effekti va ko'p qatlamli
+   soyalar o'chirilgan. Qorong'i rejim (theme-dark.css) — shuning teskarisi (2026-12-09). */
 :root {
   --ink: #373435;
   --paper: #ffffff;
@@ -664,8 +663,24 @@ html.dark [role="dialog"] .border-slate-900:not(.tech-card *) { border-color: #9
 .hub-grid { background: var(--line); }
 .hub { background: var(--paper) !important; }
 
-/* Tekis fon: rasm va gradient yo'q */
+/* Tekis fon. Xodim Profil → Orqa fon'da rasm qo'ysa (ikkala rejimda) — rasm yumshoq parda ostida: tepada
+   (sarlavha, tablar turgan joyda) parda qalinroq, yozuv o'qilsin. Shisha/xiralashtirish yo'q — panellar tekisligicha */
 html:not(.dark) .dashboard-bg { background-image: none; background-color: var(--surface); }
+html:not(.dark) .dashboard-bg[data-image] {
+  background-image:
+    linear-gradient(180deg, rgba(245, 245, 244, 0.86) 0%, rgba(245, 245, 244, 0.74) 140px, rgba(245, 245, 244, 0.58) 50%, rgba(245, 245, 244, 0.74) 100%),
+    var(--dash-bg);
+}
+html.dark .dashboard-bg[data-image] {
+  background-image:
+    linear-gradient(180deg, rgba(27, 26, 26, 0.88) 0%, rgba(27, 26, 26, 0.78) 140px, rgba(27, 26, 26, 0.62) 50%, rgba(27, 26, 26, 0.8) 100%),
+    var(--dash-bg);
+}
+/* Rasm bor bo'lsa Kanban ustunlari biroz shaffof — rasm ko'rinib tursin (xiralashtirishsiz, kartalar o'zi oq) */
+.pf-shell.has-bg .kanban-glass-col { background-color: rgba(239, 239, 237, 0.8) !important; }
+html.dark .pf-shell.has-bg .kanban-glass-col { background-color: rgba(34, 33, 33, 0.82) !important; }
+/* Chap menyu: qorong'i rejimda sahifadan bir pog'ona to'qroq (yorug'da — logo rangi) */
+html.dark #app-sidebar { background-color: #141313; box-shadow: inset -1px 0 0 #2a2828; }
 
 /* Panellar: shisha o'rniga oq fon va bitta ingichka chiziq */
 html:not(.dark) .liquid-glass,
@@ -724,15 +739,26 @@ html:not(.dark) .app-glass .border-slate-900 { border-color: var(--ink); }
 }
 
 /* Bosh ekran — qorong'i rejim: to'q fon, och yozuv; kartochka ustiga kelganda och fonga o'tadi (yorug' rejimning teskarisi) */
-html.dark .hub { background: #0b1120 !important; color: #e8edf4; }
-html.dark .hub-grid { background: rgba(148, 163, 184, 0.16); }
-html.dark .hub header { background: #0b1120; }
-html.dark .hub header a { color: #e8edf4; }
-html.dark .hub header a:hover, html.dark .hub header button:hover { background: rgba(148, 163, 184, 0.14); color: #fff; }
+html.dark .hub { background: #1b1a1a !important; color: #eceae8; }
+html.dark .hub-grid { background: #363433; }
+html.dark .hub header { background: #1b1a1a; }
+html.dark .hub header a { color: #eceae8; }
+html.dark .hub header a:hover, html.dark .hub header button:hover { background: rgba(214, 211, 208, 0.12); color: #fff; }
 html.dark .hub-logo { filter: invert(1) hue-rotate(180deg); }
-html.dark .hub-card { background: #0b1120 !important; color: #e8edf4; }
-html.dark .hub-card:hover, html.dark .hub-card:focus-visible { background: #e8edf4 !important; color: #373435 !important; }
+html.dark .hub-card { background: #1b1a1a !important; color: #eceae8; }
+html.dark .hub-card:hover, html.dark .hub-card:focus-visible { background: #eceae8 !important; color: #373435 !important; }
 html.dark .hub-card:hover :is(span, svg), html.dark .hub-card:focus-visible :is(span, svg) { color: inherit; }
-html.dark .hub-card:hover span span + span, html.dark .hub-card:focus-visible span span + span { color: #5c6b80; }
+html.dark .hub-card:hover span span + span, html.dark .hub-card:focus-visible span span + span { color: #6b6866; }
 /* Yopiq bo'lim (kompaniya sozlamasida o'chirilgan) */
-html.dark .hub-locked { background: #0e1628 !important; color: #3b4a61 !important; }
+html.dark .hub-locked { background: #201f1f !important; color: #4a4745 !important; }
+
+/* Qorong'i rejim: logo rangida qo'lda yozilgan tugmalar (bg-[#373435]) panel fonida (#2a2828) ko'rinmay qolardi —
+   ular ham asosiy tugma kabi teskari: och fon, to'q yozuv. Chap menyu, bosh ekran (.hub), kirish sahifasi tegilmaydi */
+html.dark :is(.pf-shell, [role="dialog"]) :is(button, a, label, span).bg-\[\#373435\]:not(#app-sidebar *):not(.hub *):not(.tech-card *) {
+  background-color: #eceae8;
+  color: #1b1a1a;
+}
+html.dark :is(.pf-shell, [role="dialog"]) :is(button, a, label, span).bg-\[\#373435\]:not(#app-sidebar *):not(.hub *):not(.tech-card *) :is(.text-white, [class*="text-white/"], .text-\[\#373435\]) { color: inherit; }
+html.dark :is(.pf-shell, [role="dialog"]) .bg-\[\#373435\].hover\:bg-\[\#4a4748\]:not(#app-sidebar *):not(.hub *):hover { background-color: #ffffff; }
+html.dark :is(.pf-shell, [role="dialog"]) .text-\[\#373435\]:not(#app-sidebar *):not(.hub *):not(.tech-card *) { color: #eceae8; }
+html.dark :is(.pf-shell, [role="dialog"]) .border-\[\#373435\]:not(#app-sidebar *):not(.hub *):not(.tech-card *) { border-color: #eceae8; }
