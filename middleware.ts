@@ -2,9 +2,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 import { isDemo } from '@/lib/dev/demo'
 import { COMPANY_HEADER, companyOfUser } from '@/lib/company/tenant'
+import { companyPaused } from '@/lib/company/status'
 
 const PUBLIC_ROUTES = [
   '/login',
+  // Kompaniya to'xtatilgan — xabar va "Chiqish" (kirgan, lekin kompaniyasi to'xtatilgan xodim shu yerga yo'naltiriladi)
+  '/toxtatilgan',
   // Mijozlar Telegram boti — o'z maxfiy kaliti (CLIENT_BOT_WEBHOOK_SECRET) bilan tekşiriladi
   '/api/client-bot/webhook',
   // CRM: tashqi manbadan lid (Cloudflare ko'prigi) — o'z maxfiy kaliti (LEADS_INGEST_SECRET) bilan tekshiriladi
@@ -90,7 +93,14 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  return pass(request, companyOfUser(user), response)
+  // Kompaniya to'xtatilgan (bosh admin, /kompaniyalar) — xodimlar ishlay olmaydi, ma'lumot o'chmaydi. Chiqish ochiq qoladi
+  const companyId = companyOfUser(user)
+  if (pathname !== '/api/auth/logout' && await companyPaused(companyId)) {
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: "Tizim vaqtinça töxtatilgan" }, { status: 423 })
+    return NextResponse.redirect(new URL('/toxtatilgan', request.url))
+  }
+
+  return pass(request, companyId, response)
 }
 
 export const config = {

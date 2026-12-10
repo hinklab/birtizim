@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
   const db = systemClient()
   const { data: company } = await db.from('companies').select('id, slug, name, status').eq('id', companyId).maybeSingle()
   if (!company) return bad('Kompaniya topilmadi', 404)
+  if ((company as { status: string }).status === 'paused') return bad("Kompaniya töxtatilgan — avval qayta yoqing", 409)
 
   // Kompaniyaning «admin» loginli profili (admin paneli); yöq bölsa — eng birinçi faol admin (hisobi bor)
   const { data: admins } = await db.from('employees').select('id, full_name, login, email, auth_user_id, created_at')

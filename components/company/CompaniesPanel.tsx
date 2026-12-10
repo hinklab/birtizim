@@ -7,12 +7,13 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, LogIn, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, LogIn, Plus, Settings2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { markLoginPass } from '@/lib/auth/pinSession'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { SetupWizard } from '@/components/company/SetupWizard'
+import { CompanyManage } from '@/components/company/CompanyManage'
 import { DEFAULT_COMPANY_CONFIG, type CompanyConfig } from '@/lib/company/config'
 import { COMPANY_SLUG_RE } from '@/lib/company/tenant'
 
@@ -38,6 +39,8 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
   const [created, setCreated] = useState<{ slug: string; login: string; name: string } | null>(null)
   const [entering, setEntering] = useState<string | null>(null)
   const [enterErr, setEnterErr] = useState('')
+  // Boshqarish oynasi ochiq kompaniya
+  const [managing, setManaging] = useState<string | null>(null)
 
   /** Kompaniya adminining profiliga kirish: server bir martalik kod beradi, brauzer sessiyani shu admin bilan almashtiradi */
   async function enter(c: CompanyItem) {
@@ -126,27 +129,37 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
             </div>
             <ul className="mt-8 divide-y divide-[#E4E4E2] border-y border-[#E4E4E2]">
               {companies.map((c) => (
-                <li key={c.id}>
-                  <button type="button" disabled={entering !== null} onClick={() => void enter(c)}
-                    className={cn('group flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1 py-5 text-left hover:bg-[#F5F5F4] disabled:opacity-60 sm:-mx-3 sm:w-[calc(100%+1.5rem)] sm:px-3 rounded-lg', focusRing)}>
+                <li key={c.id} className="flex items-center gap-2">
+                  <button type="button" disabled={entering !== null || c.status === 'paused'} onClick={() => void enter(c)}
+                    className={cn('group flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-5 text-left hover:bg-[#F5F5F4] disabled:opacity-60 sm:-ml-3 sm:px-3 rounded-lg', focusRing)}>
                     <span className="min-w-0">
                       <span className="block text-2xl font-bold tracking-tight">{c.name}</span>
                       <span className="mt-0.5 block text-sm text-[#8A8887]">Kiriş kodi: <span className="font-semibold text-[#373435]">{c.slug}</span></span>
                     </span>
                     <span className="flex items-center gap-4">
                       <span className="text-sm text-[#6B6968] tabular-nums">
-                        {c.employees} ta faol xodim{c.status !== 'active' ? ' · toxtatilgan' : ''}
+                        {c.employees} ta faol xodim{c.status === 'paused' ? ' · töxtatilgan' : ''}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#373435]">
-                        {entering === c.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
-                        Admin bölib kiriş
-                      </span>
+                      {c.status !== 'paused' && (
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#373435]">
+                          {entering === c.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
+                          Admin bölib kiriş
+                        </span>
+                      )}
                     </span>
+                  </button>
+                  <button type="button" onClick={() => setManaging(c.id)} aria-label={`${c.name}: boşqariş`}
+                    className={cn('inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#E4E4E2] px-3 text-sm font-semibold hover:bg-[#F5F5F4]', focusRing)}>
+                    <Settings2 className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">Boşqariş</span>
                   </button>
                 </li>
               ))}
             </ul>
             {enterErr && <p role="alert" className="mt-3 text-sm font-medium text-rose-700">{enterErr}</p>}
+            {managing && (
+              <CompanyManage companyId={managing} onClose={() => setManaging(null)}
+                onChanged={(u) => setCompanies((list) => list.map((x) => (x.id === u.id ? { ...x, name: u.name, status: u.status } : x)))} />
+            )}
           </>
         )}
 
