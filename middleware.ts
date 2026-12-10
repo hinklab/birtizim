@@ -9,6 +9,8 @@ const PUBLIC_ROUTES = [
   '/api/client-bot/webhook',
   // CRM: tashqi manbadan lid (Cloudflare ko'prigi) — o'z maxfiy kaliti (LEADS_INGEST_SECRET) bilan tekshiriladi
   '/api/leads/ingest',
+  // CRM: tashqi bot suhbati (lid ochilgandan keyingi xabarlar) — ingest bilan bir xil kalit
+  '/api/leads/chat',
   // CRM: ManyChat → sayt → Worker (Instagram yozishmasi, L23) — Worker'ning x-bot-secret kaliti (MANYCHAT_BOT_SECRET) bilan
   '/api/leads/manychat',
   // CRM nazorati: Supabase pg_cron → eslatmalar — o'z kaliti (CRM_TICK_SECRET) bilan; GET (sinov) — ichida admin tekshiriladi
