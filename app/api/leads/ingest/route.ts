@@ -6,6 +6,7 @@ import {
   type LeadLine,
 } from '@/lib/crm/leads'
 import { linkContactToNewLead } from '@/lib/crm/manychat'
+import { renameLegacyKeys } from '@/lib/crm/fields'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * Tana (JSON), hammasi ixtiyoriy, lekin kontaktdan kamida bittasi kerak:
  *   { source: "Instagram DM", contact: "+998…|@username", phone, telegram, instagram,
  *     message: "birinchi xabar", messages: ["oldingi", "xabarlar"],
- *     request: { book_type, copies, format, amount } }
+ *     request: { product, qty, details, amount } } — eski kalitlar (book_type, copies, format) ham qabul qilinadi
  * → { ok: true, id, repeat: boolean }
  *
  * Sayt formasi (Book Factory katalogi, 2026-12-09): { source: "Katalog sayti", channel: "site", phone, message, request }.
@@ -30,12 +31,12 @@ export const dynamic = 'force-dynamic'
  */
 /**
  * Kalit qaysi kompaniya va liniyaniki: kompaniyaning lid kaliti (Sozlamalar → Tashqi ulanishlar) yoki eski LEADS_INGEST_SECRET —
- * zavod liniyasi; UV kaliti (LEADS_INGEST_SECRET_UV) — UV liniyasi. Mos kelmasa — null
+ * asosiy liniya; UV kaliti (LEADS_INGEST_SECRET_UV) — UV liniyasi. Mos kelmasa — null
  */
 async function authorized(req: NextRequest): Promise<{ companyId: string; line: LeadLine } | null> {
   const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.headers.get('x-leads-secret') || ''
-  const factory = await companyBySecret('ingest', got)
-  if (factory) return { companyId: factory, line: 'factory' }
+  const main = await companyBySecret('ingest', got)
+  if (main) return { companyId: main, line: 'main' }
   const uv = await companyBySecret('ingest_uv', got)
   if (uv) return { companyId: uv, line: 'uv' }
   return null
@@ -80,13 +81,13 @@ async function ingest(req: NextRequest, line: LeadLine) {
     ...(message ? [message] : []),
   ].slice(-50).map((t) => ({ text: t as string, at: now, channel }))
   // Bot mijoz aytmagan maydonni null yuboradi — null/bo'ş qiymat eski ma'lumotni öçirib yubormasin
-  const request = Object.fromEntries(
+  const request = renameLegacyKeys(Object.fromEntries(
     Object.entries(body.request && typeof body.request === 'object' ? body.request : {})
       .filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object' && String(v).trim() !== '')
       // Taşqi forma — qiymat qisqa matn yoki son bölsin (uzun matn / obyekt kartani buzmasin)
       .slice(0, 20)
       .map(([k, v]) => [String(k).slice(0, 40), typeof v === 'number' ? v : String(v).slice(0, 300)]),
-  )
+  ))
 
   const db = serviceClient()
   const existing = await findExistingLead({ phone, telegram, instagram, line })
@@ -117,7 +118,7 @@ async function ingest(req: NextRequest, line: LeadLine) {
       leadId: existing.id, type: 'repeat', fromStage: existing.stage, toStage: keepStage ? existing.stage : 'new',
       note: message, details: { source, ...(existing.archived_at ? { unarchived: true } : {}) },
     })
-    if (line === 'factory' || existing.assigned_to) await notifyLead(existing.assigned_to, 'Lid qayta yozdi', [phone || telegram || instagram || contactRaw, message].filter(Boolean).join('\n'), existing.id)
+    if (line === 'main' || existing.assigned_to) await notifyLead(existing.assigned_to, 'Lid qayta yozdi', [phone || telegram || instagram || contactRaw, message].filter(Boolean).join('\n'), existing.id)
     return NextResponse.json({ ok: true, id: existing.id, repeat: true })
   }
 
@@ -132,7 +133,7 @@ async function ingest(req: NextRequest, line: LeadLine) {
   // Instagram suhbati (ManyChat vositachisi yozgan, bot javoblari bilan) — shu lidga bog'lanadi (L23). Worker lidni
   // javobdan keyin yuboradi, shuning uchun suhbat lid ochilishidan oldin yozilgan bo'ladi
   // ManyChat suhbati — hozircha faqat zavod profili boti (UV profili boti ulanganda alohida qilinadi)
-  if (line === 'factory') await linkContactToNewLead(data.id, phone).catch((e) => console.error('linkContactToNewLead:', e?.message || e))
+  if (line === 'main') await linkContactToNewLead(data.id, phone).catch((e) => console.error('linkContactToNewLead:', e?.message || e))
   // UV lidi biriktirilmasa (UV xodim yöq) — zavod menejerlariga xabar ketmaydi
   if (line === 'uv' && !assignedTo) return NextResponse.json({ ok: true, id: data.id, repeat: false })
   await notifyLead(assignedTo, `Yangi lid (${source})`, [phone || telegram || instagram || contactRaw, message].filter(Boolean).join('\n'), data.id)

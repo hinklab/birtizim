@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 import { getLeadForm } from '@/lib/crm/leadFormConfig'
-import { cleanFieldValue } from '@/lib/crm/fields'
+import { cleanFieldValue, renameLegacyKeys } from '@/lib/crm/fields'
 import { UUID_RE, getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
 import { formatClientLabel } from '@/lib/orders/displayNumber'
 import { appendMessage, linkTelegramChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
       db.from('lead_events').select('id, created_at, type, from_stage, to_stage, note, details, actor:employees(full_name)')
         .eq('lead_id', id).order('created_at', { ascending: false }).limit(200),
     ])
-    if (!lead || !canAccessLeadLine(actor!, lead.line ?? 'factory') || (!all && lead.assigned_to && lead.assigned_to !== actor!.employeeId)) {
+    if (!lead || !canAccessLeadLine(actor!, lead.line ?? 'main') || (!all && lead.assigned_to && lead.assigned_to !== actor!.employeeId)) {
       return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 })
     }
     const [named] = await withTaskInfo(await withStageSince(await withNetworkNames([await withClientInfo(lead)])))
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
   const archived = req.nextUrl.searchParams.get('archived') === '1'
   let q = db.from('leads').select(LEAD_SELECT).order('last_inbound_at', { ascending: false }).limit(archived ? 300 : 1000)
   q = archived ? q.not('archived_at', 'is', null) : q.is('archived_at', null)
-  q = q.eq('line', line)
+  q = line === 'uv' ? q.eq('line', 'uv') : q.neq('line', 'uv')
   if (!all) q = q.or(`assigned_to.eq.${actor!.employeeId},assigned_to.is.null`)
   const [{ data: leads, error: e }, { data: reasons }, { data: managers }, stages, leadForm] = await Promise.all([
     q,
@@ -154,7 +154,7 @@ async function loadOwned(actor: FileActor, id: string) {
   if (!UUID_RE.test(id)) return { err: 'id notöğri' }
   const { data } = await serviceClient().from('leads').select('*').eq('id', id).maybeSingle()
   if (!data) return { err: 'Lid topilmadi' }
-  if (!canAccessLeadLine(actor, data.line ?? 'factory')) return { err: 'Lid topilmadi' }
+  if (!canAccessLeadLine(actor, data.line ?? 'main')) return { err: 'Lid topilmadi' }
   if (!seesAllLeads(actor) && !isUvActor(actor) && data.assigned_to && data.assigned_to !== actor.employeeId) return { err: "Bu lid boşqa menejerga biriktirilgan" }
   return { lead: data as Record<string, any> }
 }
@@ -201,7 +201,7 @@ export async function POST(req: NextRequest) {
     const clientId = await matchClient({ phone, telegram })
     const { data, error: e } = await db.from('leads').insert({
       source: String(body.source || "Qölda").slice(0, 80), phone, telegram, instagram, contact_raw: String(body.contact || '').slice(0, 200) || null,
-      first_message: message, messages: message ? [{ text: message, at: now }] : [], request: body.request && typeof body.request === 'object' ? body.request : {},
+      first_message: message, messages: message ? [{ text: message, at: now }] : [], request: renameLegacyKeys(body.request),
       assigned_to: assignedTo, client_id: clientId, line,
     }).select('id').single()
     if (e) return bad(e.message, 500)
@@ -413,7 +413,7 @@ export async function POST(req: NextRequest) {
     const o = await loadOwned(actor!, otherId)
     if (!o.lead) return bad(o.err!, o.err === 'Lid topilmadi' ? 404 : 403)
     const other = o.lead
-    if ((lead.line ?? 'factory') !== (other.line ?? 'factory')) return bad('Lidlar turli yönalişda — birlaştirib bölmaydi')
+    if ((lead.line === 'uv') !== (other.line === 'uv')) return bad('Lidlar turli yönalişda — birlaştirib bölmaydi')
     if (lead.order_id && other.order_id && lead.order_id !== other.order_id) return bad('Ikkala lidga ham buyurtma boğlangan — birlaştirib bölmaydi')
     if (lead.client_id && other.client_id && lead.client_id !== other.client_id) return bad('Lidlar turli mijozlarga boğlangan — birlaştirib bölmaydi')
 

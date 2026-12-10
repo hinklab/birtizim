@@ -43,8 +43,8 @@ export async function GET(req: NextRequest) {
   let pq = db.from('crm_penalties').select('id, lead_id, employee_id, kind, label, lead_title, due, day, day_no, amount, test, status, cancel_reason, cancelled_at, appeal, created_at, employee:employees!employee_id(full_name), canceller:employees!cancelled_by(full_name)')
     .gte('day', r.fromDay).lt('day', r.toDay).order('day', { ascending: false }).order('created_at', { ascending: false }).limit(1000)
   let rq = db.from('crm_reminders').select('recipient_id, level').gte('created_at', r.fromIso).lt('created_at', r.toIso).limit(5000)
-  // Nazorat — zavod menejerlari; UV lidlari (2026-12-07) bu hisobotga kirmaydi
-  let lq = db.from('leads').select('assigned_to, created_at, first_contact_at').eq('line', 'factory').gte('created_at', r.fromIso).lt('created_at', r.toIso).limit(5000)
+  // Nazorat — asosiy CRM menejerlari; UV lidlari (2026-12-07) bu hisobotga kirmaydi
+  let lq = db.from('leads').select('assigned_to, created_at, first_contact_at').neq('line', 'uv').gte('created_at', r.fromIso).lt('created_at', r.toIso).limit(5000)
   if (!all) { pq = pq.eq('employee_id', me!); rq = rq.eq('recipient_id', me!); lq = lq.eq('assigned_to', me!) }
   const [{ data: pens, error: pe }, { data: rems }, { data: monthLeads }, { data: staff }, leads] = await Promise.all([
     pq, rq, lq,

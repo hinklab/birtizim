@@ -2,8 +2,9 @@
 // (Sozlamalar → CRM nazorati). Bazada: crm_settings, kalit 'lead_form' (kompaniya bo'yicha ajratilgan). Sozlanmagan
 // bo'lsa — standart ro'yxat. Brauzer va server uchun umumiy.
 //
-// Qiymatlar leads.request (jsonb) ichida maydon kaliti bilan saqlanadi. To'rtta asosiy kalit (book_type, copies, format,
-// amount) eski nomida qoladi — tashqi manbalar (/api/leads/ingest, bot) shu kalitlar bilan yozadi. Kompaniya qo'shgan
+// Qiymatlar leads.request (jsonb) ichida maydon kaliti bilan saqlanadi. To'rtta asosiy kalit: product, qty, details,
+// amount (2026-12-10 gacha book_type, copies, format edi — eski nomni tashqi manbalar hali yuborishi mumkin, LEGACY_KEYS
+// bo'yicha yangisiga o'giriladi). Kompaniya qo'shgan
 // maydon kaliti — f_xxxx. Maydon o'chirilmaydi, yashiriladi (off): eski lidlardagi qiymat bazada qoladi va maydon
 // qaytarilsa yana ko'rinadi. Summa (amount) yashirilmaydi — uni voronka hisoboti va sotuvni yopish ishlatadi.
 
@@ -35,7 +36,21 @@ export interface LeadFormConfig {
 }
 
 /** Asosiy maydonlar: turi özgarmaydi (tashqi manbalar şu turda yozadi) */
-export const BASE_FIELD_TYPES: Record<string, LeadFieldType> = { book_type: 'text', copies: 'number', format: 'text', amount: 'money' }
+export const BASE_FIELD_TYPES: Record<string, LeadFieldType> = { product: 'text', qty: 'number', details: 'text', amount: 'money' }
+/** Eski asosiy kalitlar → yangi (Instagram ko'prigi va eski sozlamalar hali eski nom bilan yuborishi mumkin) */
+export const LEGACY_KEYS: Record<string, string> = { book_type: 'product', copies: 'qty', format: 'details' }
+
+/** So'rov obyektidagi eski kalitlarni yangisiga o'giradi (yangi kalit bor bo'lsa — u qoladi). Obyekt bo'lmasa — {} */
+export function renameLegacyKeys(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const nk = LEGACY_KEYS[k] ?? k
+    if (nk !== k && Object.prototype.hasOwnProperty.call(raw, nk)) continue
+    out[nk] = v
+  }
+  return out
+}
 /** Yashirib bölmaydigan maydon */
 export const REQUIRED_FIELD = 'amount'
 
@@ -46,9 +61,9 @@ export const CUSTOM_FIELD_KEY_RE = /^f_[a-z0-9]{4,12}$/
 
 export const DEFAULT_LEAD_FORM: LeadFormConfig = {
   fields: [
-    { key: 'book_type', label: 'Mahsulot yoki xizmat', type: 'text' },
-    { key: 'copies', label: 'Miqdor', type: 'number' },
-    { key: 'format', label: 'Tafsilot', type: 'text' },
+    { key: 'product', label: 'Mahsulot yoki xizmat', type: 'text' },
+    { key: 'qty', label: 'Miqdor', type: 'number' },
+    { key: 'details', label: 'Tafsilot', type: 'text' },
     { key: 'amount', label: 'Summa (söm)', type: 'money' },
   ],
   sources: ['Qönğiroq', 'Instagram DM', 'Telegram', 'Tanişlar orqali', 'Ofisga keldi', 'Boşqa'],
@@ -68,7 +83,8 @@ export function normalizeLeadForm(raw: unknown): LeadFormConfig {
   if (Array.isArray(v.fields)) {
     fields = uniqueBy(
       (v.fields as Record<string, unknown>[]).map((f): LeadField | null => {
-        const key = str(f?.key, 20)
+        const raw = str(f?.key, 20)
+        const key = LEGACY_KEYS[raw] ?? raw
         if (!isBaseKey(key) && !CUSTOM_FIELD_KEY_RE.test(key)) return null
         const label = str(f?.label, 40)
         if (!label) return null

@@ -68,8 +68,8 @@ type ControlLead = Record<string, any>
 export async function loadControlLeads(): Promise<ControlLead[]> {
   // Majburiyat qoidalari kompaniya qöşimçasiga boğliq (buyurtma yoziş yoki keyingi qadam) — joriy sozlamadan
   await syncCompanyFeatures()
-  // Faqat zavod lidlari: UV lidlari (2026-12-07) menejerlar nazorati va jarimalariga kirmaydi
-  const { data, error } = await serviceClient().from('leads').select(LEAD_FIELDS).eq('line', 'factory').is('archived_at', null).limit(2000)
+  // Faqat asosiy lidlar: UV lidlari (2026-12-07) menejerlar nazorati va jarimalariga kirmaydi
+  const { data, error } = await serviceClient().from('leads').select(LEAD_FIELDS).neq('line', 'uv').is('archived_at', null).limit(2000)
   if (error) throw new Error(error.message)
   return withTaskInfo(await withStageSince((data || []) as ControlLead[]))
 }

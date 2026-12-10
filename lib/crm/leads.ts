@@ -11,14 +11,14 @@ export { LEAD_STAGES, type LeadStage }
 export const canUseLeads = (a: FileActor | null) => !!a && ['admin', 'manager', 'uv'].includes(String(a.role || '').toLowerCase())
 
 // ── Lid liniyasi (2026-12-07): 'uv' — UV Instagram profilidan kelgan lidlar; faqat UV xodim va admin köradi.
-//    Zavod CRM i (menejerlar) bilan aralaşmaydi. Eski lidlar — 'factory'.
-export type LeadLine = 'factory' | 'uv'
+//    Asosiy CRM (menejerlar) bilan aralaşmaydi. Qolgan hamma lidlar — 'main' (2026-12-10 gacha 'factory' edi).
+export type LeadLine = 'main' | 'uv'
 export const isUvActor = (a: FileActor | null) => String(a?.role || '').toLowerCase() === 'uv'
-/** Qaysi liniya lidlari bilan işlaydi: UV xodim — doim 'uv'; admin — tanloviga qarab; qolganlar — 'factory' */
+/** Qaysi liniya lidlari bilan işlaydi: UV xodim — doim 'uv'; admin — tanloviga qarab; qolganlar — 'main' */
 export function leadLineFor(a: FileActor | null, requested?: unknown): LeadLine {
   if (isUvActor(a)) return 'uv'
   if (seesAllLeads(a) && requested === 'uv') return 'uv'
-  return 'factory'
+  return 'main'
 }
 /** Şu liniyadagi lidga tegişi mumkinmi */
 export function canAccessLeadLine(a: FileActor | null, line: unknown): boolean {
@@ -85,9 +85,9 @@ export async function leadEvent(e: {
  * Navbatma-navbat (round-robin): faol menejerlardan oxirgi lidni eng oldin olgani keyingisini oladi.
  * Bitta menejer bo'lsa — hammasi unga; menejer bo'lmasa — biriktirilmaydi (admin ko'radi).
  */
-export async function nextAssignee(line: LeadLine = 'factory'): Promise<string | null> {
+export async function nextAssignee(line: LeadLine = 'main'): Promise<string | null> {
   const db = serviceClient()
-  // UV lidlari — UV xodim(lar)ga; zavod lidlari — menejerlarga
+  // UV lidlari — UV xodim(lar)ga; asosiy lidlar — menejerlarga
   const { data: mgrs } = await db.from('employees').select('id').eq('role', line === 'uv' ? 'uv' : 'manager').eq('is_active', true)
   // Bugun ishda bo'lmaganlar (ta'til, kasal — Sozlamalar → CRM nazorati) navbatdan çiqariladi (nazorat, 3-bosqiç)
   const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
@@ -112,8 +112,9 @@ export async function findExistingLead(c: { phone: string | null; telegram: stri
   if (c.telegram) ors.push(`telegram.ilike.${likeExact(c.telegram)}`)
   if (c.instagram) ors.push(`instagram.ilike.${likeExact(c.instagram)}`)
   if (!ors.length) return null
-  // Faqat öz liniyasida: UV profiliga yozgan mijoz zavod lidiga qöşilib ketmasin (va aksinça)
-  const { data } = await serviceClient().from('leads').select('*').or(ors.join(',')).eq('line', c.line ?? 'factory')
+  // Faqat öz liniyasida: UV profiliga yozgan mijoz asosiy lidga qöşilib ketmasin (va aksinça)
+  const q = serviceClient().from('leads').select('*').or(ors.join(','))
+  const { data } = await (c.line === 'uv' ? q.eq('line', 'uv') : q.neq('line', 'uv'))
     .is('result', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
   return data as Record<string, any> | null
 }

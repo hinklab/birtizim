@@ -60,7 +60,7 @@ function group<T extends FunnelRow>(leads: LeadRow[], keyOf: (l: LeadRow) => str
     .sort((a, b) => b.leads - a.leads)
 }
 
-export async function funnelReport(days: number, line: 'factory' | 'uv' = 'factory'): Promise<FunnelReportData> {
+export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): Promise<FunnelReportData> {
   const db = serviceClient()
   // Qöşimçalar (buyurtma qadami) — joriy kompaniya sozlamasidan
   await syncCompanyFeatures()
@@ -68,7 +68,7 @@ export async function funnelReport(days: number, line: 'factory' | 'uv' = 'facto
   const [leadsRes, empRes, reasonRes, stageCfg] = await Promise.all([
     db.from('leads')
       .select('id, created_at, source, stage, result, assigned_to, first_contact_at, order_id, reason_id, request')
-      .eq('line', line).gte('created_at', from).order('created_at', { ascending: false }).limit(5000),
+      .filter('line', line === 'uv' ? 'eq' : 'neq', 'uv').gte('created_at', from).order('created_at', { ascending: false }).limit(5000),
     db.from('employees').select('id, full_name'),
     db.from('lead_reasons').select('id, label'),
     getStageConfig(),

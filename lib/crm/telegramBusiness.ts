@@ -130,10 +130,10 @@ export async function handleBusinessMessage(m: any) {
   // Lid: avval bog'langan chat, so'ng lidning Telegram username'i bo'yicha
   // Kompaniya Telegram akkaunti — zavod lidlari (UV lidlari alohida, 2026-12-07)
   let { data: lead } = await db.from('leads').select('id, telegram_chat_id, assigned_to, last_inbound_at')
-    .eq('telegram_chat_id', chatId).eq('line', 'factory').is('archived_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    .eq('telegram_chat_id', chatId).neq('line', 'uv').is('archived_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (!lead && username) {
     const r = await db.from('leads').select('id, telegram_chat_id, assigned_to, last_inbound_at')
-      .ilike('telegram', likeExact(username)).eq('line', 'factory').is('archived_at', null).is('result', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .ilike('telegram', likeExact(username)).neq('line', 'uv').is('archived_at', null).is('result', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
     lead = r.data
     // Yangi bog'landi — shu paytgacha bo'lgan butun chat lidga ko'chadi
     if (lead) { await linkTelegramChat(lead.id, username); return }

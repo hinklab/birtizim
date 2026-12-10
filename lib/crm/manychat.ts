@@ -52,14 +52,14 @@ async function findLead(c: McContact, transcript: ChatMessage[]) {
   const db = serviceClient()
   const sel = 'id, phone, instagram, manychat_contact_id, bot_paused_until, archived_at'
   // ManyChat — zavod Instagram profili boti: faqat zavod lidlariga boğlanadi (UV lidlari alohida, 2026-12-07)
-  const byId = await db.from('leads').select(sel).eq('manychat_contact_id', c.id).eq('line', 'factory').is('archived_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const byId = await db.from('leads').select(sel).eq('manychat_contact_id', c.id).neq('line', 'uv').is('archived_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (byId.data) return byId.data
   if (c.ig_username) {
-    const byIg = await db.from('leads').select(sel).ilike('instagram', likeExact(c.ig_username)).eq('line', 'factory').is('archived_at', null).is('result', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    const byIg = await db.from('leads').select(sel).ilike('instagram', likeExact(c.ig_username)).neq('line', 'uv').is('archived_at', null).is('result', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
     if (byIg.data) return byIg.data
   }
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString()
-  const { data: recent } = await db.from('leads').select(sel).is('manychat_contact_id', null).eq('line', 'factory').is('archived_at', null)
+  const { data: recent } = await db.from('leads').select(sel).is('manychat_contact_id', null).neq('line', 'uv').is('archived_at', null)
     .not('phone', 'is', null).ilike('source', '%instagram%').gte('created_at', since).order('created_at', { ascending: false }).limit(30)
   const texts = transcript.filter((m) => m.from === 'client').map((m) => digits(m.text)).filter((d) => d.length >= 7)
   if (c.text) texts.push(digits(c.text))

@@ -53,8 +53,8 @@ type Reason = { id: string; kind: 'thinking' | 'lost'; label: string; sort: numb
 type Manager = { id: string; full_name: string; role: string }
 export type Lead = {
   id: string
-  /** 'factory' | 'uv' — UV Instagram profilidan kelgan lid (2026-12-07) */
-  line?: 'factory' | 'uv' | null
+  /** 'main' | 'uv' — UV Instagram profilidan kelgan lid (2026-12-07) */
+  line?: 'main' | 'uv' | null
   created_at: string
   source: string
   phone: string | null
@@ -67,7 +67,7 @@ export type Lead = {
   /** Joriy bosqiçga qaçon tuşgan (server, aloqa tarixidan) — majburiyat muddati uçun */
   stage_since?: string | null
   /** Sörov tafsiloti: maydon kaliti → qiymat (maydonlar — kompaniya sozlamasi, lib/crm/fields.ts) */
-  request: { book_type?: string | null; copies?: number | null; format?: string | null; amount?: number | null; [key: string]: string | number | null | undefined }
+  request: { product?: string | null; qty?: number | null; details?: string | null; amount?: number | null; [key: string]: string | number | null | undefined }
   stage: LeadStage
   /** Kompaniya qöşgan bosqiç (bölsa) — taxtada alohida ustun; asosiy bosqiç özgarmaydi */
   substage?: string | null
@@ -139,9 +139,9 @@ export const leadTitle = (l: Lead) => (l.phone ? fmtPhone(l.phone) : l.instagram
 /** Sörov qisqaça (L8): "Ertak · A5 · 200 nusxa · ~3 000 000 söm" */
 function requestLine(r: Lead['request'], exact = false) {
   const parts: string[] = []
-  if (r?.book_type) parts.push(String(r.book_type))
-  if (r?.format) parts.push(String(r.format))
-  if (r?.copies) parts.push(`${formatNumber(r.copies)} ta`)
+  if (r?.product) parts.push(String(r.product))
+  if (r?.details) parts.push(String(r.details))
+  if (r?.qty) parts.push(`${formatNumber(r.qty)} ta`)
   if (r?.amount) parts.push(`${exact ? '' : '~'}${formatNumber(r.amount)} söm`)
   return parts.join(' · ')
 }
@@ -243,10 +243,10 @@ export function LeadsBoard() {
   /** Birlaştiriş uçun tanlaş oynasi: şu lidga boşqasi qöşiladi */
   const [mergeFor, setMergeFor] = useState<Lead | null>(null)
   const [managers, setManagers] = useState<Manager[]>([])
-  const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'factory' | 'uv'; uv?: boolean }>({ id: null, all: false })
+  const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'main' | 'uv'; uv?: boolean }>({ id: null, all: false })
   // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
-  const [crmLine, setCrmLine] = usePersistentState<'factory' | 'uv'>('leads.line', 'factory',
-    (v): v is 'factory' | 'uv' => v === 'factory' || v === 'uv')
+  const [crmLine, setCrmLine] = usePersistentState<'main' | 'uv'>('leads.line', 'main',
+    (v): v is 'main' | 'uv' => v === 'main' || v === 'uv')
   const isUvUser = (useDashboardUser()?.role || '').toLowerCase() === 'uv'
   const isAdminCrm = me.all && !me.uv && !isUvUser
   const [archived, setArchived] = useState(false)
@@ -626,7 +626,7 @@ export function LeadsBoard() {
           {/* Zavod / UV CRM — admin (2026-12-07). UV lidlari zavod menejerlariga körinmaydi */}
           {hasFeature('crm_lines') && isAdminCrm && (
             <div role="radiogroup" aria-label="CRM" className="inline-flex rounded-xl border border-slate-200 bg-white/70 p-0.5">
-              {([['factory', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => (
+              {([['main', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={crmLine === k} onClick={() => setCrmLine(k)}
                   className={cn('h-9 px-3 rounded-lg text-sm font-medium transition-colors',
                     crmLine === k ? (k === 'uv' ? 'bg-fuchsia-600 text-white' : 'bg-slate-900 text-white') : 'text-slate-600 hover:text-slate-900')}>
@@ -823,7 +823,7 @@ export function LeadsBoard() {
         <ClientLinkDialog lead={linkFor.lead} afterWon={linkFor.afterWon} onClose={() => setLinkFor(null)}
           onLinked={(label) => { setLinkFor(null); void load(); showToast(`${leadTitle(linkFor.lead)} → ${label}`) }} />
       )}
-      {adding && <AddLeadDialog line={me.line === 'uv' ? 'uv' : 'factory'} onClose={() => setAdding(false)} onDone={(id, existing) => {
+      {adding && <AddLeadDialog line={me.line === 'uv' ? 'uv' : 'main'} onClose={() => setAdding(false)} onDone={(id, existing) => {
         setAdding(false)
         void load()
         // Şu kontakt bilan lid allaqaçon bor (L4) — ikkinçi karta oçilmaydi, borini körsatamiz
@@ -1817,7 +1817,7 @@ function ClientLinkDialog({ lead, afterWon, onClose, onLinked }: { lead: Lead; a
   )
 }
 
-function AddLeadDialog({ line, onClose, onDone }: { line: 'factory' | 'uv'; onClose: () => void; onDone: (id: string, existing: boolean) => void }) {
+function AddLeadDialog({ line, onClose, onDone }: { line: 'main' | 'uv'; onClose: () => void; onDone: (id: string, existing: boolean) => void }) {
   const [phone, setPhone] = useState('')
   const [telegram, setTelegram] = useState('')
   const [instagram, setInstagram] = useState('')

@@ -78,7 +78,7 @@ export function LeadImport({ onClose, onDone }: { onClose: () => void; onDone: (
           body: JSON.stringify({
             action: 'create', phone: at(r, 'phone') || undefined, instagram: at(r, 'instagram') || undefined, telegram: at(r, 'telegram') || undefined,
             source: at(r, 'source') || 'Import', message: at(r, 'message') || undefined,
-            request: { ...(amount ? { amount } : {}), ...(at(r, 'product') ? { book_type: at(r, 'product') } : {}) },
+            request: { ...(amount ? { amount } : {}), ...(at(r, 'product') ? { product: at(r, 'product') } : {}) },
           }),
         })
         if (!res.ok) {
