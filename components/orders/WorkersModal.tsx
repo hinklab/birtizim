@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils'
 
 type Worker = { id: string; full_name: string; position: string | null; role: string }
 
-const memoKey = (track: string) => `pf_workers_${track}`
 type WorkersResponse = { workers: Worker[]; me: string | null }
 /** Ish → xodimlar ro'yxati (vkladka ochiq turguncha). Ro'yxat kam o'zgaradi — oyna kutmasdan ochiladi */
 const workersCache = new Map<string, WorkersResponse>()
@@ -29,13 +28,6 @@ const ACTION: Record<string, { title: string; hint: string }> = {
   prujina:     { title: 'Kim prujina qildi?',          hint: 'Kim prujina qilgan bölsa, belgilang' },
   rezka:       { title: 'Kim kesdi?',                  hint: 'Kim kesgan bölsa, belgilang' },
   qadoqlash:   { title: 'Kim qadoqladi?',              hint: 'Kim qadoqlagan bölsa, belgilang' },
-}
-
-function readMemo(track: string): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(memoKey(track)) || '[]')
-    return Array.isArray(v) ? v.map(String) : []
-  } catch { return [] }
 }
 
 export function WorkersModal({ orderLabel, trackLabel, track, maxPicked, countTotal, onClose, onSubmit }: {
@@ -62,17 +54,12 @@ export function WorkersModal({ orderLabel, trackLabel, track, maxPicked, countTo
 
   useEffect(() => {
     let off = false
-    let pickedOnce = false
     const apply = (j: WorkersResponse) => {
       const list = j.workers || []
       setWorkers(list)
-      if (pickedOnce) return // fondagi yangilanish foydalanuvchi tanlovini o'zgartirmaydi
-      pickedOnce = true
-      // Oldingi safar shu ishda tanlanganlar, bo'lmasa — o'zim
-      const ids = new Set(list.map((w) => w.id))
-      const memo = readMemo(track).filter((id) => ids.has(id))
-      const start = memo.length ? memo : j.me && ids.has(j.me) ? [j.me] : []
-      setPicked(maxPicked ? start.slice(0, maxPicked) : start)
+      // Hech kim oldindan belgilanmaydi (egasi 2026-12-10): oldin tugmani bosgan xodim yoki oxirgi tanlov belgilanib
+      // ochilardi — boshqa xodim uchun belgilayotganda ekran qotsa, ball bosganning o'ziga yozilib ketardi
+      // (ORD-230..232 Termokley). Endi kim ishlagani har safar aniq tanlanadi.
     }
     // Avval xotiradagi ro'yxat — oyna "Bajarildi" bosilishi bilan to'liq chiqadi (HOLAT.md T2);
     // server baribir fonda so'raladi va ro'yxat yangilanadi (xodim qo'shilgan/o'chirilgan bo'lsa)
@@ -110,7 +97,6 @@ export function WorkersModal({ orderLabel, trackLabel, track, maxPicked, countTo
     }
     setSaving(true)
     setError('')
-    try { localStorage.setItem(memoKey(track), JSON.stringify(picked)) } catch {}
     const err = await onSubmit(picked, countMode ? Object.fromEntries(picked.map((id) => [id, countOf(id)])) : undefined)
     if (err) { setError(err); setSaving(false) }
   }
