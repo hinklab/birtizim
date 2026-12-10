@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { runAsCompany, serviceClient } from '@/lib/storage/access'
 import { ingestAuth, parseChatItems } from '@/lib/crm/externalChat'
 import { findExistingLead, normalizeHandle, normalizePhone, type LeadLine } from '@/lib/crm/leads'
-import { appendMessage } from '@/lib/crm/telegramBusiness'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,8 +53,13 @@ async function chat(req: NextRequest, line: LeadLine) {
   // Boshqa liniyaning lidi (masalan UV kaliti bilan asosiy lid) — yozilmaydi
   if (!lead || (lead.line === 'uv') !== (line === 'uv')) return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 })
 
+  // append_lead_message: true — qo'shildi, false — bu xabar allaqachon bor (ext böyiça)
   let added = 0
-  for (const m of msgs) if (await appendMessage(lead.id, m)) added++
+  for (const m of msgs) {
+    const { data, error } = await db.rpc('append_lead_message', { p_lead: lead.id, p_msg: m })
+    if (error) console.error('append_lead_message:', error.message)
+    else if (data === true) added++
+  }
   const lastClient = msgs.filter((m) => m.from === 'client').pop()
   if (lastClient) await db.from('leads').update({ last_inbound_at: lastClient.at }).eq('id', lead.id)
   return NextResponse.json({ ok: true, id: lead.id, added })
