@@ -11,15 +11,16 @@ import { confirmDialog } from '@/components/ui/app-dialog'
 import { hasFeature } from '@/lib/company/features'
 import { cn } from '@/lib/utils'
 
-type Kind = 'ingest' | 'ingest_uv' | 'manychat'
+type Kind = 'ingest' | 'ingest_uv' | 'manychat' | 'meta_verify'
 
-const ROWS: { kind: Kind; title: string; about: string; path: string; header: string; show: () => boolean }[] = [
+const ROWS: { kind: Kind; title: string; about: string; path: string; header: string; method?: string; show: () => boolean }[] = [
   { kind: 'ingest', title: 'Lid köprigi', about: 'Instagram yoki Telegram botingiz yangi lidni şu manzilga yuboradi.', path: '/api/leads/ingest', header: 'Authorization: Bearer <kalit>', show: () => true },
   { kind: 'ingest_uv', title: 'UV lid köprigi', about: 'Ikkinçi yönaliş (UV) lidlari — alohida kalit bilan.', path: '/api/leads/ingest', header: 'Authorization: Bearer <kalit>', show: () => hasFeature('crm_lines') },
   { kind: 'manychat', title: 'ManyChat', about: 'ManyChat External Request şu manzilga yuboriladi.', path: '/api/leads/manychat', header: 'x-bot-secret: <kalit>', show: () => hasFeature('crm_manychat') },
+  { kind: 'meta_verify', title: 'Meta reklama formasi — webhook', about: 'Meta ilovasi → Webhooks → Page: Callback URL va Verify token (kalit) şu; keyin «leadgen» ga obuna böling. Yuqorida sahifa id’si, sahifa tokeni va ilova siri qöyilgan bölişi kerak.', path: '/api/leads/meta', header: 'Verify token: <kalit>', method: 'Callback URL:', show: () => true },
 ]
 
-type Field = 'tg_manager' | 'manychat_api_key' | 'manychat_page' | 'ai_bot_url' | 'ai_bot_secret' | 'elevenlabs_api_key'
+type Field = 'tg_manager' | 'manychat_api_key' | 'manychat_page' | 'ai_bot_url' | 'ai_bot_secret' | 'elevenlabs_api_key' | 'meta_page_id' | 'meta_page_token' | 'meta_app_secret'
 type Services = {
   tg_bot: { username: string | null } | null
   tg_manager: string | null
@@ -28,6 +29,9 @@ type Services = {
   ai_bot_url: string | null
   ai_bot_secret: string | null
   elevenlabs_api_key: string | null
+  meta_page_id: string | null
+  meta_page_token: string | null
+  meta_app_secret: string | null
 }
 type State = { keys: Record<Kind, string | null>; services: Services; inherited: Record<'tg_bot' | Field, boolean> }
 
@@ -38,6 +42,9 @@ const FIELD_ROWS: { field: Field; title: string; about: string; placeholder: str
   { field: 'manychat_page', title: 'ManyChat sahifasi', about: 'Lid kartasidan ManyChat suhbatini oçiş uçun. ManyChat manzilidagi fb… raqami.', placeholder: 'fb1234567890', show: () => hasFeature('crm_manychat') },
   { field: 'ai_bot_url', title: 'AI bot manzili', about: 'Instagram’ga avtomatik javob beradigan bot. Sayt mijoz xabarini şu manzilga uzatadi.', placeholder: 'https://…/reply', show: () => hasFeature('crm_manychat') },
   { field: 'ai_bot_secret', title: 'AI bot kaliti', about: 'AI bot sörovni şu kalit bilan tanib oladi (x-bot-secret).', placeholder: 'Kalit', secret: true, show: () => hasFeature('crm_manychat') },
+  { field: 'meta_page_id', title: 'Meta reklama formasi: sahifa id’si', about: 'Reklama formasi ulangan Facebook sahifasi. Sahifa → About → Page ID (faqat raqamlar).', placeholder: '1234567890', show: () => true },
+  { field: 'meta_page_token', title: 'Meta reklama formasi: sahifa tokeni', about: 'Lidni Meta’dan olish uçun (leads_retrieval ruxsati bilan, muddatsiz sahifa tokeni).', placeholder: 'EAA…', secret: true, show: () => true },
+  { field: 'meta_app_secret', title: 'Meta reklama formasi: ilova siri', about: 'Meta yuborgan xabar haqiqiyligini tekşiriş uçun. Ilova → App settings → Basic → App secret.', placeholder: '32 belgi', secret: true, show: () => true },
   { field: 'elevenlabs_api_key', title: 'Ovozni matnga (ElevenLabs)', about: 'Mijozning Instagram va Telegram’dagi ovozli xabari CRM’da matn bölib körinadi, AI bot ham uni tuşunadi.', placeholder: 'ElevenLabs API kaliti', secret: true, show: () => true },
 ]
 
@@ -187,7 +194,7 @@ export function IntegrationsPanel() {
                 <div className="min-w-0">
                   <p className="text-[15px] font-bold text-slate-900">{r.title}</p>
                   <p className="mt-0.5 text-sm text-slate-600">{r.about}</p>
-                  <p className="mt-1.5 break-all text-xs text-slate-500">POST {origin}{r.path} · {r.header}</p>
+                  <p className="mt-1.5 break-all text-xs text-slate-500">{r.method || 'POST'} {origin}{r.path} · {r.header}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={cn('text-sm tabular-nums', keys[r.kind] ? 'font-semibold text-slate-800' : 'text-slate-400')}>{keys[r.kind] ? `Kalit ${keys[r.kind]}` : 'Kalit yöq'}</span>

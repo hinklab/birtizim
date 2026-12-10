@@ -14,6 +14,8 @@ const PUBLIC_ROUTES = [
   '/api/leads/ingest',
   // CRM: tashqi bot suhbati (lid ochilgandan keyingi xabarlar) — ingest bilan bir xil kalit
   '/api/leads/chat',
+  // CRM: Meta reklama formasi (Lead Ads) webhook'i — Meta imzosi (ilova siri) va Verify token bilan tekshiriladi
+  '/api/leads/meta',
   // CRM: ManyChat → sayt → Worker (Instagram yozishmasi, L23) — Worker'ning x-bot-secret kaliti (MANYCHAT_BOT_SECRET) bilan
   '/api/leads/manychat',
   // CRM nazorati: Supabase pg_cron → eslatmalar — o'z kaliti (CRM_TICK_SECRET) bilan; GET (sinov) — ichida admin tekshiriladi

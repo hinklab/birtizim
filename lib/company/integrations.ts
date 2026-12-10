@@ -12,7 +12,7 @@ import { BIRTIZIM_COMPANY_ID } from '@/lib/company/tenant'
 // Eski kalitlar (Vercel o'zgaruvchilari: LEADS_INGEST_SECRET, CLIENT_BOT_TOKEN ...) — INTEGRATIONS_COMPANY kompaniyasiniki
 // (kod; bo'lmasa birtizim) va faqat o'sha kompaniyada o'z sozlamasi bo'lmasa ishlatiladi.
 
-export const INTEGRATION_KINDS = ['ingest', 'ingest_uv', 'manychat'] as const
+export const INTEGRATION_KINDS = ['ingest', 'ingest_uv', 'manychat', 'meta_verify'] as const
 export type IntegrationKind = (typeof INTEGRATION_KINDS)[number]
 export type IntegrationKeys = Partial<Record<IntegrationKind, string>>
 
@@ -34,6 +34,11 @@ export type IntegrationConfig = IntegrationKeys & {
   ai_bot_secret?: string
   /** ElevenLabs API kaliti — mijozning ovozli xabarini matnga aylantirish (Instagram, Telegram Business) */
   elevenlabs_api_key?: string
+  /** Meta reklama formasi (Lead Ads, 2026-12-10): Facebook sahifa id'si, sahifa tokeni (lidni olish), ilova siri (imzo).
+   *  Kiruvchi `meta_verify` — webhook ulanayotganda Meta yuboradigan Verify token */
+  meta_page_id?: string
+  meta_page_token?: string
+  meta_app_secret?: string
 }
 
 /** Kompaniyaning hozir ishlaydigan xizmatlari (o'z sozlamasi, bo'lmasa — standart kompaniyada eski Vercel o'zgaruvchilari) */
@@ -106,6 +111,7 @@ const ENV_SECRET: Record<IntegrationKind, string | undefined> = {
   ingest: process.env.LEADS_INGEST_SECRET,
   ingest_uv: process.env.LEADS_INGEST_SECRET_UV,
   manychat: process.env.MANYCHAT_BOT_SECRET,
+  meta_verify: undefined,
 }
 
 function same(got: string, secret: string | undefined | null) {

@@ -23,6 +23,9 @@ const FIELDS = {
   ai_bot_url: { secret: false, check: (v: string) => /^https:\/\/[^\s]+$/.test(v) || 'Manzil https:// bilan boşlanişi kerak', norm: (v: string) => v.replace(/\/+$/, '') },
   ai_bot_secret: { secret: true, check: (v: string) => /^\S{8,300}$/.test(v) || 'Kalit kamida 8 belgi', norm: (v: string) => v },
   elevenlabs_api_key: { secret: true, check: (v: string) => /^\S{20,300}$/.test(v) || 'ElevenLabs API kaliti notöğri', norm: (v: string) => v },
+  meta_page_id: { secret: false, check: (v: string) => /^\d{5,25}$/.test(v) || "Sahifa id'si — faqat raqamlar (Facebook sahifa → About → Page ID)", norm: (v: string) => v },
+  meta_page_token: { secret: true, check: (v: string) => /^[A-Za-z0-9_-]{40,1000}$/.test(v) || 'Sahifa tokeni notöğri (EAA… bilan boşlanadigan uzun kalit)', norm: (v: string) => v },
+  meta_app_secret: { secret: true, check: (v: string) => /^[a-f0-9]{32}$/i.test(v) || 'Ilova siri — 32 belgi (App settings → Basic → App secret)', norm: (v: string) => v.toLowerCase() },
 } as const
 type Field = keyof typeof FIELDS
 const isField = (f: unknown): f is Field => typeof f === 'string' && f in FIELDS
@@ -52,6 +55,9 @@ async function view(c: IntegrationConfig) {
       ai_bot_url: c.ai_bot_url || null,
       ai_bot_secret: tail(c.ai_bot_secret),
       elevenlabs_api_key: tail(c.elevenlabs_api_key),
+      meta_page_id: c.meta_page_id || null,
+      meta_page_token: tail(c.meta_page_token),
+      meta_app_secret: tail(c.meta_app_secret),
     },
     inherited: {
       tg_bot: !c.tg_bot_token && Boolean(s.botToken),
@@ -61,6 +67,7 @@ async function view(c: IntegrationConfig) {
       ai_bot_url: !c.ai_bot_url && Boolean(s.aiBotUrl),
       ai_bot_secret: !c.ai_bot_secret && Boolean(s.aiBotSecret),
       elevenlabs_api_key: !c.elevenlabs_api_key && Boolean(s.elevenlabsKey),
+      meta_page_id: false, meta_page_token: false, meta_app_secret: false,
     },
   }
 }
