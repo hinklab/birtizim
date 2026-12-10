@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { runAsCompany, serviceClient } from '@/lib/storage/access'
-import { companyBySecret } from '@/lib/company/integrations'
+import { ingestAuth, parseChatItems } from '@/lib/crm/externalChat'
 import {
   findExistingLead, leadEvent, matchClient, nextAssignee, normalizeHandle, normalizePhone, notifyLead, splitContact,
   type LeadLine,
 } from '@/lib/crm/leads'
+import type { ChatMessage } from '@/lib/crm/telegramBusiness'
 import { linkContactToNewLead } from '@/lib/crm/manychat'
 import { renameLegacyKeys } from '@/lib/crm/fields'
 import { getLeadForm } from '@/lib/crm/leadFormConfig'
@@ -18,6 +19,8 @@ export const dynamic = 'force-dynamic'
  * Tana (JSON), hammasi ixtiyoriy, lekin kontaktdan kamida bittasi kerak:
  *   { source: "Instagram DM", contact: "+998…|@username", phone, telegram, instagram,
  *     message: "birinchi xabar", messages: ["oldingi", "xabarlar"],
+ *     — yoki to'liq suhbat (2026-12-10, UV boti): messages: [{ text, from: "client"|"bot", at: ISO }, ...]; bunda
+ *       `message` (botning qisqa xulosasi) suhbatga emas, lid tarixiga yoziladi. Keyingi xabarlar — /api/leads/chat
  *     request: { product, qty, details, amount } } — eski kalitlar (book_type, copies, format) ham qabul qilinadi
  * → { ok: true, id, repeat: boolean }
  *
@@ -30,26 +33,13 @@ export const dynamic = 'force-dynamic'
  * Takroriy lid (o'sha telefon/Telegram/Instagram): yangi karta ochilmaydi — eski karta tarixi bilan
  * "Yangi so'rov"ga qaytadi ("qayta yozdi"). Jarayondagi (buyurtmasi bor) lid joyida qoladi, faqat belgi oladi.
  */
-/**
- * Kalit qaysi kompaniya va liniyaniki: kompaniyaning lid kaliti (Sozlamalar → Tashqi ulanishlar) yoki eski LEADS_INGEST_SECRET —
- * asosiy liniya; UV kaliti (LEADS_INGEST_SECRET_UV) — UV liniyasi. Mos kelmasa — null
- */
-async function authorized(req: NextRequest): Promise<{ companyId: string; line: LeadLine } | null> {
-  const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.headers.get('x-leads-secret') || ''
-  const main = await companyBySecret('ingest', got)
-  if (main) return { companyId: main, line: 'main' }
-  const uv = await companyBySecret('ingest_uv', got)
-  if (uv) return { companyId: uv, line: 'uv' }
-  return null
-}
-
 const text = (v: unknown, max = 2000) => {
   const s = String(v ?? '').trim()
   return s ? s.slice(0, max) : null
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await authorized(req)
+  const auth = await ingestAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   // Lid kalit egasi bo'lgan kompaniyaga yoziladi (boshqa kompaniyaning lidlari bilan aralashmaydi)
   return runAsCompany(auth.companyId, () => ingest(req, auth.line))
@@ -70,18 +60,18 @@ async function ingest(req: NextRequest, line: LeadLine) {
   // Manba yuborilmasa — Instagram (kompaniya sozlamasidagi nomi bilan; Sozlamalar → CRM nazorati → Manbalar)
   const source = text(body.source, 80) || (line === 'uv' ? 'UV Instagram' : (await getLeadForm()).igSource)
   // Xabar qaysi kanaldan (lid oynasidagi suhbat paneli kanal bo'yiça ajratadi, L22). Yuborilmasa — Instagram
-  const channel = body.channel === 'telegram' ? 'telegram' : 'instagram'
+  const channel: ChatMessage['channel'] = body.channel === 'telegram' ? 'telegram' : 'instagram'
   // Sayt formasi (masalan katalog saytidagi "Buyurtma beriş", channel: "site") — yozişma emas: matn suhbat paneliga
   // tuşmaydi, faqat lid tarixiga va birinçi xabar sifatida yoziladi
   const fromSite = body.channel === 'site'
   const message = text(body.message)
   const now = new Date().toISOString()
-  const incoming = fromSite ? [] : [
-    // Xabar matn yoki { text } obyekt bo'lişi mumkin (ko'prik formati özgarsa ham sinmasin)
-    ...(Array.isArray(body.messages) ? body.messages : [])
-      .map((m: unknown) => text(m && typeof m === 'object' ? (m as { text?: unknown }).text : m)).filter(Boolean),
-    ...(message ? [message] : []),
-  ].slice(-50).map((t) => ({ text: t as string, at: now, channel }))
+  // Xabarlar: eski format — matnlar (mijozniki) + `message`; to'liq suhbat ({ text, from, at }) — `message` qo'shilmaydi
+  const parsed = parseChatItems(body.messages, channel, now)
+  const incoming: ChatMessage[] = fromSite ? [] : parsed.structured ? parsed.items : [
+    ...parsed.items.slice(-50),
+    ...(message ? [{ text: message, at: now, from: 'client' as const, channel }] : []),
+  ]
   // Bot mijoz aytmagan maydonni null yuboradi — null/bo'ş qiymat eski ma'lumotni öçirib yubormasin
   const request = renameLegacyKeys(Object.fromEntries(
     Object.entries(body.request && typeof body.request === 'object' ? body.request : {})
@@ -97,9 +87,11 @@ async function ingest(req: NextRequest, line: LeadLine) {
   if (existing) {
     const keepStage = existing.stage === 'in_progress'
     // Ko'prik har safar oxirgi 5 xabarni ham yuboradi — kartada allaqaçon bor matnlar takrorlanmasin
-    const prev = ((existing.messages as { text?: string }[]) || [])
+    // To'liq suhbat xabarlari — belgisi (ext) böyiça, eski format — oxirgi 20 matn böyiça
+    const prev = ((existing.messages as { text?: string; ext?: string }[]) || [])
     const seen = new Set(prev.slice(-20).map((m) => m?.text))
-    const msgs = [...prev, ...incoming.filter((m) => !seen.has(m.text))].slice(-100)
+    const seenExt = new Set(prev.map((m) => m?.ext).filter(Boolean))
+    const msgs = [...prev, ...incoming.filter((m) => (m.ext ? !seenExt.has(m.ext) : !seen.has(m.text)))].slice(-300)
     const { error } = await db.from('leads').update({
       stage: keepStage ? existing.stage : 'new',
       repeat_count: (Number(existing.repeat_count) || 0) + 1,
