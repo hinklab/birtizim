@@ -27,6 +27,7 @@ import { Modal } from '@/components/ui/modal'
 import { formatCurrency, formatDate } from '@/lib/utils/format'
 import { formatOrderLabelText, formatClientLabel, cleanOrderDescription } from '@/lib/orders/displayNumber'
 import DesignFilesSection from '@/components/DesignFilesSection'
+import ArchivePrintFiles from '@/components/archive/ArchivePrintFiles'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
@@ -420,6 +421,7 @@ export function ArchiveOrderDetailModal({
               <span className="font-semibold text-gray-900 flex items-center gap-1.5 text-xs">
                 <Paperclip className="w-4 h-4 text-blue-600" /> Dizayn va Çop etiş fayllari
               </span>
+              <ArchivePrintFiles orderId={order.id} />
               <DesignFilesSection
                 orderId={order.id}
                 orderNumber={orderTitle}
