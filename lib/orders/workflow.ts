@@ -36,7 +36,7 @@ export type CustomerSegment = 'b2b' | 'b2c'
 
 export type WorkflowOrder = {
   stage?: string | null
-  /** 'factory' (kitob zavodi) | 'uv' (UV pechat, 2026-12-07) */
+  /** 'main' (asosiy yönaliş; 2026-12-10 gacha 'factory') | 'uv' (UV pechat, 2026-12-07) */
   line?: string | null
   intake_type?: string | null
   tracks_expected?: string[] | null

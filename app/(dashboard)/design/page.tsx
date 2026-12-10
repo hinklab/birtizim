@@ -12,6 +12,7 @@ import { CardMenu, menuTriggers, type CardMenuItem } from '@/components/design/C
 import { alertDialog } from '@/components/ui/app-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { useCompanyConfig } from '@/lib/company/context'
 
 type Req = {
   id: string; code: string; title: string; brief: string | null; status: string; deadline: string | null; designerName: string | null
@@ -19,7 +20,7 @@ type Req = {
   client: { name: string | null; code: string | null } | null; contactName: string | null; contactPhone: string | null; leadId: string | null
   lostReason: string | null; order: { order_number: string } | null; createdAt: string; closedAt: string | null
 }
-type Ord = { id: string; number: string; name: string; stage: string; line?: 'factory' | 'uv'; deadline: string | null; client: string | null }
+type Ord = { id: string; number: string; name: string; stage: string; line?: 'main' | 'uv'; deadline: string | null; client: string | null }
 
 const COLS: { key: string; label: string; tone: string }[] = [
   { key: 'new', label: 'Yangi', tone: 'text-sky-700' },
@@ -65,9 +66,10 @@ export default function DesignQueuePage() {
   const isDesigner = data?.me?.role === 'designer'
   // UV xodim (2026-12-07): faqat UV buyurtmalar (dizayn sörovlari, yangi sörov va tahrirlaş yöq)
   const isUv = data?.me?.role === 'uv'
-  // Buyurtmalar: hammasi / zavod / UV — UV dizayn buyurtmalari alohida ajraladi
-  const [lineFilter, setLineFilter] = useState<'all' | 'factory' | 'uv'>('all')
-  const shownOrders = (data?.orders || []).filter((o) => isUv || lineFilter === 'all' || (o.line || 'factory') === lineFilter)
+  // Buyurtmalar: hammasi / asosiy yönaliş (nomi kompaniya sozlamasidan) / UV — UV dizayn buyurtmalari alohida ajraladi
+  const { mainLineName } = useCompanyConfig()
+  const [lineFilter, setLineFilter] = useState<'all' | 'main' | 'uv'>('all')
+  const shownOrders = (data?.orders || []).filter((o) => isUv || lineFilter === 'all' || (o.line === 'uv' ? 'uv' : 'main') === lineFilter)
   const uvCount = (data?.orders || []).filter((o) => o.line === 'uv').length
 
   async function act(fn: () => Promise<Response>) {
@@ -179,7 +181,7 @@ export default function DesignQueuePage() {
               <span>{isUv ? 'UV buyurtmalar' : 'Dizayndagi buyurtmalar'} <span className="text-slate-400 font-medium">{shownOrders.length}</span></span>
               {!isUv && uvCount > 0 && (
                 <span role="radiogroup" aria-label="Buyurtma turi" className="inline-flex items-center gap-1">
-                  {([['all', 'Hammasi'], ['factory', 'Zavod'], ['uv', `UV · ${uvCount}`]] as const).map(([k, label]) => (
+                  {([['all', 'Hammasi'], ['main', mainLineName], ['uv', `UV · ${uvCount}`]] as const).map(([k, label]) => (
                     <button key={k} type="button" role="radio" aria-checked={lineFilter === k} onClick={() => setLineFilter(k)}
                       className={cn('h-7 px-2.5 rounded-md text-xs font-semibold transition-colors',
                         lineFilter === k ? (k === 'uv' ? 'bg-fuchsia-600 text-white' : 'bg-slate-900 text-white') : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100')}>

@@ -11,7 +11,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MODULES, moduleNavItems, type ModuleId } from '@/lib/modules'
 import { MODULE_ICONS } from '@/components/layout/moduleIcons'
-import { navKey, type CompanyConfig } from '@/lib/company/config'
+import { DEFAULT_MAIN_LINE_NAME, navKey, normalizeLineName, type CompanyConfig } from '@/lib/company/config'
 import { COMPANY_FEATURES, FEATURE_KEYS, type CompanyFeature } from '@/lib/company/features'
 import { confirmDialog } from '@/components/ui/app-dialog'
 
@@ -44,6 +44,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
   const [modulesOff, setModulesOff] = useState<Set<string>>(() => new Set(initial.modulesOff))
   const [navOff, setNavOff] = useState<Set<string>>(() => new Set(initial.navOff))
   const [features, setFeatures] = useState<Set<string>>(() => new Set(initial.features))
+  const [mainLineName, setMainLineName] = useState(initial.mainLineName)
   const [step, setStep] = useState<Step>('modules')
   const [hint, setHint] = useState('')
   const [busy, setBusy] = useState(false)
@@ -57,7 +58,8 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
   const dirty = useMemo(() => {
     const same = (a: Set<string>, b: readonly string[]) => a.size === b.length && b.every((x) => a.has(x))
     return !same(modulesOff, initial.modulesOff) || !same(navOff, initial.navOff) || !same(features, initial.features)
-  }, [modulesOff, navOff, features, initial])
+      || normalizeLineName(mainLineName) !== initial.mainLineName
+  }, [modulesOff, navOff, features, mainLineName, initial])
 
   const flip = (set: Set<string>, key: string) => { const next = new Set(set); if (next.has(key)) next.delete(key); else next.add(key); return next }
 
@@ -71,13 +73,13 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
     setBusy(true); setErr('')
     try {
       if (onSave) {
-        await onSave({ modulesOff: Array.from(modulesOff) as CompanyConfig['modulesOff'], navOff: Array.from(navOff), features: Array.from(features) as CompanyConfig['features'] })
+        await onSave({ modulesOff: Array.from(modulesOff) as CompanyConfig['modulesOff'], navOff: Array.from(navOff), features: Array.from(features) as CompanyConfig['features'], mainLineName: normalizeLineName(mainLineName) })
         setBusy(false)
         return
       }
       const r = await fetch('/api/company/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modulesOff: Array.from(modulesOff), navOff: Array.from(navOff), features: Array.from(features) }),
+        body: JSON.stringify({ modulesOff: Array.from(modulesOff), navOff: Array.from(navOff), features: Array.from(features), mainLineName: normalizeLineName(mainLineName) }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
@@ -146,6 +148,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
           </section>
         ) : current && (
           <ModuleStep key={current.id} moduleId={current.id} navOff={navOff} features={features}
+            mainLineName={mainLineName} onMainLineName={setMainLineName}
             onNav={(href) => setNavOff((s) => flip(s, navKey(current.id, href)))}
             onFeature={(f) => setFeatures((s) => flip(s, f))} />
         )}
@@ -185,10 +188,13 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
   )
 }
 
-function ModuleStep({ moduleId, navOff, features, onNav, onFeature }: {
+function ModuleStep({ moduleId, navOff, features, mainLineName, onMainLineName, onNav, onFeature }: {
   moduleId: ModuleId; navOff: Set<string>; features: Set<string>
+  mainLineName: string; onMainLineName: (v: string) => void
   onNav: (href: string) => void; onFeature: (f: CompanyFeature) => void
 }) {
+  // Ikkinchi yo'nalish (UV) yoqilgan bo'lsa — asosiy yo'nalish nomi (almashtirgichda: «<nom> / UV»)
+  const lineFeature: CompanyFeature | null = moduleId === 'mes' ? 'mes_uv' : moduleId === 'crm' ? 'crm_lines' : null
   const mod = MODULES.find((m) => m.id === moduleId)!
   const items = moduleNavItems(moduleId)
   const own = items.filter((i) => i.module === moduleId)
@@ -250,6 +256,14 @@ function ModuleStep({ moduleId, navOff, features, onNav, onFeature }: {
                 )
               })}
             </ul>
+            {lineFeature && features.has(lineFeature) && (
+              <label className="mt-6 block max-w-sm">
+                <span className="block text-[15px] font-semibold">Asosiy yönaliş nomi</span>
+                <span className="mt-0.5 block text-sm text-[#8A8887] dark:text-[#7a7673]">Almaştirgiçda UV yonida çiqadi. Masalan: Zavod.</span>
+                <input value={mainLineName} onChange={(e) => onMainLineName(e.target.value)} maxLength={24} placeholder={DEFAULT_MAIN_LINE_NAME}
+                  className="mt-2 h-12 w-full rounded-lg border border-[#E4E4E2] bg-white px-3 text-[15px] outline-none focus:border-[#373435] dark:border-[#454242] dark:bg-transparent dark:focus:border-[#eceae8]" />
+              </label>
+            )}
           </div>
         )}
       </div>

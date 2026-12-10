@@ -16,9 +16,15 @@ export interface CompanyConfig {
   navOff: string[]
   /** Yoqilgan qo'shimchalar (lib/company/features.ts) */
   features: CompanyFeature[]
+  /** Asosiy yo'nalish nomi — ikkinchi yo'nalish (UV) yoqilganda almashtirgichda chiqadi, masalan «Zavod» */
+  mainLineName: string
 }
 
-export const DEFAULT_COMPANY_CONFIG: CompanyConfig = { modulesOff: [], navOff: [], features: ENV_FEATURES }
+export const DEFAULT_MAIN_LINE_NAME = 'Asosiy'
+export const DEFAULT_COMPANY_CONFIG: CompanyConfig = { modulesOff: [], navOff: [], features: ENV_FEATURES, mainLineName: DEFAULT_MAIN_LINE_NAME }
+
+/** Yo'nalish nomi: bo'shliqlar yig'iladi, 24 belgigacha; bo'sh bo'lsa — standart */
+export const normalizeLineName = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || DEFAULT_MAIN_LINE_NAME
 
 /** Menyu bandining kaliti. Umumiy band (Sozlamalar) har bo'limda alohida yoqiladi */
 export const navKey = (moduleId: string, href: string) => `${moduleId}:${href}`
@@ -35,6 +41,7 @@ export function normalizeCompanyConfig(raw: unknown): CompanyConfig {
     modulesOff: modulesOff.length >= MODULE_IDS.length ? [] : modulesOff,
     navOff: list(v.navOff).filter((k) => NAV_KEY_RE.test(k)).slice(0, 200),
     features: Array.isArray(v.features) ? list(v.features).filter(isFeatureKey) : DEFAULT_COMPANY_CONFIG.features,
+    mainLineName: normalizeLineName(v.mainLineName),
   }
 }
 

@@ -27,7 +27,7 @@ export const COMPANY_FEATURES = {
   },
   mes_uv: {
     module: 'mes', label: 'UV pechat yönalişi',
-    about: 'Alohida UV buyurtma formasi, taxtada «Zavod / UV» almaştirgiçi va UV xodim roli.',
+    about: 'Alohida UV buyurtma formasi, taxtada asosiy yönaliş / UV almaştirgiçi va UV xodim roli.',
   },
   crm_orders: {
     module: 'crm', label: 'Lidni buyurtmaga boğlaş',
@@ -42,7 +42,7 @@ export const COMPANY_FEATURES = {
     about: 'Instagram suhbatini ManyChat’dagi suhbatga boğlaş va şu yerdan oçiş.',
   },
   crm_lines: {
-    module: 'crm', label: 'Ikki yönaliş: Zavod va UV',
+    module: 'crm', label: 'Ikki yönaliş: asosiy va UV',
     about: 'Lidlar ikki alohida taxtaga bölinadi, UV xodim faqat öz lidlarini köradi.',
   },
   crm_ig_report: {

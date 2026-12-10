@@ -4,6 +4,7 @@ import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
 import { hasFeature } from '@/lib/company/features'
+import { useCompanyConfig } from '@/lib/company/context'
 import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, simpleBoardLayout, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
 import { ArrowLeft as IconMoveLeft, ArrowRight as IconMoveRight, EyeOff as IconHide, FolderInput as IconMoveTo, Pencil as IconRename, Plus as IconAdd, RotateCcw as IconReset, Trash2 as IconRemove } from 'lucide-react'
 import { showUndoToast } from '@/components/ui/undo-toast'
@@ -233,10 +234,10 @@ type BoardGroup = {
   columns: BoardColumn[]
   /** Faqat taxtada qattiq muqovali buyurtma bo'lganda ko'rinadi (bo'lmasa — yashirin) */
   onlyWithHardCover?: boolean
-  /** UV taxtasida körinadi (zavod taxtasida yöq) */
+  /** UV taxtasida körinadi (asosiy taxtada yöq) */
   uvOnly?: boolean
-  /** UV taxtasida yaşirin (zavod bosma va seh ustunlari) */
-  factoryOnly?: boolean
+  /** UV taxtasida yaşirin (asosiy yönaliş bosma va seh ustunlari) */
+  mainOnly?: boolean
 }
 
 /** Bosmadan keyingi ish ustuni (Tashqi seh ham shu qoidada — o'z bo'limida turadi) */
@@ -272,7 +273,7 @@ const BOARD_GROUPS: BoardGroup[] = [
   },
   {
     title: 'Bosma jarayoni',
-    factoryOnly: true,
+    mainOnly: true,
     columns: [
       ...PRINT_TRACKS.map((t): BoardColumn => ({
         key: `print-${t}`,
@@ -299,7 +300,7 @@ const BOARD_GROUPS: BoardGroup[] = [
   },
   {
     title: 'Bosmadan keyingi jarayon',
-    factoryOnly: true,
+    mainOnly: true,
     columns: POSTPRESS_OPS.filter((op) => op !== 'tashqi').map((op) => postpressColumn(op)),
   },
   {
@@ -307,7 +308,7 @@ const BOARD_GROUPS: BoardGroup[] = [
     // Taxtada qattiq muqovali buyurtma bo'lmasa — bo'lim ko'rinmaydi
     title: 'Tashqi seh',
     onlyWithHardCover: true,
-    factoryOnly: true,
+    mainOnly: true,
     columns: [postpressColumn('tashqi', { title: 'Qattiq muqova', color: 'bg-stone-50/45', header: 'text-stone-700' })],
   },
   {
@@ -363,7 +364,7 @@ const ALL_BOARD_COLUMNS = BOARD_GROUPS.flatMap(g => g.columns)
  * ko'chirsa ham (lib/mes/boardLayout.ts) qoida ustun bilan birga yuradi.
  */
 const COLUMN_FLAGS = new Map(BOARD_GROUPS.flatMap(g => g.columns.map(c =>
-  [c.key, { uvOnly: g.uvOnly, factoryOnly: g.factoryOnly, onlyWithHardCover: g.onlyWithHardCover }] as const)))
+  [c.key, { uvOnly: g.uvOnly, mainOnly: g.mainOnly, onlyWithHardCover: g.onlyWithHardCover }] as const)))
 /** Erkin ustun (admin qo'shgan): buyurtmalar unga qo'lda qo'yiladi — `match` ishlatilmaydi (placementOf) */
 const makeCustomColumn = (id: string, title: string): BoardColumn => ({
   key: id, stage: 'reception', title, color: 'bg-slate-50/45', header: 'text-slate-700', custom: true, match: () => false,
@@ -2516,9 +2517,11 @@ function OrdersPageContent() {
   const segmentFilter = useMemo(() => new Set(segmentList), [segmentList])
   const toggleSegment = (s: 'b2b' | 'b2c') =>
     setSegmentList(prev => (prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]))
-  // Taxta: zavod yoki UV pechat (2026-12-07). Admin va menejer almaştiradi, UV xodim — doim UV, qolganlar — zavod
-  const [lineChoice, setLineChoice] = usePersistentState<'factory' | 'uv'>('kanban.line', 'factory',
-    (v): v is 'factory' | 'uv' => v === 'factory' || v === 'uv')
+  // Taxta: asosiy yönaliş yoki UV pechat (2026-12-07). Admin va menejer almaştiradi, UV xodim — doim UV, qolganlar — asosiy.
+  // Asosiy yönaliş nomi (masalan «Zavod») — kompaniya sozlamasidan
+  const [lineChoice, setLineChoice] = usePersistentState<'main' | 'uv'>('kanban.line', 'main',
+    (v): v is 'main' | 'uv' => v === 'main' || v === 'uv')
+  const { mainLineName } = useCompanyConfig()
   // Riso / Epson filtri (Bosma bosqiçi). Profilga saqlanadi (/api/user/prefs → user_metadata.print_printers):
   // boşqa kompyuter yoki telefonda ham şu tanlov. Brauzerdagi nusxa — sahifa oçilganda darhol körinişi uçun.
   const [printerList, setPrinterList] = usePersistentState<PrinterKey[]>('kanban.printers', ['riso', 'epson'],
@@ -2644,9 +2647,9 @@ function OrdersPageContent() {
   // Ruxsatlar baribir serverda (API/RPC) tekshiriladi — bu faqat ko'rinish uchun.
   const userRole = (dashboardUser?.role || '').toLowerCase()
   const isAdminUser = userRole === 'admin'
-  // Zavod / UV — faqat UV yönalişi qöşimçasi yoqilgan kompaniyada
+  // Asosiy / UV — faqat UV yönalişi qöşimçasi yoqilgan kompaniyada
   const canSwitchLine = hasFeature('mes_uv') && (userRole === 'admin' || userRole === 'manager')
-  const boardLine: 'factory' | 'uv' = userRole === 'uv' ? 'uv' : canSwitchLine ? lineChoice : 'factory'
+  const boardLine: 'main' | 'uv' = userRole === 'uv' ? 'uv' : canSwitchLine ? lineChoice : 'main'
   // Riso / Epson filtri — admin, menejerlar va tanlangan 2 bosmaçi (boşqalarda körinmaydi va taxtaga ta'sir qilmaydi)
   // UV taxtasida Riso/Epson yöq — u yerda filtr körinmaydi va filtrlamaydi
   const canPrinterFilter = hasFeature('mes_books') && boardLine !== 'uv' && (userRole === 'admin' || userRole === 'manager'
@@ -3973,7 +3976,7 @@ function OrdersPageContent() {
         if (c.custom) return true
         const f = COLUMN_FLAGS.get(c.key)
         if (f?.onlyWithHardCover && !hasHardCover) return false
-        if (boardLine === 'uv' ? f?.factoryOnly : f?.uvOnly) return false
+        if (boardLine === 'uv' ? f?.mainOnly : f?.uvOnly) return false
         return visibleStages.includes(c.stage)
       }),
     }))
@@ -4094,15 +4097,15 @@ function OrdersPageContent() {
         {activeTab === 'orders' && (
           // Telefonda qidiruv alohida qatorda, to'liq enida (filtrlar yonida ~60 px qolib, yozganing ko'rinmasdi)
           <div className="flex items-center gap-3 sm:gap-4 mb-1.5 max-sm:w-full max-sm:flex-wrap max-sm:gap-y-2">
-            {/* Taxta: Zavod / UV pechat — admin va menejer (2026-12-07) */}
+            {/* Taxta: asosiy yönaliş / UV pechat — admin va menejer (2026-12-07) */}
             {canSwitchLine && <>
             <div role="radiogroup" aria-label="Taxta" className="flex items-center gap-1">
-              {([['factory', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => {
+              {([['main', mainLineName], ['uv', 'UV']] as const).map(([k, label]) => {
                 const on = lineChoice === k
                 return (
                   <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setLineChoice(k)}
-                    title={k === 'uv' ? 'UV pechat buyurtmalari taxtasi' : 'Kitob zavodi taxtasi'}
-                    className={cn('h-8 px-2.5 rounded-md text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-300',
+                    title={k === 'uv' ? 'UV pechat buyurtmalari taxtasi' : `${mainLineName} taxtasi`}
+                    className={cn('h-8 px-2.5 rounded-md text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
                       on ? (k === 'uv' ? 'bg-fuchsia-600 text-white' : 'bg-slate-900 text-white') : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100')}>
                     {label}
                   </button>

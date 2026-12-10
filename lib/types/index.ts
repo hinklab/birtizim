@@ -93,8 +93,8 @@ export interface Order {
 
   // Kanban v2 (lib/orders/workflow.ts)
   intake_type?: 'pdf' | 'design' | null
-  /** 'factory' (kitob zavodi) | 'uv' (UV pechat, 2026-12-07) */
-  line?: 'factory' | 'uv' | null
+  /** 'main' (asosiy yönaliş; 2026-12-10 gacha 'factory') | 'uv' (UV pechat, 2026-12-07) */
+  line?: 'main' | 'uv' | null
   customer_segment?: 'b2b' | 'b2c' | null
   postpress_expected?: string[]
   postpress_done?: string[]

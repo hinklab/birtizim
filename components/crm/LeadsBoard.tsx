@@ -17,6 +17,7 @@ import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
 import { applyLeadForm, leadForm, visibleFields } from '@/lib/crm/fields'
 import { hasFeature, manychatPage } from '@/lib/company/features'
+import { useCompanyConfig } from '@/lib/company/context'
 import { DateInput } from '@/components/ui/date-input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -244,7 +245,8 @@ export function LeadsBoard() {
   const [mergeFor, setMergeFor] = useState<Lead | null>(null)
   const [managers, setManagers] = useState<Manager[]>([])
   const [me, setMe] = useState<{ id: string | null; all: boolean; line?: 'main' | 'uv'; uv?: boolean }>({ id: null, all: false })
-  // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin "Zavod / UV" ni almaştiradi
+  // UV CRM (2026-12-07): UV xodim — doim UV lidlari; admin «<asosiy> / UV» ni almaştiradi
+  const { mainLineName } = useCompanyConfig()
   const [crmLine, setCrmLine] = usePersistentState<'main' | 'uv'>('leads.line', 'main',
     (v): v is 'main' | 'uv' => v === 'main' || v === 'uv')
   const isUvUser = (useDashboardUser()?.role || '').toLowerCase() === 'uv'
@@ -624,10 +626,10 @@ export function LeadsBoard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Zavod / UV CRM — admin (2026-12-07). UV lidlari zavod menejerlariga körinmaydi */}
+          {/* Asosiy / UV CRM — admin (2026-12-07). UV lidlari asosiy menejerlarga körinmaydi; nom — kompaniya sozlamasidan */}
           {hasFeature('crm_lines') && isAdminCrm && (
             <div role="radiogroup" aria-label="CRM" className="inline-flex rounded-xl border border-slate-200 bg-white/70 p-0.5">
-              {([['main', 'Zavod'], ['uv', 'UV']] as const).map(([k, label]) => (
+              {([['main', mainLineName], ['uv', 'UV']] as const).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={crmLine === k} onClick={() => setCrmLine(k)}
                   className={cn('h-9 px-3 rounded-lg text-sm font-medium transition-colors',
                     crmLine === k ? (k === 'uv' ? 'bg-fuchsia-600 text-white' : 'bg-slate-900 text-white') : 'text-slate-600 hover:text-slate-900')}>

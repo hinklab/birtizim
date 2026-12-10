@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
     requests: (data || []).map(shapeRequest),
     orders: ((orders.data || []) as any[]).map((o) => {
       const c = one(o.client)
-      return { id: o.id, number: o.order_number, name: o.order_items?.[0]?.name || o.order_name || '', stage: o.stage, line: o.line === 'uv' ? 'uv' : 'factory', deadline: o.deadline, createdAt: o.created_at,
+      return { id: o.id, number: o.order_number, name: o.order_items?.[0]?.name || o.order_name || '', stage: o.stage, line: o.line === 'uv' ? 'uv' : 'main', deadline: o.deadline, createdAt: o.created_at,
         client: c ? (c.client_code || c.company_name || [c.first_name, c.last_name].filter(Boolean).join(' ')) : null }
     }),
     unread,
