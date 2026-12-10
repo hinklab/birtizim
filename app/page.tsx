@@ -5,7 +5,7 @@ import { getCurrentUser } from '@/lib/auth/currentUser'
 import { MODULES, modulesForRole, moduleHome } from '@/lib/modules'
 import { HubLogout } from '@/components/layout/HubLogout'
 import { getCompanyConfig } from '@/lib/company/configServer'
-import { Building2, LogIn, SlidersHorizontal } from 'lucide-react'
+import { Building2, LogIn, SlidersHorizontal, Settings } from 'lucide-react'
 import { currentCompany, isPlatformAdmin } from '@/lib/company/companyServer'
 import { createClient } from '@/lib/supabase/server'
 
@@ -47,7 +47,7 @@ export default async function HubPage({ searchParams }: { searchParams: { bolim?
   const wanted = allowed.find((m) => m.id === searchParams?.bolim)
   if (wanted) redirect(moduleHome(wanted.id, me.role, company) || '/')
   // Bitta bo'limga ruxsati bor xodim (masalan seh xodimi) — tanlash ekransiz to'g'ri o'sha bo'limga.
-  // Admin doim bosh ekranni ko'radi — "Tizimni sozlaş" shu yerda
+  // Admin doim bosh ekranni ko'radi — "Sozlamalar" (bosh adminga "Tizimni sozlaş" ham) shu yerda
   if (!isAdmin && allowed.length === 1) redirect(moduleHome(allowed[0].id, me.role, company) || '/dashboard')
   if (!isAdmin && allowed.length === 0) redirect('/profile')
 
@@ -73,9 +73,15 @@ export default async function HubPage({ searchParams }: { searchParams: { bolim?
               <Building2 className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Kompaniyalar</span>
             </Link>
           )}
-          {isAdmin && (
+          {/* Bo'limlarni yoqish — faqat birtizim bosh admini; kompaniya admini — umumiy sozlamalar (2026-12-10) */}
+          {isAdmin && platformAdmin && (
             <Link href="/tizim" className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] transition-colors">
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Tizimni sozlaş</span>
+            </Link>
+          )}
+          {isAdmin && (
+            <Link href="/settings?bolim=all" className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] transition-colors">
+              <Settings className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Sozlamalar</span>
             </Link>
           )}
           <Link href="/profile" className="min-w-0 truncate rounded-md px-2.5 py-1.5 text-sm font-medium text-[#373435] hover:bg-[#F5F5F4] transition-colors">

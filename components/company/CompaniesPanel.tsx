@@ -41,6 +41,8 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
   const [enterErr, setEnterErr] = useState('')
   // Boshqarish oynasi ochiq kompaniya
   const [managing, setManaging] = useState<string | null>(null)
+  // Bosh admin: kompaniyaning bo'limlari va qo'shimchalari (tizim sozlash ekrani shu kompaniya uchun)
+  const [configFor, setConfigFor] = useState<{ id: string; name: string; config: CompanyConfig } | null>(null)
 
   /** Kompaniya adminining profiliga kirish: server bir martalik kod beradi, brauzer sessiyani shu admin bilan almashtiradi */
   async function enter(c: CompanyItem) {
@@ -90,6 +92,22 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
     setStage('done')
     const list = await fetch('/api/platform/companies', { cache: 'no-store' }).then((x) => x.json()).catch(() => null)
     if (list?.companies) setCompanies(list.companies)
+  }
+
+  if (configFor) {
+    return (
+      <SetupWizard initial={configFor.config} title={`${configFor.name}: bölimlar`} saveLabel="Saqlaş"
+        onClose={() => setConfigFor(null)}
+        onSave={async (config) => {
+          const r = await fetch(`/api/platform/companies/${configFor.id}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'config', config }),
+          })
+          const j = await r.json().catch(() => ({}))
+          if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+          setConfigFor(null)
+          setManaging(configFor.id)
+        }} />
+    )
   }
 
   if (stage === 'setup') {
@@ -158,6 +176,7 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
             {enterErr && <p role="alert" className="mt-3 text-sm font-medium text-rose-700">{enterErr}</p>}
             {managing && (
               <CompanyManage companyId={managing} onClose={() => setManaging(null)}
+                onConfigure={(c) => { setManaging(null); setConfigFor(c) }}
                 onChanged={(u) => setCompanies((list) => list.map((x) => (x.id === u.id ? { ...x, name: u.name, status: u.status } : x)))} />
             )}
           </>

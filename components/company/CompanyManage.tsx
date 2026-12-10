@@ -2,6 +2,7 @@
 
 // Bosh admin: bitta kompaniyani boshqarish oynasi (Kompaniyalar → Boshqarish, 2026-12-10).
 // Nomi, to'xtatish / qayta yoqish, adminlar: yangi parol (bosh admin o'zi yozadi) va bloklash.
+// Bo'limlar, menyu va qo'shimchalar — faqat shu yerdan (kompaniya admini o'zi yoqa olmaydi).
 // Kirish kodi o'zgarmaydi — xodimlarning kirish manzili shunga bog'liq.
 
 import { useEffect, useState } from 'react'
@@ -10,6 +11,8 @@ import { Modal } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { cn } from '@/lib/utils'
 import { BIRTIZIM_COMPANY_ID } from '@/lib/company/tenant'
+import { MODULES } from '@/lib/modules'
+import type { CompanyConfig } from '@/lib/company/config'
 
 type Admin = { id: string; fullName: string | null; login: string | null; active: boolean; hasAccount: boolean; blocked: boolean }
 type Company = { id: string; slug: string; name: string; status: string }
@@ -18,14 +21,17 @@ const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-[#373435
 const input = 'h-11 w-full rounded-lg border border-[#E4E4E2] bg-white px-3 text-[15px] text-[#373435] outline-none focus:border-[#373435]'
 const btn = cn('inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60', focusRing)
 
-export function CompanyManage({ companyId, onClose, onChanged }: {
+export function CompanyManage({ companyId, onClose, onChanged, onConfigure }: {
   companyId: string
   onClose: () => void
+  /** "Bo'limlarni sozlash" — tizim sozlash ekrani shu kompaniya uchun ochiladi */
+  onConfigure: (c: { id: string; name: string; config: CompanyConfig }) => void
   /** Nomi yoki holati o'zgardi — ro'yxat yangilanadi */
   onChanged: (c: { id: string; name: string; status: string }) => void
 }) {
   const [company, setCompany] = useState<Company | null>(null)
   const [admins, setAdmins] = useState<Admin[]>([])
+  const [config, setConfig] = useState<CompanyConfig | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -39,7 +45,7 @@ export function CompanyManage({ companyId, onClose, onChanged }: {
     const r = await fetch(`/api/platform/companies/${companyId}`, { cache: 'no-store' })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) { setLoadErr(j?.error || `Xato (${r.status})`); return }
-    setCompany(j.company); setName(j.company.name); setAdmins(j.admins || [])
+    setCompany(j.company); setName(j.company.name); setAdmins(j.admins || []); setConfig(j.config || null)
   }
   useEffect(() => { void load() }, [companyId]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -171,6 +177,20 @@ export function CompanyManage({ companyId, onClose, onChanged }: {
                 ))}
               </ul>
             </section>
+
+            {config && (
+              <section aria-labelledby="cm-modules">
+                <h3 id="cm-modules" className="text-base font-bold">Bölimlar</h3>
+                <p className="mt-1 text-sm text-[#6B6968]">
+                  {MODULES.filter((m) => !config.modulesOff.includes(m.id)).map((m) => m.name).join(', ') || 'Yöq'}
+                </p>
+                <button type="button" onClick={() => onConfigure({ id: company.id, name: company.name, config })} disabled={busy !== null}
+                  className={cn(btn, 'mt-3 border border-[#E4E4E2] hover:bg-[#F5F5F4]')}>
+                  Bölimlar va qöşimçalarni sozlaş
+                </button>
+                <p className="mt-1.5 text-xs text-[#8A8887]">Kompaniya admini buni özi özgartira olmaydi — faqat şu yerdan.</p>
+              </section>
+            )}
 
             {company.id !== BIRTIZIM_COMPANY_ID && (
               <section aria-labelledby="cm-status">

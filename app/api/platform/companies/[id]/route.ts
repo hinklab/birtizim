@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { systemClient } from '@/lib/storage/access'
+import { runAsCompany, systemClient } from '@/lib/storage/access'
+import { getCompanyConfig, saveCompanyConfig } from '@/lib/company/configServer'
+import { MODULE_IDS } from '@/lib/company/config'
 import { isPlatformAdmin } from '@/lib/company/companyServer'
 import { BIRTIZIM_COMPANY_ID } from '@/lib/company/tenant'
 import { forgetCompanyStatus } from '@/lib/company/status'
@@ -37,7 +39,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   const { data: company } = await systemClient().from('companies').select('id, slug, name, status').eq('id', params.id).maybeSingle()
   if (!company) return bad('Kompaniya topilmadi', 404)
   try {
-    return NextResponse.json({ company, admins: await loadAdmins(params.id) })
+    const [admins, config] = await Promise.all([loadAdmins(params.id), runAsCompany(params.id, () => getCompanyConfig())])
+    return NextResponse.json({ company, admins, config })
   } catch (e: any) {
     return bad(e?.message || 'Adminlar yuklanmadi', 500)
   }
@@ -49,6 +52,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
  *   'status'   { status: 'active'|'paused' }  — to'xtatish / qayta yoqish (birtizim to'xtatilmaydi)
  *   'password' { employeeId, password }       — admin paroli (bosh admin o'zi yozadi, kamida 8 belgi)
  *   'block'    { employeeId, blocked: bool }  — admin hisobini bloklash / ochish
+ *   'config'   { config: { modulesOff, navOff, features, mainLineName } } — bo'limlar, menyu, qo'shimchalar (faqat bosh admin)
  */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   if (!(await isPlatformAdmin())) return bad('Faqat bosh admin', 403)
@@ -59,6 +63,16 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const { data: company } = await db.from('companies').select('id, slug').eq('id', params.id).maybeSingle()
   if (!company) return bad('Kompaniya topilmadi', 404)
   const action = String(body.action || '')
+
+  if (action === 'config') {
+    const cfg = body.config
+    if (!cfg || typeof cfg !== 'object') return bad('Sozlama kerak')
+    if (Array.isArray(cfg.modulesOff) && cfg.modulesOff.length >= MODULE_IDS.length) return bad('Kamida bitta bölim yoqiq qolişi kerak')
+    const res = await runAsCompany(params.id, () => saveCompanyConfig(cfg))
+    if (res.error) return bad(res.error, 500)
+    console.log('platform: config', params.id, JSON.stringify(res.config))
+    return NextResponse.json({ ok: true, config: res.config })
+  }
 
   if (action === 'rename') {
     const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 100)

@@ -19,6 +19,13 @@ import { MotionProvider } from '@/components/motion/MotionProvider'
 import { sectionParent, sectionItem } from '@/lib/motion/variants'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { useCompanyConfig } from '@/lib/company/context'
+import { isModuleOn } from '@/lib/company/config'
+import { MODULES, type ModuleId } from '@/lib/modules'
+
+/** Sozlamalar bo'limlarga bo'lingan (egasi, 2026-12-10): har bo'limda faqat o'ziga tegishlisi + umumiy (kompaniya, PIN).
+ *  Bosh ekrandagi "Sozlamalar" (?bolim=all) — hammasi, bo'lim nomi bilan. Bo'lim: ?bolim=<id>, bo'lmasa oxirgi ochilgan bo'lim */
+const TAB_MODULE: Record<string, ModuleId | null> = { agency: null, pin: null, kpi: 'mes', mapping: 'mes', leadtime: 'mes', crm: 'crm' }
 interface AgencySettings {
   name: string
   address: string
@@ -84,6 +91,19 @@ export default function SettingsPage() {
   // boshqalarga tab umuman ko'rinmaydi (?tab=mapping havolasi ham ochmaydi)
   const role = (useDashboardUser()?.role || '').toLowerCase()
   const isAdmin = role === 'admin'
+  const company = useCompanyConfig()
+  // Qaysi bo'lim sozlamasi: 'all' — hammasi (bosh ekrandan)
+  const [scope, setScope] = useState<ModuleId | 'all' | null>(null)
+  useEffect(() => {
+    const qs = new URLSearchParams(window.location.search)
+    // ?tab=crm kabi havola — o'sha tab bo'limi
+    const tabMod = TAB_MODULE[qs.get('tab') === 'muddatlar' ? 'leadtime' : qs.get('tab') || '']
+    const b = qs.get('bolim') || tabMod
+    let last: string | null = null
+    try { last = localStorage.getItem('pf-module') } catch { /* jim */ }
+    const pick = b || last
+    setScope(pick === 'all' || !pick ? 'all' : MODULES.some((x) => x.id === pick) ? (pick as ModuleId) : 'all')
+  }, [])
   // Muddatlar hisoboti (HOLAT.md 6.2, M5) — admin va menejer; API ham shuni tekshiradi
   const canSeeLeadTime = isAdmin || role === 'manager'
   useEffect(() => {
@@ -129,7 +149,21 @@ export default function SettingsPage() {
     ...(canSeeLeadTime ? [{ key: 'leadtime', label: 'Muddatlar', icon: Timer }] as const : []),
     // CRM nazorati (jarima, ta'til) — faqat admin
     ...(isAdmin ? [{ key: 'crm', label: 'CRM nazorati', icon: ShieldCheck }] as const : []),
-  ] as const
+  ].filter((t) => {
+    const mod = TAB_MODULE[t.key]
+    if (!mod) return true
+    if (!isModuleOn(company, mod)) return false
+    return scope === 'all' || scope === mod
+  })
+  const tabLabel = (t: { key: string; label: string }) => {
+    const mod = TAB_MODULE[t.key]
+    return scope === 'all' && mod ? `${MODULES.find((x) => x.id === mod)?.short}: ${t.label}` : t.label
+  }
+  const scopeModule = scope && scope !== 'all' ? MODULES.find((x) => x.id === scope) : null
+  // Tanlangan tab bu bo'limda yo'q bo'lsa — birinchisiga
+  useEffect(() => {
+    if (scope && !TABS.some((t) => t.key === activeTab)) setActiveTab('agency')
+  }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <MotionProvider>
@@ -141,7 +175,7 @@ export default function SettingsPage() {
           </span>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Sozlamalar</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Kompaniya va tizim sozlamalari</p>
+            <p className="mt-0.5 text-sm text-slate-500">{scopeModule ? `${scopeModule.name} (${scopeModule.short}) bölimi va umumiy sozlamalar` : 'Barça bölimlar sozlamalari'}</p>
           </div>
         </div>
         <Link href="/profile" className={BTN_SECONDARY}>
@@ -162,14 +196,14 @@ export default function SettingsPage() {
                 type="button"
                 role="tab"
                 aria-selected={on}
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => setActiveTab(tab.key as typeof activeTab)}
                 className={cn(
                   'relative h-10 inline-flex items-center gap-2 text-sm whitespace-nowrap transition-colors outline-none focus-visible:text-slate-900',
                   on ? 'text-slate-900 font-medium' : 'text-slate-500 hover:text-slate-800'
                 )}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
-                {tab.label}
+                {tabLabel(tab)}
                 {on && <m.span layoutId="settings-tab-underline" className="absolute inset-x-0 -bottom-px h-0.5 bg-slate-900 rounded-full" />}
               </button>
             )
