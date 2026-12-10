@@ -543,9 +543,12 @@ export function LeadsBoard() {
   }, [moveToColumn])
   /** Arxivga (qölda, asosan "Bekor" lidlar — L13), 10 soniya qaytariş bilan */
   const archiveLead = useCallback(async (l: Lead, back = false) => {
-    const err = await api({ action: back ? 'unarchive' : 'archive', id: l.id })
-    if (err) { void alertDialog({ title: back ? 'Arxivdan qaytmadi' : 'Arxivga ötmadi', message: err, tone: 'error' }); return }
+    // Darhol taxtadan olinadi (server javobini kutmasdan); xato bölsa — qaytadi
+    const prev = leadsRef.current
     setOpenId(null)
+    setLeads((ls) => (ls || []).filter((x) => x.id !== l.id))
+    const err = await api({ action: back ? 'unarchive' : 'archive', id: l.id })
+    if (err) { setLeads(prev); void alertDialog({ title: back ? 'Arxivdan qaytmadi' : 'Arxivga ötmadi', message: err, tone: 'error' }); return }
     void load()
     if (back) { showToast(`${leadTitle(l)} — arxivdan qaytarildi`); return }
     showUndoToast({
@@ -563,9 +566,11 @@ export function LeadsBoard() {
       tone: 'danger', confirmLabel: 'Öçiriş', cancelLabel: 'Bekor qiliş',
     })
     if (!ok) return
-    const err = await api({ action: 'delete', id: l.id })
-    if (err) { void alertDialog({ title: 'Öçirilmadi', message: err, tone: 'error' }); return }
+    const prev = leadsRef.current
     setOpenId((cur) => (cur === l.id ? null : cur))
+    setLeads((ls) => (ls || []).filter((x) => x.id !== l.id))
+    const err = await api({ action: 'delete', id: l.id })
+    if (err) { setLeads(prev); void alertDialog({ title: 'Öçirilmadi', message: err, tone: 'error' }); return }
     setAwait(l.id, false)
     void load()
     showToast(`${leadTitle(l)} — lid öçirildi`)
