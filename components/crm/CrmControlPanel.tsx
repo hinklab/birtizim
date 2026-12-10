@@ -1,14 +1,15 @@
 'use client'
 
 // Sozlamalar → CRM nazorati (faqat admin; docs/REJA-CRM-nazorat.md, 3-bosqiç).
-// Jarima: sinov rejimi, har majburiyat uçun bir kunlik summa, çegaralar. Ish vaqti va muddatlar — kodda (körsatiladi).
+// Ish vaqti (kompaniya özi tanlaydi): lid muddatlari, eslatmalar, jarimalar va Instagram hisoboti shunga qarab hisoblanadi.
+// Jarima: sinov rejimi, har majburiyat uçun bir kunlik summa, çegaralar. Muddatlar — kodda (körsatiladi).
 // Xodim ishda emas (ta'til, kasal): lid taqsimlanmaydi, eslatma adminga boradi, jarima yozilmaydi.
 
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { SelectMenu } from '@/components/ui/select-menu'
-import { CRM_WORK, obligationKindLabels, type ObligationKind } from '@/lib/crm/obligations'
+import { DEFAULT_CRM_WORK, obligationKindLabels, setCrmWork, type CrmWork, type ObligationKind } from '@/lib/crm/obligations'
 import { formatNumber } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +25,9 @@ const HEAD = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap 
 const INPUT = 'h-9 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 tabular-nums outline-none'
 const BTN = 'h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-50'
 const DAYS = ['Yak', 'Du', 'Se', 'Ço', 'Pa', 'Ju', 'Şa']
+/** Haftani duşanbadan körsatiş tartibi */
+const WEEK = [1, 2, 3, 4, 5, 6, 0]
+const HOURS = Array.from({ length: 25 }, (_, h) => h)
 const fmtDate = (d: string) => d.split('-').reverse().join('.')
 const today = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
 
@@ -40,6 +44,11 @@ function MoneyInput({ value, onChange, label }: { value: number; onChange: (n: n
 
 export function CrmControlPanel() {
   const [p, setP] = useState<Penalties | null>(null)
+  const [work, setWork] = useState<CrmWork>(DEFAULT_CRM_WORK)
+  const [workDirty, setWorkDirty] = useState(false)
+  const [workBusy, setWorkBusy] = useState(false)
+  const [workSaved, setWorkSaved] = useState(false)
+  const [workErr, setWorkErr] = useState('')
   const [daysOff, setDaysOff] = useState<DayOff[]>([])
   const [managers, setManagers] = useState<Manager[]>([])
   const [loadErr, setLoadErr] = useState('')
@@ -58,6 +67,7 @@ export function CrmControlPanel() {
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       setP(j.penalties); setDaysOff(j.daysOff || []); setManagers(j.managers || []); setDirty(false)
+      if (j.work) { setWork(j.work); setCrmWork(j.work); setWorkDirty(false) }
       if (j.daysOffError) setLoadErr(`Ta'til jadvali: ${j.daysOffError}`)
     } catch (e: any) {
       setLoadErr(e?.message || 'Yuklanmadi')
@@ -79,6 +89,15 @@ export function CrmControlPanel() {
     if (e) { setErr(e); return }
     setDirty(false); setSaved(true)
   }
+  const editWork = (patch: Partial<CrmWork>) => { setWork((w) => ({ ...w, ...patch })); setWorkDirty(true); setWorkSaved(false); setWorkErr('') }
+  const toggleDay = (d: number) => editWork({ days: work.days.includes(d) ? work.days.filter((x) => x !== d) : [...work.days, d].sort((a, b) => a - b) })
+  async function saveWork() {
+    setWorkBusy(true); setWorkErr('')
+    const e = await post({ action: 'save_work', value: work })
+    setWorkBusy(false)
+    if (e) { setWorkErr(e); return }
+    setCrmWork(work); setWorkDirty(false); setWorkSaved(true)
+  }
   async function addOff() {
     setOffBusy(true); setOffErr('')
     const e = await post({ action: 'add_day_off', ...off })
@@ -98,10 +117,45 @@ export function CrmControlPanel() {
       ? <p role="alert" className="text-sm text-rose-700">CRM nazorati yuklanmadi: {loadErr}</p>
       : <div className="py-10 flex justify-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin" aria-label="Yuklanmoqda" /></div>
   }
-  const workDays = CRM_WORK.days.map((d) => DAYS[d]).join(', ')
+  const hourSelect = (value: number, onChange: (h: number) => void, label: string, from: number, to: number) => (
+    <SelectMenu value={String(value)} ariaLabel={label} className="h-9 w-24 text-sm" onChange={(v) => onChange(Number(v))}
+      options={HOURS.filter((h) => h >= from && h <= to).map((h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))} />
+  )
 
   return (
     <div className="space-y-6 max-w-4xl">
+      {/* Ish vaqti */}
+      <section className={BLOCK}>
+        <div className={HEAD}>
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Ish vaqti</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Lid muddatlari, eslatmalar, jarimalar va Instagram hisobotidagi «ish vaqtidan taşqari» şunga qarab hisoblanadi (Toshkent vaqti).</p>
+          </div>
+          <button type="button" onClick={() => void saveWork()} disabled={!workDirty || workBusy || !work.days.length} className={BTN}>
+            {workBusy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : workSaved ? <Check className="w-4 h-4" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
+            {workSaved && !workDirty ? 'Saqlandi' : 'Saqlaş'}
+          </button>
+        </div>
+        <div className="p-6 space-y-4">
+          <div role="group" aria-label="Ish kunlari" className="flex flex-wrap gap-1.5">
+            {WEEK.map((d) => (
+              <button key={d} type="button" aria-pressed={work.days.includes(d)} onClick={() => toggleDay(d)}
+                className={cn('h-9 w-12 rounded-lg border text-sm font-medium transition-colors',
+                  work.days.includes(d) ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900')}>
+                {DAYS[d]}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+            {hourSelect(work.startHour, (h) => editWork({ startHour: h }), 'Ish boşlanişi', 0, work.endHour - 1)}
+            <span className="text-slate-400">—</span>
+            {hourSelect(work.endHour, (h) => editWork({ endHour: h }), 'Ish tugaşi', work.startHour + 1, 24)}
+          </div>
+          {!work.days.length && <p className="text-sm text-rose-600">Kamida bitta ish kunini tanlang</p>}
+          {workErr && <p role="alert" className="text-sm font-medium text-rose-600">{workErr}</p>}
+        </div>
+      </section>
+
       {/* Jarima */}
       <section className={BLOCK}>
         <div className={HEAD}>
@@ -159,9 +213,9 @@ export function CrmControlPanel() {
           </div>
           {err && <p role="alert" className="text-sm font-medium text-rose-600">{err}</p>}
           <p className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5 text-xs leading-relaxed text-slate-600">
-            Ish vaqti: {workDays}, {CRM_WORK.startHour}:00–{CRM_WORK.endHour}:00 (Toshkent). Muddatlar kunlik summalar yonida.
+            Muddatlar kunlik summalar yonida, ish vaqti bo'yiça sanaladi.
             Çegara 0 — çeklovsiz. Jarima faqat mas'ul menejerga, faqat şu majburiyat bo'yiça eslatma yuborilgandan keyin va menejer ishda bo'lgan kuni yoziladi.
-            Ish vaqti va muddatlarni özgartiriş — dasturçi orqali. Ichki tartib qoidalariga jarima bandi kiritilişi kerak (HR/yurist).
+            Muddatlarni özgartiriş — dasturçi orqali. Ichki tartib qoidalariga jarima bandi kiritilişi kerak (HR/yurist).
           </p>
         </div>
       </section>

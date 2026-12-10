@@ -47,7 +47,7 @@ import { SelectMenu } from '@/components/ui/select-menu'
 import { DateRangePicker } from '@/components/activity/DateRangePicker'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { LEAD_RULES, LEAD_STAGES, LEAD_STAGE_LABELS, ORDER_STAGE_FOR_LEAD, applyStageConfig, attemptCounts, boardColumns, columnOfLead, orderedStages, stageLabelOfLead, type LeadStage } from '@/lib/crm/stages'
-import { durationText, leadObligations, obligationState, workDayEnd, type Obligation } from '@/lib/crm/obligations'
+import { durationText, leadObligations, obligationState, setCrmWork, workDayEnd, type Obligation } from '@/lib/crm/obligations'
 
 type Reason = { id: string; kind: 'thinking' | 'lost'; label: string; sort: number; active: boolean }
 type Manager = { id: string; full_name: string; role: string }
@@ -293,6 +293,7 @@ export function LeadsBoard() {
       // Bosqiç nomlari va ustun tartibi (kompaniya sozlamasi) — kartalar çizilişidan oldin qöyiladi
       applyStageConfig(j.stages)
       applyLeadForm(j.leadForm)
+      setCrmWork(j.crmWork)
       setStagesKey(JSON.stringify(j.stages || ''))
       setLeads((prev) => shareUnchanged(prev, list))
       setReasons(j.reasons)

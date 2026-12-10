@@ -1,19 +1,39 @@
 // CRM nazorati, 1-bosqich (docs/REJA-CRM-nazorat.md 3-bölim): har lid bo'yiça menejerning majburiyati va muddati.
 // Bazaga yozilmaydi — lid holatidan hisoblanadi (bosqiç, uriniş vaqti, aloqa sanasi, suhbatdagi oxirgi xabar), şuning uçun
 // brauzer (karta, "Bugungi ishlar") va keyingi bosqiçlar (eslatma, jarima — server) bir xil qoidadan foydalanadi.
-// Vaqtlar ISH VAQTI bo'yiça: kechasi yoki yakşanba kelgan lidning muddati ertalab 09:00 dan sanaladi.
+// Vaqtlar ISH VAQTI bo'yiça: kechasi yoki dam olish kuni kelgan lidning muddati keyingi ish kuni boşidan sanaladi (ish vaqti — kompaniya sozlamasi).
 // Brauzer va server uçun umumiy (server-only emas).
 
 import { LEAD_RULES } from '@/lib/crm/stages'
 import { hasFeature } from '@/lib/company/features'
 
-/** Ish vaqti (Toshkent, UTC+5, yozgi vaqt yöq). Egasi tasdiqlaşi kerak — taklif: Du–Sh 09:00–19:00 */
-export const CRM_WORK = {
+/** Ish vaqti (Toshkent, UTC+5, yozgi vaqt yöq) */
+export interface CrmWork {
   /** Hafta kunlari: 0 — yakşanba, 1 — duşanba … 6 — şanba */
-  days: [1, 2, 3, 4, 5, 6] as readonly number[],
-  startHour: 9,
-  endHour: 19,
-} as const
+  days: number[]
+  startHour: number
+  endHour: number
+}
+/** Standart: Du–Sh 09:00–19:00. Kompaniya özi o'zgartiradi (Sozlamalar → CRM nazorati) — crm_settings kalit 'crm_work' */
+export const DEFAULT_CRM_WORK: CrmWork = { days: [1, 2, 3, 4, 5, 6], startHour: 9, endHour: 19 }
+
+/** Bazadan yoki brauzerdan kelgan qiymatni tekshiradi: notöğri bölsa — standart */
+export function normalizeCrmWork(raw: unknown): CrmWork {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const days = Array.isArray(v.days)
+    ? Array.from(new Set(v.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b)
+    : []
+  const start = Number(v.startHour), end = Number(v.endHour)
+  if (!days.length || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 24 || end - start < 1) return DEFAULT_CRM_WORK
+  return { days, startHour: start, endHour: end }
+}
+
+// Joriy kompaniya ish vaqti. Brauzerda — lidlar/sozlama kelganda; serverda — syncCompanyFeatures() (hisob-kitobdan oldin)
+let work: CrmWork = DEFAULT_CRM_WORK
+export function setCrmWork(raw: unknown) { work = normalizeCrmWork(raw) }
+export const crmWork = (): CrmWork => work
+/** Bir ish kuni, daqiqada */
+const workDayMin = () => (work.endHour - work.startHour) * 60
 
 /** Majburiyat muddatlari (ish daqiqalarida) — REJA-CRM-nazorat.md 3-bölim jadvali */
 export const OBLIGATION_RULES = {
@@ -21,10 +41,7 @@ export const OBLIGATION_RULES = {
   firstContactMin: LEAD_RULES.firstContactMinutes,
   /** Kötarmadi: keyingi uriniş */
   retryMin: 3 * 60,
-  /** 3 uriniştan keyin qaror (Bekor / Öylab köraman / boşqa) — 1 ish kuni */
-  decideMin: (CRM_WORK.endHour - CRM_WORK.startHour) * 60,
-  /** Jarayon, oçiq vazifa yöq: keyingi qadamni belgilaş (vazifa) yoki natija — 1 ish kuni */
-  writeOrderMin: (CRM_WORK.endHour - CRM_WORK.startHour) * 60,
+  /** 3 uriniştan keyin qaror (Bekor / Öylab köraman / boşqa) va Jarayon: keyingi qadam — 1 ish kuni (workDayMin) */
   /** Mijoz yozdi — javob */
   replyMin: 30,
   /** Mijozning shundan eski xabari javob majburiyati emas (Telegram/Instagram 24 soatdan keyin yozişga ruxsat bermaydi) */
@@ -40,20 +57,20 @@ const dayStartOf = (ms: number) => {
   const d = new Date(ms + TZ)
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - TZ
 }
-const isWorkDay = (ms: number) => CRM_WORK.days.includes(new Date(ms + TZ).getUTCDay())
+const isWorkDay = (ms: number) => work.days.includes(new Date(ms + TZ).getUTCDay())
 
-/** Ish vaqtiga tögrilaş: ish vaqtida bo'lsa — öziga, aks holda keyingi ish kunining 09:00 iga */
+/** Ish vaqtiga tögrilaş: ish vaqtida bo'lsa — öziga, aks holda keyingi ish kunining boşiga */
 export function alignToWork(ms: number): number {
   let t = ms
   for (let i = 0; i < 15; i++) {
     const ds = dayStartOf(t)
-    const ws = ds + CRM_WORK.startHour * HOUR
-    const we = ds + CRM_WORK.endHour * HOUR
+    const ws = ds + work.startHour * HOUR
+    const we = ds + work.endHour * HOUR
     if (isWorkDay(t)) {
       if (t < ws) return ws
       if (t < we) return t
     }
-    t = ds + DAY + CRM_WORK.startHour * HOUR
+    t = ds + DAY + work.startHour * HOUR
   }
   return t
 }
@@ -63,7 +80,7 @@ export function addWorkMinutes(fromMs: number, minutes: number): number {
   let t = alignToWork(fromMs)
   let left = minutes * 60_000
   for (let i = 0; i < 30; i++) {
-    const we = dayStartOf(t) + CRM_WORK.endHour * HOUR
+    const we = dayStartOf(t) + work.endHour * HOUR
     if (t + left <= we) return t + left
     left -= we - t
     t = alignToWork(we)
@@ -71,10 +88,10 @@ export function addWorkMinutes(fromMs: number, minutes: number): number {
   return t + left
 }
 
-/** 'YYYY-MM-DD' (Toshkent) kunining ish oxiri — 19:00 */
+/** 'YYYY-MM-DD' (Toshkent) kunining ish oxiri */
 export function workDayEnd(day: string): number {
   const [y, m, d] = day.split('-').map(Number)
-  return Date.UTC(y, m - 1, d) - TZ + CRM_WORK.endHour * HOUR
+  return Date.UTC(y, m - 1, d) - TZ + work.endHour * HOUR
 }
 
 export type ObligationKind = 'first_contact' | 'retry' | 'decide' | 'follow_up' | 'write_order' | 'reply'
@@ -129,23 +146,23 @@ export function leadObligations(l: ObligationLead, now = Date.now()): Obligation
     const start = first(ms(l.last_attempt_at), since)
     const attempts = Number(l.attempts) || 0
     if (attempts >= LEAD_RULES.maxAttempts) {
-      out.push({ kind: 'decide', label: `${attempts} uriniş — qaror`, start, due: addWorkMinutes(start, OBLIGATION_RULES.decideMin) })
+      out.push({ kind: 'decide', label: `${attempts} uriniş — qaror`, start, due: addWorkMinutes(start, workDayMin()) })
     } else {
       out.push({ kind: 'retry', label: `${attempts + 1}-uriniş`, start, due: addWorkMinutes(start, OBLIGATION_RULES.retryMin) })
     }
   } else if (l.stage === 'thinking' && l.next_contact_at) {
     const due = workDayEnd(l.next_contact_at)
-    out.push({ kind: 'follow_up', label: 'Qayta aloqa', start: due - (CRM_WORK.endHour - CRM_WORK.startHour) * HOUR, due })
+    out.push({ kind: 'follow_up', label: 'Qayta aloqa', start: due - workDayMin() * 60_000, due })
   } else if (hasFeature('crm_orders') && l.stage === 'in_progress' && !l.order_id && !l.substage) {
     // Buyurtma qöşimçasi yoqilgan kompaniya: kelişilgan lidga 1 ish kuni içida buyurtma yozilişi kerak
-    out.push({ kind: 'write_order', label: 'Buyurtma yoziş', start: since, due: addWorkMinutes(since, OBLIGATION_RULES.writeOrderMin) })
+    out.push({ kind: 'write_order', label: 'Buyurtma yoziş', start: since, due: addWorkMinutes(since, workDayMin()) })
   } else if (l.stage === 'in_progress' && !l.order_id && !l.substage && !l.open_task_due) {
     // "Jarayon"dagi lid egasiz qolmasin: keyingi qadam (muddatli vazifa) yoki natija bölişi kerak. Oçiq vazifa bor — majburiyat yöq
     // (vazifaning öz muddati bor); vazifa bajarilgaç — muddat şundan qayta sanaladi.
     // Qöşimça bosqiçda (taklif, şartnoma ...) lid ataylab turibdi — muddat yurmaydi.
     // Tur kaliti 'write_order' (eski nom) — eslatma va jarima yozuvlari şu kalit bilan saqlangan
     const start = Math.max(since, Number.isFinite(ms(l.task_done_at)) ? ms(l.task_done_at) : 0)
-    out.push({ kind: 'write_order', label: 'Keyingi qadam', start, due: addWorkMinutes(start, OBLIGATION_RULES.writeOrderMin) })
+    out.push({ kind: 'write_order', label: 'Keyingi qadam', start, due: addWorkMinutes(start, workDayMin()) })
   }
 
   // Mijoz yozdi, javob yöq (oxirgi 24 soat). "Yangi"da — birinçi aloqa majburiyati yetarli.
@@ -176,7 +193,7 @@ export function reminderTimes(o: Obligation): { level: 1 | 2; at: number }[] {
     case 'first_contact': return [{ level: 1, at: o.due }, { level: 2, at: addWorkMinutes(o.start, 30) }]
     case 'retry':
     case 'decide': return [{ level: 1, at: o.due }, { level: 2, at: addWorkMinutes(o.due, 120) }]
-    // O'sha kuni 09:00 — eslatma, 15:00 gaça qilinmasa — adminga
+    // O'sha kuni ish boşida — eslatma, 6 soatda qilinmasa — adminga
     case 'follow_up': return [{ level: 1, at: o.start }, { level: 2, at: o.start + 6 * HOUR }]
     case 'write_order': return [{ level: 1, at: addWorkMinutes(o.start, 4 * 60) }, { level: 2, at: o.due }]
     case 'reply': return [{ level: 1, at: o.due }, { level: 2, at: addWorkMinutes(o.start, 120) }]
@@ -196,7 +213,7 @@ export const obligationKindLabels = (): Record<ObligationKind, string> => ({
 /** Toshkent sanasi 'YYYY-MM-DD' */
 export const tashkentDateOf = (ms: number) => new Date(ms + TZ).toISOString().slice(0, 10)
 /** Shu sana ish kunimi */
-export const isWorkDate = (day: string) => CRM_WORK.days.includes(new Date(`${day}T12:00:00Z`).getUTCDay())
+export const isWorkDate = (day: string) => work.days.includes(new Date(`${day}T12:00:00Z`).getUTCDay())
 
 /**
  * Qoidabuzarlik (jarima) boşlanadigan vaqt — REJA-CRM-nazorat.md 3-bölim. Şundan keyin ham majburiyat oçiq bo'lsa —

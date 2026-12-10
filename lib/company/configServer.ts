@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { serviceClient } from '@/lib/storage/access'
 import { DEFAULT_COMPANY_CONFIG, normalizeCompanyConfig, type CompanyConfig } from '@/lib/company/config'
 import { setCompanyFeatures } from '@/lib/company/features'
+import { setCrmWork } from '@/lib/crm/obligations'
 
 // Kompaniya sozlamasi bazada: crm_settings jadvali, kalit 'company' (jadval nomi tarixiy — umumiy kalit-qiymat ombori).
 
@@ -31,7 +32,10 @@ export async function saveCompanyConfig(raw: unknown): Promise<{ config?: Compan
  * hasFeature() shundan keyin to'g'ri javob beradi. Har so'rovda bazadan o'qiladi (sozlama o'zgargan bo'lishi mumkin).
  */
 export async function syncCompanyFeatures() {
-  const { data, error } = await serviceClient().from('crm_settings').select('value').eq('key', 'company').maybeSingle()
+  // CRM ish vaqti ham (lib/crm/obligations.ts) — muddatlar, eslatmalar va hisobotlar shunga qarab hisoblanadi
+  const { data, error } = await serviceClient().from('crm_settings').select('key, value').in('key', ['company', 'crm_work'])
   if (error) return
-  setCompanyFeatures(normalizeCompanyConfig((data as { value?: unknown } | null)?.value).features)
+  const rows = (data || []) as { key: string; value: unknown }[]
+  setCompanyFeatures(normalizeCompanyConfig(rows.find((r) => r.key === 'company')?.value).features)
+  setCrmWork(rows.find((r) => r.key === 'crm_work')?.value)
 }

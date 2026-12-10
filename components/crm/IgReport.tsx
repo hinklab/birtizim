@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw } from 'lucide-react'
 import { formatNumber } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
+import { manychatPage } from '@/lib/company/features'
 
 type Period = {
   from: string; to: string; days: number
@@ -17,15 +18,26 @@ type Period = {
 }
 type Day = { day: string; chats: number; newChats: number; contacts: number; offHours: number; followups: number }
 type NoContact = { contactId: string; name: string | null; lastClient: string; lastAt: string; messages: number; lastFrom: string; followupAt: string | null }
-type Report = { current: Period; previous: Period; byDay: Day[]; noContact: NoContact[]; dataSince: string | null }
+type Report = {
+  current: Period; previous: Period; byDay: Day[]; noContact: NoContact[]; dataSince: string | null
+  work: { days: number[]; startHour: number; endHour: number }; followupOn: boolean
+}
 
-const MANYCHAT_PAGE = 'fb584419868088718'
 const BLOCK = 'rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden'
 const today = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
 const shiftDay = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const fmtDay = (d: string) => d.slice(8, 10) + '.' + d.slice(5, 7)
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 const WEEKDAYS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
+/** "Du–Sh 09:00–19:00" yoki "Du, Ça, Ju 10:00–18:00" */
+function workText(w: Report['work']) {
+  const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => w.days.includes(d))
+  const idx = order.map((d) => (d + 6) % 7)
+  const run = idx.every((x, i) => i === 0 || x === idx[i - 1] + 1)
+  const days = run && order.length > 2 ? `${WEEKDAYS[order[0]]}–${WEEKDAYS[order[order.length - 1]]}` : order.map((d) => WEEKDAYS[d]).join(', ')
+  return `${days} ${hh(w.startHour)}–${hh(w.endHour)}`
+}
 const weekday = (d: string) => WEEKDAYS[new Date(`${d}T12:00:00Z`).getUTCDay()]
 const timeAt = (iso: string) => {
   const d = new Date(Date.parse(iso) + 5 * 3600_000).toISOString()
@@ -101,8 +113,10 @@ export function IgReport() {
               tone={c.chats && pct(c.withContact, c.chats) < 30 ? 'amber' : 'slate'} />
             <Stat label="Ish vaqtidan taşqari boşlangan" value={`${c.offHours} · ${pct(c.offHours, c.chats)}%`}
               sub={`şulardan ${c.offHoursContact} tasi kontakt qoldirdi`} prev={`${p.offHours} · ${pct(p.offHours, p.chats)}%`} />
-            <Stat label="Eslatma yuborildi" value={String(c.followups)}
-              sub={`${c.followupReplied} tasi javob yozdi · ${c.followupContact} tasi kontakt qoldirdi`} prev={`${p.followups}`} />
+            {data!.followupOn && (
+              <Stat label="Eslatma yuborildi" value={String(c.followups)}
+                sub={`${c.followupReplied} tasi javob yozdi · ${c.followupContact} tasi kontakt qoldirdi`} prev={`${p.followups}`} />
+            )}
             <Stat label="Instagram lidlari" value={String(c.leads)} sub={`${c.leadsInProgress} tasi jarayonda`} prev={`${p.leads}`} />
             <Stat label="Buyurtmaga aylandi" value={`${c.leadsWithOrder} · ${pct(c.leadsWithOrder, c.leads)}%`}
               sub={c.ordersSum ? `${formatNumber(c.ordersSum)} söm` : 'buyurtma summasi yöq'} prev={`${p.leadsWithOrder}`} tone={c.leadsWithOrder ? 'emerald' : 'slate'} />
@@ -112,7 +126,7 @@ export function IgReport() {
           <p className="text-xs text-slate-500">
             Kulrang raqam — oldingi {p.days} kun ({fmtDay(p.from)}–{fmtDay(p.to)}).
             {prevPartial && <> Suhbat ma'lumoti {data?.dataSince ? fmtDay(data.dataSince) : ''} dan bor — oldingi davr töliq emas.</>}
-            {' '}Ish vaqti: Du–Sh 09:00–19:00. Kontakt — mijoz xabarida telefon raqami yoki @username, yoki lid oçilgan.
+            {' '}Ish vaqti: {workText(data!.work)}. Kontakt — mijoz xabarida telefon raqami yoki @username, yoki lid oçilgan.
           </p>
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start">
@@ -127,7 +141,7 @@ export function IgReport() {
                       <th className="text-right font-medium px-3 py-2.5">Yangi</th>
                       <th className="text-right font-medium px-3 py-2.5" title="Şu kuni raqam/Telegram qoldirgan yoki lid oçilgan">Kontakt</th>
                       <th className="text-right font-medium px-3 py-2.5" title="Ish vaqtidan taşqari yozgan mijozlar">Taşqari</th>
-                      <th className="text-right font-medium px-5 py-2.5">Eslatma</th>
+                      {data!.followupOn && <th className="text-right font-medium px-5 py-2.5">Eslatma</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -138,7 +152,7 @@ export function IgReport() {
                         <td className="px-3 py-2.5 text-right tabular-nums">{d.newChats || '—'}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums">{d.contacts ? <span className="font-medium text-emerald-700">{d.contacts}</span> : '—'}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums">{d.offHours || '—'}</td>
-                        <td className="px-5 py-2.5 text-right tabular-nums">{d.followups || '—'}</td>
+                        {data!.followupOn && <td className="px-5 py-2.5 text-right tabular-nums">{d.followups || '—'}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -164,10 +178,12 @@ export function IgReport() {
                           {n.followupAt && <> · eslatma {timeAt(n.followupAt)}</>}
                         </p>
                       </div>
-                      <a href={`https://app.manychat.com/${MANYCHAT_PAGE}/chat/${n.contactId}`} target="_blank" rel="noreferrer"
-                        className="shrink-0 h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1">
-                        Suhbat <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      </a>
+                      {manychatPage() && (
+                        <a href={`https://app.manychat.com/${manychatPage()}/chat/${n.contactId}`} target="_blank" rel="noreferrer"
+                          className="shrink-0 h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1">
+                          Suhbat <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

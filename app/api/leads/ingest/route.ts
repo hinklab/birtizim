@@ -7,6 +7,7 @@ import {
 } from '@/lib/crm/leads'
 import { linkContactToNewLead } from '@/lib/crm/manychat'
 import { renameLegacyKeys } from '@/lib/crm/fields'
+import { getLeadForm } from '@/lib/crm/leadFormConfig'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,7 +67,8 @@ async function ingest(req: NextRequest, line: LeadLine) {
   if (!phone && !telegram && !instagram && !contactRaw) {
     return NextResponse.json({ error: 'Kontakt yöq (telefon, Telegram yoki Instagram)' }, { status: 400 })
   }
-  const source = text(body.source, 80) || (line === 'uv' ? 'UV Instagram' : 'Instagram DM')
+  // Manba yuborilmasa — Instagram (kompaniya sozlamasidagi nomi bilan; Sozlamalar → CRM nazorati → Manbalar)
+  const source = text(body.source, 80) || (line === 'uv' ? 'UV Instagram' : (await getLeadForm()).igSource)
   // Xabar qaysi kanaldan (lid oynasidagi suhbat paneli kanal bo'yiça ajratadi, L22). Yuborilmasa — Instagram
   const channel = body.channel === 'telegram' ? 'telegram' : 'instagram'
   // Sayt formasi (masalan katalog saytidagi "Buyurtma beriş", channel: "site") — yozişma emas: matn suhbat paneliga

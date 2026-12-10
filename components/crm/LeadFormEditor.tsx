@@ -63,7 +63,7 @@ export function LeadFormEditor() {
   useEffect(() => { void load() }, [load])
 
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-  const dirty = (p: Part) => Boolean(cfg && saved && !same(cfg[p], saved[p]))
+  const dirty = (p: Part) => Boolean(cfg && saved && (!same(cfg[p], saved[p]) || (p === 'sources' && cfg.igSource !== saved.igSource)))
   const isDefault = Boolean(saved && defaults && same(saved, defaults))
 
   const setFields = (fn: (f: LeadField[]) => LeadField[]) => { setCfg((c) => (c ? { ...c, fields: fn(c.fields) } : c)); setMsg((m) => ({ ...m, fields: null })) }
@@ -76,8 +76,8 @@ export function LeadFormEditor() {
     const at: Part = part === 'sources' ? 'sources' : 'fields'
     setMsg((m) => ({ ...m, [at]: null }))
     const body = part === 'reset' ? { reset: true }
-      : part === 'fields' ? { fields: cfg.fields, sources: saved.sources }
-      : { fields: saved.fields, sources: cfg.sources.filter((s) => s.trim()) }
+      : part === 'fields' ? { fields: cfg.fields, sources: saved.sources, igSource: saved.igSource }
+      : { fields: saved.fields, sources: cfg.sources.filter((s) => s.trim()), igSource: cfg.igSource }
     try {
       const r = await fetch('/api/crm/lead-form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
@@ -85,7 +85,7 @@ export function LeadFormEditor() {
       const form = j.form as LeadFormConfig
       setSaved(form)
       // Ikkinçi blokning saqlanmagan özgarişi joyida qoladi (tiklaşda — hammasi standart)
-      setCfg((c) => (part === 'reset' || !c ? form : part === 'fields' ? { ...c, fields: form.fields } : { ...c, sources: form.sources }))
+      setCfg((c) => (part === 'reset' || !c ? form : part === 'fields' ? { ...c, fields: form.fields } : { ...c, sources: form.sources, igSource: form.igSource }))
       if (part !== 'sources') take(form)
       setMsg((m) => ({ ...m, [at]: { ok: true, text: 'Saqlandi. Lid kartasi keyingi oçilişda yangi körinişda böladi.' } }))
     } catch (e: any) {
@@ -255,6 +255,14 @@ export function LeadFormEditor() {
               <Plus className="w-4 h-4" aria-hidden="true" /> Manba qöşiş
             </button>
           </form>
+
+          <div className="mt-5 max-w-xl text-sm text-slate-700">
+            <p className="font-medium text-slate-900">Instagram'dan kelgan lidlar manbasi</p>
+            <p className="text-slate-500">Instagram ko'prigi manba yubormasa, lidga şu yoziladi; «Instagram natijasi» hisoboti şu manbani sanaydi.</p>
+            <SelectMenu value={cfg.igSource} ariaLabel="Instagram'dan kelgan lidlar manbasi" className="mt-2 h-11 w-full text-[15px]"
+              options={Array.from(new Set([cfg.igSource, ...cfg.sources.filter((s) => s.trim())])).map((s) => ({ value: s, label: s }))}
+              onChange={(v) => { setCfg((c) => (c ? { ...c, igSource: v } : c)); setMsg((m) => ({ ...m, sources: null })) }} />
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => void save('sources')} disabled={!dirty('sources') || busy !== null} className={saveBtn}>Saqlaş</button>

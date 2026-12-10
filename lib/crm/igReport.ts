@@ -1,7 +1,10 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import { fetchAllRows } from '@/lib/supabase/fetchAll'
-import { CRM_WORK } from '@/lib/crm/obligations'
+import { crmWork, type CrmWork } from '@/lib/crm/obligations'
+import { companyServices } from '@/lib/company/integrations'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
+import { getLeadForm } from '@/lib/crm/leadFormConfig'
 import { CONTACT_RE } from '@/lib/crm/igFollowup'
 import type { ChatMessage } from '@/lib/crm/telegramBusiness'
 
@@ -20,17 +23,23 @@ export type IgPeriod = {
 }
 export type IgDay = { day: string; chats: number; newChats: number; contacts: number; offHours: number; followups: number }
 export type IgNoContact = { contactId: string; name: string | null; lastClient: string; lastAt: string; messages: number; lastFrom: string; followupAt: string | null }
-export type IgReport = { current: IgPeriod; previous: IgPeriod; byDay: IgDay[]; noContact: IgNoContact[]; dataSince: string | null }
+export type IgReport = {
+  current: IgPeriod; previous: IgPeriod; byDay: IgDay[]; noContact: IgNoContact[]; dataSince: string | null
+  /** Kompaniyaning ish vaqti (hisobotdagi "ish vaqtidan taşqari") */
+  work: CrmWork
+  /** Eslatma (jim mijozga bot yozadi) — AI bot va ManyChat kaliti ulangan kompaniyada */
+  followupOn: boolean
+}
 
 type Contact = { contact_id: string; name: string | null; lead_id: string | null; followup_at: string | null; messages: ChatMessage[] | null }
 type Lead = { id: string; created_at: string; stage: string; result: string | null; order_id: string | null; manychat_contact_id: string | null; order: { total_amount: number | null } | { total_amount: number | null }[] | null }
 
 const dayOf = (ms: number) => new Date(ms + TZ).toISOString().slice(0, 10)
 const dayStart = (day: string) => new Date(`${day}T00:00:00+05:00`).getTime()
-/** Toshkent ish vaqti (CRM_WORK: Du–Sh 09:00–19:00) ichidami */
+/** Kompaniyaning ish vaqti ichidami (Toshkent; Sozlamalar → CRM nazorati) */
 function inWorkHours(ms: number) {
-  const d = new Date(ms + TZ)
-  return CRM_WORK.days.includes(d.getUTCDay()) && d.getUTCHours() >= CRM_WORK.startHour && d.getUTCHours() < CRM_WORK.endHour
+  const d = new Date(ms + TZ), w = crmWork()
+  return w.days.includes(d.getUTCDay()) && d.getUTCHours() >= w.startHour && d.getUTCHours() < w.endHour
 }
 
 function period(contacts: Contact[], leadsById: Map<string, Lead>, leads: Lead[], fromMs: number, toMs: number): IgPeriod {
@@ -77,6 +86,9 @@ function period(contacts: Contact[], leadsById: Map<string, Lead>, leads: Lead[]
 /** days — davr uzunligi (kun), endDay — oxirgi kun (Toshkent, kiradi). Oldingi teng davr bilan */
 export async function igReport(days: number, endDay: string): Promise<IgReport> {
   const db = serviceClient()
+  // Kompaniyaning ish vaqti ("ish vaqtidan taşqari" hisobi) va qöşimçalari
+  // Instagram lidlari: kompaniya sozlamasidagi Instagram manbasi yoki ManyChat suhbatiga boğlangan lid
+  const [, { igSource }, svc] = await Promise.all([syncCompanyFeatures(), getLeadForm(), companyServices()])
   const toMs = dayStart(endDay) + DAY
   const fromMs = toMs - days * DAY
   const prevFrom = fromMs - days * DAY
@@ -84,7 +96,7 @@ export async function igReport(days: number, endDay: string): Promise<IgReport> 
     fetchAllRows<Contact>((a, b) => db.from('manychat_contacts').select('contact_id, name, lead_id, followup_at, messages')
       .gte('updated_at', new Date(prevFrom).toISOString()).order('contact_id').range(a, b)),
     fetchAllRows<any>((a, b) => db.from('leads').select('id, created_at, stage, result, order_id, manychat_contact_id, order:orders(total_amount)')
-      .eq('source', 'Instagram DM').gte('created_at', new Date(prevFrom).toISOString()).order('id').range(a, b)),
+      .or(`source.eq."${igSource.replace(/["\\]/g, '')}",manychat_contact_id.not.is.null`).gte('created_at', new Date(prevFrom).toISOString()).order('id').range(a, b)),
   ])
   const leads = leadRows as Lead[]
   // Sinov kontaktlari (test-dry-…) — faqat raqamli ManyChat id
@@ -138,5 +150,7 @@ export async function igReport(days: number, endDay: string): Promise<IgReport> 
     byDay: byDay.reverse(),
     noContact,
     dataSince: firstAt ? dayOf(Date.parse(firstAt)) : null,
+    work: crmWork(),
+    followupOn: Boolean(svc.aiBotUrl && svc.manychatApiKey),
   }
 }

@@ -47,7 +47,7 @@ export const COMPANY_FEATURES = {
   },
   crm_ig_report: {
     module: 'crm', label: 'Instagram natijasi hisoboti',
-    about: 'Bot suhbatlari va qoldirilgan raqamlar hisoboti.', hidden: true,
+    about: 'Instagram suhbatlari, qoldirilgan raqamlar, ish vaqtidan taşqari yozganlar va Instagram lidlari → buyurtma. «Instagram ManyChat orqali» ulangan bölişi kerak.',
   },
   clients_retail: {
     module: 'crm', label: 'Asosiy va donalik mijozlar',

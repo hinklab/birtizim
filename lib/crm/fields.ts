@@ -33,6 +33,8 @@ export interface LeadFormConfig {
   fields: LeadField[]
   /** Lid qölda qöşilganda "Qayerdan keldi" röyxati */
   sources: string[]
+  /** Instagram'dan (ManyChat / ko'prik) kelgan lid manbasi — ko'prik manba yubormasa şu yoziladi, Instagram hisoboti şuni sanaydi */
+  igSource: string
 }
 
 /** Asosiy maydonlar: turi özgarmaydi (tashqi manbalar şu turda yozadi) */
@@ -67,6 +69,7 @@ export const DEFAULT_LEAD_FORM: LeadFormConfig = {
     { key: 'amount', label: 'Summa (söm)', type: 'money' },
   ],
   sources: ['Qönğiroq', 'Instagram DM', 'Telegram', 'Tanişlar orqali', 'Ofisga keldi', 'Boşqa'],
+  igSource: 'Instagram DM',
 }
 
 const isBaseKey = (k: string) => Object.prototype.hasOwnProperty.call(BASE_FIELD_TYPES, k)
@@ -106,7 +109,7 @@ export function normalizeLeadForm(raw: unknown): LeadFormConfig {
   const sources = Array.isArray(v.sources)
     ? uniqueBy((v.sources as unknown[]).map((s) => str(s, 60)), (s) => s.toLowerCase()).slice(0, MAX_LEAD_SOURCES)
     : DEFAULT_LEAD_FORM.sources
-  return { fields, sources: sources.length ? sources : DEFAULT_LEAD_FORM.sources }
+  return { fields, sources: sources.length ? sources : DEFAULT_LEAD_FORM.sources, igSource: str(v.igSource, 60) || DEFAULT_LEAD_FORM.igSource }
 }
 
 /** Kartada körinadigan maydonlar (yashirilganlarsiz) */
