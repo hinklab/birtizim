@@ -23,11 +23,13 @@ export async function POST(req: NextRequest) {
   const { data: company } = await db.from('companies').select('id, slug, name, status').eq('id', companyId).maybeSingle()
   if (!company) return bad('Kompaniya topilmadi', 404)
 
-  // Kompaniyaning eng birinçi faol admini (hisobi bor)
+  // Kompaniyaning «admin» loginli profili (admin paneli); yöq bölsa — eng birinçi faol admin (hisobi bor)
   const { data: admins } = await db.from('employees').select('id, full_name, login, email, auth_user_id, created_at')
     .eq('company_id', companyId).eq('role', 'admin').eq('is_active', true).not('auth_user_id', 'is', null)
-    .order('created_at', { ascending: true }).limit(1)
-  const admin = (admins || [])[0] as { id: string; full_name: string | null; login: string | null; auth_user_id: string } | undefined
+    .order('created_at', { ascending: true })
+  type Admin = { id: string; full_name: string | null; login: string | null; auth_user_id: string }
+  const list = (admins || []) as Admin[]
+  const admin = list.find((a) => a.login === 'admin') ?? list[0]
   if (!admin) return bad("Bu kompaniyada kiriş hisobi bor faol admin yöq", 404)
 
   const { data: au, error: auErr } = await db.auth.admin.getUserById(admin.auth_user_id)
