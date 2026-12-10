@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Search } from 'lucide-react'
 import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
-import { LeadChat, ago, leadTitle, type Lead } from '@/components/crm/LeadsBoard'
+import { LeadChat, ago, leadName, leadTitle, type Lead } from '@/components/crm/LeadsBoard'
 import { LoadError } from '@/components/ui/load-error'
 import { applyStageConfig, stageLabelOfLead } from '@/lib/crm/stages'
 import { cn } from '@/lib/utils'
@@ -59,7 +59,7 @@ export function Inbox() {
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase().replace(/\s/g, '')
     return chats.filter((l) => (!onlyWaiting || waits(l))
-      && (!s || [l.phone, l.instagram, l.telegram, l.contact_raw, lastMsg(l)?.text].some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))))
+      && (!s || [leadName(l), l.phone, l.instagram, l.telegram, l.contact_raw, lastMsg(l)?.text].some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))))
   }, [chats, q, onlyWaiting])
   const open = useMemo(() => (leads || []).find((l) => l.id === openId) || null, [leads, openId])
 
@@ -76,7 +76,7 @@ export function Inbox() {
           </p>
           <label className="relative mt-4 block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Telefon, username yoki xabar" aria-label="Suhbatni qidiriş"
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, telefon, username yoki xabar" aria-label="Suhbatni qidiriş"
               className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none" />
           </label>
           <div role="tablist" aria-label="Suhbatlar filtri" className="mt-3 inline-flex rounded-lg border border-slate-200 p-0.5">
@@ -104,7 +104,10 @@ export function Inbox() {
                   <span className={cn('mt-2 h-2.5 w-2.5 shrink-0 rounded-full', w ? 'bg-[#373435]' : 'bg-transparent')} aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className={cn('truncate text-[15px] tabular-nums text-slate-900', w ? 'font-bold' : 'font-semibold')}>{leadTitle(l)}</span>
+                      <span className="min-w-0 truncate">
+                        <span className={cn('text-[15px] tabular-nums text-slate-900', w ? 'font-bold' : 'font-semibold')}>{leadName(l) || leadTitle(l)}</span>
+                        {leadName(l) && <span className="ml-1.5 text-xs tabular-nums text-slate-500">{leadTitle(l)}</span>}
+                      </span>
                       <span className="shrink-0 text-xs tabular-nums text-slate-500">{m.at ? ago(m.at, now) : ''}</span>
                     </span>
                     <span className={cn('mt-0.5 block truncate text-sm', w ? 'text-slate-900' : 'text-slate-600')}>
@@ -139,7 +142,10 @@ export function Inbox() {
                 className="lg:hidden h-10 w-10 shrink-0 rounded-lg inline-flex items-center justify-center text-slate-700 hover:bg-slate-100">
                 <ArrowLeft className="w-5 h-5" aria-hidden="true" />
               </button>
-              <p className="min-w-0 flex-1 truncate px-2 text-lg font-bold tracking-tight tabular-nums text-slate-900">{leadTitle(open)}</p>
+              <div className="min-w-0 flex-1 px-2">
+                <p className="truncate text-lg font-bold tracking-tight tabular-nums text-slate-900">{leadName(open) || leadTitle(open)}</p>
+                {leadName(open) && <p className="truncate text-sm tabular-nums text-slate-500">{leadTitle(open)}</p>}
+              </div>
               <Link href={`/leads?lead=${open.id}`} className="h-10 shrink-0 rounded-lg border border-slate-200 px-3.5 text-sm font-semibold text-slate-800 inline-flex items-center hover:bg-slate-50">
                 Lidni oçiş
               </Link>

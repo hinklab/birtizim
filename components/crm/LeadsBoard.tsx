@@ -98,7 +98,7 @@ export type Lead = {
   reason: { id: string; kind: string; label: string } | null
   assignee: { id: string; full_name: string } | null
   order: { id: string; order_number: string; order_name: string | null; stage: string } | null
-  client: { id: string } | null
+  client: { id: string; first_name?: string | null; last_name?: string | null; company_name?: string | null } | null
   client_label: string | null
   client_orders: number
 }
@@ -136,6 +136,17 @@ const tashkentToday = () => tashkentDay(new Date())
 const plusDays = (n: number) => tashkentDay(new Date(Date.now() + n * 86_400_000))
 const fmtPhone = (p: string) => p.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4')
 const fmtDate = (d: string) => d.split('-').reverse().join('.')
+/** Mijozning ismi (Yozişmalar, 2026-12-10): mijozlar bazasidagi ism → Telegram / Instagram'dagi nomi → formada yozgan ismi.
+ *  Yöq bölsa — null (unda raqam yoki username körsatiladi) */
+export function leadName(l: Lead): string | null {
+  const c = l.client
+  const base = c ? ([c.first_name, c.last_name].filter(Boolean).join(' ').trim() || (c.company_name || '').trim()) : ''
+  if (base) return base
+  const net = (l.tg_name || l.ig_name || '').trim()
+  if (net) return net
+  const m = /(?:^|\n|\.\s*)Ism:\s*([^\n.]{2,60})/.exec(l.first_message || '')
+  return m ? m[1].trim() : null
+}
 export const leadTitle = (l: Lead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || '—')
 /** Sörov qisqaça (L8): "Ertak · A5 · 200 nusxa · ~3 000 000 söm" */
 function requestLine(r: Lead['request'], exact = false) {
