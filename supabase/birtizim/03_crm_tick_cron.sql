@@ -1,5 +1,5 @@
 -- birtizim: CRM nazorati uchun avtomatik vazifa (pg_cron → /api/crm/tick).
--- Har 5 daqiqada, dushanba–shanba, 09:00–19:59 (Toshkent) — muddat eslatmalari, rahbarga ko'tarish, qoidabuzarliklar.
+-- Har 5 daqiqada, kun bo'yi (har kompaniyaning ish vaqtini /api/crm/tick o'zi tekshiradi — Sozlamalar → CRM nazorati → Ish vaqti) — muddat eslatmalari, rahbarga ko'tarish, qoidabuzarliklar.
 -- BookFactory migratsiyasidan (20261214) farqi: manzil — birtizim sayti. Sayt manzili o'zgarsa (o'z domen ulansa) —
 -- shu faylda `url` ni almashtirib, qayta ishga tushiriladi.
 -- Kalit: bazaning o'zi yaratadi va Vault'da saqlaydi — hech kim ko'rmaydi, qo'lda kiritilmaydi.
@@ -34,7 +34,7 @@ begin
   end if;
 end $$;
 
-select cron.schedule('crm-tick', '*/5 4-14 * * 1-6', $cron$
+select cron.schedule('crm-tick', '*/5 * * * *', $cron$
   select net.http_post(
     url := 'https://www.1tzm.com/api/crm/tick',
     headers := jsonb_build_object('Content-Type', 'application/json',
