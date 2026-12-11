@@ -1116,27 +1116,30 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
       {awaiting && !readOnly && <OutcomeRow lead={l} onMove={onMove} onDismiss={() => onDismissAwait(l.id, false)} />}
 
       {/* Aloqa tugmalari: asosiysi — qönğiroq (kompyuterda — raqamni nusxalaydi, L2) */}
-      <div className="mt-2.5 flex items-center gap-1">
+      {/* Kartaning eni ustun eniga bog'liq (MacBook'da tor): tugma matni sig'masa — faqat ikonka qoladi, matn tugmadan chiqib ketmaydi */}
+      <div className="mt-2.5 flex items-center gap-1 [container-type:inline-size]">
         {a.tel && (
-          <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)}
-            className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-10 px-3 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-bold whitespace-nowrap transition-colors">
-            <Phone className="w-4 h-4 shrink-0" aria-hidden="true" /> Qönğiroq
+          <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} title="Qönğiroq" aria-label="Qönğiroq"
+            className="flex-1 min-w-0 overflow-hidden inline-flex items-center justify-center gap-1.5 h-10 px-2 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-bold whitespace-nowrap transition-colors">
+            <Phone className="w-4 h-4 shrink-0" aria-hidden="true" /><span className="truncate [@container(max-width:219px)]:hidden">Qönğiroq</span>
           </a>
         )}
         {a.tg && (a.tel ? (
           <IconLink href={a.tg} title="Telegram'da yoziş" tone="sky" onClick={() => onContact(l, 'telegram')}><TelegramLogo className="w-5 h-5" /></IconLink>
         ) : (
           <a href={a.tg} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'telegram')}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition-colors">
-            <TelegramLogo className="w-5 h-5 rounded-full ring-1 ring-white/70" /> Telegram'da yoziş
+            title="Telegram'da yoziş" aria-label="Telegram'da yoziş"
+            className="flex-1 min-w-0 overflow-hidden inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold whitespace-nowrap transition-colors">
+            <TelegramLogo className="w-5 h-5 shrink-0 rounded-full ring-1 ring-white/70" /><span className="truncate [@container(max-width:159px)]:hidden">Telegram'da yoziş</span>
           </a>
         ))}
         {a.ig && (a.tel || a.tg ? (
           <IconLink href={a.ig} title="Instagram'da oçiş" tone="pink" onClick={() => onContact(l, 'instagram')}><InstagramLogo className="w-5 h-5" /></IconLink>
         ) : (
           <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold transition-colors">
-            <InstagramLogo className="w-5 h-5 rounded-md ring-1 ring-white/70" /> Instagram'da oçiş
+            title="Instagram'da oçiş" aria-label="Instagram'da oçiş"
+            className="flex-1 min-w-0 overflow-hidden inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold whitespace-nowrap transition-colors">
+            <InstagramLogo className="w-5 h-5 shrink-0 rounded-md ring-1 ring-white/70" /><span className="truncate [@container(max-width:159px)]:hidden">Instagram'da oçiş</span>
           </a>
         ))}
         {!readOnly && (
