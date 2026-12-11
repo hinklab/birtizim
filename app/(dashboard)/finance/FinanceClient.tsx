@@ -17,7 +17,7 @@ import { DailySalesView, DebtsView, type MoneyOrder } from '@/components/finance
 import { OurDebtsView } from '@/components/finance/OurDebtsView'
 import { createOrderMoneyFilter } from '@/lib/realtime/orderMoneyFilter'
 import { formatCurrency } from '@/lib/utils/format'
-import { EXPENSE_CATEGORIES, expenseCategoryLabel, guessExpenseCategory, type ExpenseCategoryKey } from '@/lib/finance/expenseCategories'
+import { EXPENSE_CATEGORIES, categoryName, expenseCategoryLabel, guessExpenseCategory, type ExpenseCategoryKey } from '@/lib/finance/expenseCategories'
 import { CashClosingPanel, MonthLockControl, useMonthLocks } from '@/components/finance/AccountantTools'
 import { BalancePanel } from '@/components/finance/BalancePanel'
 import { exportFinanceMonth } from '@/lib/finance/monthReport'
@@ -1330,7 +1330,7 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
                     className="h-8 max-w-[11rem] pl-2.5 pr-7 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 outline-none focus:border-slate-400"
                   >
                     <option value="all">Barça kategoriyalar</option>
-                    {EXPENSE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                    {EXPENSE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{categoryName(c)}</option>)}
                     <option value="none">Kategoriyasiz</option>
                   </select>
                 </label>
@@ -1531,7 +1531,7 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
                             on ? 'bg-slate-900 text-white' : 'ring-1 ring-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                           )}
                         >
-                          {c.label}
+                          {categoryName(c)}
                         </button>
                       )
                     })}

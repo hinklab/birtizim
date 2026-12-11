@@ -2,6 +2,8 @@
 // `expenses.category` — bu kategoriya EMAS: u kirim/chiqim va karta/naqdni saqlaydi (income, income_cash, expense, expense_cash).
 // Yangi kategoriya qo'shsangiz — oxiriga qo'shing ("other" doim oxirida qolsin); kalitni o'zgartirmang (eski yozuvlar unga bog'langan).
 
+import { hasFeature } from '@/lib/company/features'
+
 export type ExpenseCategoryKey =
   | 'material' | 'zapchast' | 'repair' | 'salary' | 'rent' | 'utility' | 'transport' | 'food'
   | 'office' | 'outsource' | 'marketing' | 'tax_bank' | 'debt' | 'equipment' | 'owner' | 'other'
@@ -9,12 +11,14 @@ export type ExpenseCategoryKey =
 export type ExpenseCategory = {
   key: ExpenseCategoryKey
   label: string
+  /** Kitob qo'shimchasi (mes_books) yoqiq kompaniyadagi nomi — bosmaxona uchun */
+  bookLabel?: string
   /** Tavsif matnidan kategoriyani taxmin qilish uchun (kichik harflarda, qism-so'z) */
   hints: string[]
 }
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  { key: 'material', label: 'Qoğoz / Material', hints: ['qog', 'qoğ', 'material', 'kraska', 'bo\'yoq', 'boyoq', 'toner', 'plyonka', 'plenka', 'karton', 'kley', 'prujina', 'skoba', 'laminat'] },
+  { key: 'material', label: 'Material', bookLabel: 'Qoğoz / Material', hints: ['qog', 'qoğ', 'material', 'kraska', 'bo\'yoq', 'boyoq', 'toner', 'plyonka', 'plenka', 'karton', 'kley', 'prujina', 'skoba', 'laminat'] },
   { key: 'zapchast', label: 'Zapçast', hints: ['zapchast', 'zapçast', 'detal'] },
   { key: 'repair', label: 'Remont', hints: ['remont', 'ta\'mir', 'tamir', 'usta'] },
   { key: 'salary', label: 'Avans / Oylik', hints: ['avans', 'oylik', 'maosh', 'zarplata', 'bonus'] },
@@ -34,12 +38,18 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
 
 const BY_KEY = new Map(EXPENSE_CATEGORIES.map((c) => [c.key, c]))
 
+/** Kategoriya nomi joriy kompaniyaga qarab (bosmaxonada "Qoğoz / Material", boshqasida "Material") */
+export function categoryName(c: ExpenseCategory): string {
+  return (c.bookLabel && hasFeature('mes_books')) ? c.bookLabel : c.label
+}
+
 export const isExpenseCategory = (v: unknown): v is ExpenseCategoryKey => typeof v === 'string' && BY_KEY.has(v as ExpenseCategoryKey)
 
 /** Kalit → nom ("Boşqa" — kalit noma'lum bo'lsa); null → "Kategoriyasiz" */
 export function expenseCategoryLabel(key: string | null | undefined): string {
   if (!key) return 'Kategoriyasiz'
-  return BY_KEY.get(key as ExpenseCategoryKey)?.label ?? 'Boşqa'
+  const c = BY_KEY.get(key as ExpenseCategoryKey)
+  return c ? categoryName(c) : 'Boşqa'
 }
 
 /** Tavsif matnidan kategoriya taxmini (topilmasa null). "Qarz tölovi" birinchi tekshiriladi. */
