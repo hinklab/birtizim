@@ -3,6 +3,8 @@
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
+import { BoardFilterMenu } from '@/components/mes/BoardFilterMenu'
+import { BOARD_FILTER_IDS, EMPTY_BOARD_FILTER, activeFilter, isBoardFilterValue, matchesBoardFilter, normalizeEnabledFilters, type BoardFilterId, type BoardFilterValue } from '@/lib/mes/boardFilters'
 import { hasFeature } from '@/lib/company/features'
 import { useCompanyConfig } from '@/lib/company/context'
 import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, simpleBoardLayout, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
@@ -2654,6 +2656,32 @@ function OrdersPageContent() {
   // UV taxtasida Riso/Epson yöq — u yerda filtr körinmaydi va filtrlamaydi
   const canPrinterFilter = hasFeature('mes_books') && boardLine !== 'uv' && (userRole === 'admin' || userRole === 'manager'
     || (userRole === 'printer' && PRINTER_FILTER_NAMES.has(normName(dashboardUser?.fullName || dashboardUser?.name || ''))))
+  // Qöşimça filtrlar (muddat, menejer, tölov, muammo) — admin va menejer. Qaysilari körinişini admin tanlaydi (/api/mes/filters)
+  const canBoardFilter = userRole === 'admin' || userRole === 'manager'
+  const [boardFilterRaw, setBoardFilter] = usePersistentState<BoardFilterValue>('kanban.filters', EMPTY_BOARD_FILTER, isBoardFilterValue)
+  const [enabledFilters, setEnabledFilters] = useState<BoardFilterId[]>([...BOARD_FILTER_IDS])
+  useEffect(() => {
+    if (!canBoardFilter) return
+    let alive = true
+    fetch('/api/mes/filters', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((j) => {
+      if (alive && j) setEnabledFilters(normalizeEnabledFilters(j))
+    }).catch(() => { /* tarmoq xatosi — hammasi yoqiq qoladi */ })
+    return () => { alive = false }
+  }, [canBoardFilter])
+  const saveEnabledFilters = useCallback(async (ids: BoardFilterId[]) => {
+    const prev = enabledFilters
+    setEnabledFilters(ids)
+    try {
+      const r = await fetch('/api/mes/filters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: ids }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+      return null
+    } catch (e: any) {
+      setEnabledFilters(prev)
+      return e?.message || 'Saqlanmadi'
+    }
+  }, [enabledFilters])
+  const boardFilter = useMemo(() => (canBoardFilter ? activeFilter(boardFilterRaw, enabledFilters) : EMPTY_BOARD_FILTER), [canBoardFilter, boardFilterRaw, enabledFilters])
   // Dizayn bosqichida tahrirlangan buyurtmalar ("Tahrirlandi" belgisi) — dizayner "Kördim" bosguncha
   const [editAlerts, setEditAlerts] = useState<Set<string>>(() => new Set())
   // Dizayn chati belgisi: yuklanadi va design_messages o'zgarganda yangilanadi (Realtime). Tarkib bir xil bo'lsa — eski obyekt
@@ -3934,6 +3962,7 @@ function OrdersPageContent() {
   const deferredSearch = useDeferredValue(searchQuery)
   const filteredOrders = useMemo(() => {
     const sq = deferredSearch.toLowerCase().replace(/^#/, '')
+    const now = Date.now()
     return orders.filter(order => {
       // UV taxtasida — faqat UV buyurtmalar; zavod taxtasida UV buyurtma faqat dizayn ustunlarida (dizayner işi)
       if (boardLine === 'uv') { if (!isUvOrder(order)) return false }
@@ -3948,6 +3977,7 @@ function OrdersPageContent() {
         const ps = printersOf(order)
         if (ps.length > 0 && !ps.some(p => printerFilter.has(p))) return false
       }
+      if (!matchesBoardFilter(order, boardFilter, now)) return false
       if (!sq) return true
       return order.order_number?.toLowerCase().includes(sq) ||
         (order.order_name || '').toLowerCase().includes(sq) ||
@@ -3958,7 +3988,13 @@ function OrdersPageContent() {
         `${order.client?.first_name || ''} ${order.client?.last_name || ''}`.toLowerCase().includes(sq) ||
         (order.client?.company_name || '').toLowerCase().includes(sq)
     })
-  }, [orders, segmentFilter, printerFilter, canPrinterFilter, deferredSearch, boardLine])
+  }, [orders, segmentFilter, printerFilter, canPrinterFilter, deferredSearch, boardLine, boardFilter])
+  // Menejer filtri uçun: taxtadagi buyurtmalarni yozgan xodimlar
+  const boardManagers = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const o of orders) if (o.manager_id && !m.has(o.manager_id)) m.set(o.manager_id, o.creator?.full_name || 'Nomaʼlum')
+    return Array.from(m, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [orders])
 
   // Rolga ko'ra ko'rinadigan guruhlar va ustunlar
   // Taxtada (Tayyor/Arxivdan oldin) qattiq muqovali buyurtma bormi — "Tashqi seh" bo'limi shunda ko'rinadi
@@ -4149,6 +4185,11 @@ function OrdersPageContent() {
                 )
               })}
             </div>
+            </>}
+            {canBoardFilter && <>
+            <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
+            <BoardFilterMenu value={boardFilter} onChange={setBoardFilter} enabled={enabledFilters} managers={boardManagers}
+              isAdmin={isAdminUser} onEnabledChange={saveEnabledFilters} />
             </>}
             <label className="relative max-sm:basis-full max-sm:order-first">
               <span className="sr-only">Buyurtmalarni qidiriş</span>
