@@ -9,11 +9,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, FileText, Loader2, Minus, Plus, X } from 'lucide-react'
 import { loadPdfJs } from '@/lib/pdf/loadPdfJs'
+import { openLocalPdf } from '@/lib/pdf/openLocalPdf'
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
 
-export function PdfViewer({ src, title, downloadUrl, onClose }: {
-  src: string
+export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
+  /** Saytdagi fayl havolasi (/api/files/...) yoki blob: havola */
+  src?: string
+  /** Kompyuterdan tanlangan, hali yuklanmagan fayl — faqat kerakli bo'laklari o'qiladi (katta kitob PDF'i ham tez ochiladi) */
+  file?: File
   title: string
   /** Yuklab olish tugmasi uchun (bo'lmasa tugma chiqmaydi) */
   downloadUrl?: string
@@ -35,12 +39,16 @@ export function PdfViewer({ src, title, downloadUrl, onClose }: {
     setError('')
     setDoc(null)
     // Har ochilish — o'z yuklash vazifasi; yopilganda (yoki dev'da effekt qayta ishlaganda) aynan o'sha to'xtatiladi
-    loadPdfJs()
-      .then((pdfjs) => {
-        if (cancelled) return null
+    let localDoc: any = null
+    const opening: Promise<any> = file
+      // blob: havolada pdf.js butun faylni xotiraga o'qiydi — 200+ MB kitob PDF'ida brauzer qotib, ko'ruvchi ochilmasdi
+      ? openLocalPdf(file).then((d) => { localDoc = d; if (cancelled) { d.destroy(); return null } return d })
+      : loadPdfJs().then((pdfjs) => {
+        if (cancelled || !src) return null
         task = pdfjs.getDocument({ url: src, isEvalSupported: false, disableRange: true, disableStream: true })
         return task.promise
       })
+    opening
       .then(async (d: any) => {
         if (!d || cancelled) return
         const first = await d.getPage(1)
@@ -60,8 +68,8 @@ export function PdfViewer({ src, title, downloadUrl, onClose }: {
     const slow = setTimeout(() => {
       if (!cancelled) setError((prev) => prev || 'fayl juda uzoq ochilmoqda — buzilgan bölişi mumkin, yuklab olib tekşiring')
     }, 25_000)
-    return () => { cancelled = true; clearTimeout(slow); task?.destroy?.() }
-  }, [src])
+    return () => { cancelled = true; clearTimeout(slow); task?.destroy?.(); localDoc?.destroy?.() }
+  }, [src, file])
 
   // Esc — yopish; sahifa orqasi aylanmasin
   useEffect(() => {

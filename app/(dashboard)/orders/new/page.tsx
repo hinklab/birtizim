@@ -32,6 +32,7 @@ import { FileLinkChip } from '@/components/media/FileLinkChip'
 import { useFileDrop } from '@/lib/hooks/useFileDrop'
 import { MediaPlayer, type MediaKind } from '@/components/media/MediaPlayer'
 import { PdfViewer } from '@/components/media/PdfViewer'
+import { isPdfFile } from '@/components/media/usePdfViewer'
 import { loadPdfJs } from '@/lib/pdf/loadPdfJs'
 import { openLocalPdf } from '@/lib/pdf/openLocalPdf'
 import { POSTPRESS_LABELS, POSTPRESS_OPS, type PostpressOp } from '@/lib/orders/workflow'
@@ -1230,11 +1231,9 @@ function FilePick({
   const shownError = rejected || error
   // PDF — bosilsa sayt ichidagi ko'ruvchida ochiladi (fayl hali yuklanmagan bo'lsa ham, kompyuterdagi nusxadan)
   const isPdf = Boolean(file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)))
-  const [viewUrl, setViewUrl] = useState<string | null>(null)
-  const openViewer = () => { if (file && isPdf) setViewUrl(URL.createObjectURL(file)) }
-  const closeViewer = useCallback(() => {
-    setViewUrl((u) => { if (u) URL.revokeObjectURL(u); return null })
-  }, [])
+  const [viewing, setViewing] = useState(false)
+  const openViewer = () => { if (file && isPdf) setViewing(true) }
+  const closeViewer = useCallback(() => setViewing(false), [])
   return (
     <div {...dropProps}>
       <p className="text-sm font-medium text-slate-800 mb-1.5">
@@ -1287,7 +1286,7 @@ function FilePick({
       />
       {hint && !shownError && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       <FieldError id={`${id}-error`} msg={shownError} />
-      {viewUrl && file && <PdfViewer src={viewUrl} title={file.name} onClose={closeViewer} />}
+      {viewing && file && <PdfViewer file={file} title={file.name} onClose={closeViewer} />}
     </div>
   )
 }
@@ -1306,6 +1305,8 @@ function MultiFilePick({
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const { dragging, dropProps } = useFileDrop(onAdd, { accept })
+  const [viewing, setViewing] = useState<File | null>(null)
+  const closeViewer = useCallback(() => setViewing(null), [])
   return (
     <div {...dropProps} className={cn('rounded-lg transition-colors', dragging && 'bg-blue-50 ring-2 ring-blue-200')}>
       {/* Ixcham: yorliq va "Fayl qo'shish" bitta qatorda — forma bir ekranga sig'sin (HOLAT.md 6.1). Sudrab tashlash ham ishlaydi */}
@@ -1322,7 +1323,14 @@ function MultiFilePick({
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 h-9">
               <FileText className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-sm font-medium text-slate-900 truncate">{f.name}</span>
+              {isPdfFile(f.name, f.type) ? (
+                <button type="button" onClick={() => setViewing(f)} title="PDF ni köriş"
+                  className="min-w-0 flex-1 text-left text-sm font-medium text-slate-900 truncate hover:underline underline-offset-2">
+                  {f.name}
+                </button>
+              ) : (
+                <span className="min-w-0 flex-1 text-sm font-medium text-slate-900 truncate">{f.name}</span>
+              )}
               <span className="text-xs text-slate-500 shrink-0">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
               <button type="button" onClick={() => onRemove(i)} aria-label={`${f.name} — olib taşlaş`}
                 className="p-1 rounded-md text-slate-500 hover:text-red-600 hover:bg-white">
@@ -1338,6 +1346,7 @@ function MultiFilePick({
           if (list.length) onAdd(list)
           e.target.value = ''
         }} />
+      {viewing && <PdfViewer file={viewing} title={viewing.name} onClose={closeViewer} />}
     </div>
   )
 }
@@ -1926,6 +1935,8 @@ function BookOrderForm() {
   const [segment, setSegment] = useState<'b2b' | 'b2c' | ''>('')
   // "Fayllari tayyor": ichki blok PDF mijoz arxividan tanlanadi; belgilanmasa — kompyuterdan yuklanadi
   const [archiveFor, setArchiveFor] = useState<string | null>(null) // arxiv oynasi ochiq kitob kaliti
+  const [archiveView, setArchiveView] = useState<{ id: string; name: string } | null>(null) // arxivdan tanlangan PDF ko'ruvchida
+  const closeArchiveView = useCallback(() => setArchiveView(null), [])
   const [deadline, setDeadline] = useState('')
   // Shoshilinch (kalendarda qizil) kun tanlansa — aniq soat ("HH:MM") majburiy
   const [deadlineTime, setDeadlineTime] = useState('')
@@ -2945,10 +2956,12 @@ function BookOrderForm() {
                             )}
                             <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 h-10">
                               <FileText className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                              <p className="min-w-0 flex-1 text-sm font-medium text-slate-900 truncate">
+                              <button type="button" title="PDF ni köriş"
+                                onClick={() => b.archiveFile && setArchiveView({ id: b.archiveFile.id, name: b.archiveFile.fileName })}
+                                className="min-w-0 flex-1 text-left text-sm font-medium text-slate-900 truncate hover:underline underline-offset-2">
                                 {b.archiveFile.fileName}
                                 <span className="font-normal text-slate-500"> · {b.archiveFile.orderNumber}</span>
-                              </p>
+                              </button>
                               <span className="text-xs text-slate-500 shrink-0">{(b.archiveFile.sizeBytes / 1024 / 1024).toFixed(1)} MB</span>
                               <button type="button" onClick={() => setArchiveFor(b.key)} className="text-xs font-semibold text-blue-700 hover:underline px-1">
                                 Almaştiriş
@@ -3283,6 +3296,10 @@ function BookOrderForm() {
         </p>
       )}
 
+      {archiveView && (
+        <PdfViewer src={fileDownloadUrl(archiveView.id, true)} title={archiveView.name}
+          downloadUrl={fileDownloadUrl(archiveView.id)} onClose={closeArchiveView} />
+      )}
       {archiveFor && clientId && (
         <ArchiveDialog
           clientId={clientId}
