@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   for (const k of LEAD_STAGES) {
     if (!String(body?.labels?.[k] || '').trim()) return NextResponse.json({ error: 'Har bir bosqiçga nom yozing' }, { status: 400 })
   }
-  // Qöşimça bosqiçlar: kalit (c_xxxx) va nom; hozirça faqat "Jarayon" turida
+  // Qöşimça bosqiçlar: kalit (c_xxxx), nom, turi (Jarayon / Öylayapti / Yöqotildi) va eslatma muddati (normalizeStageConfig tekşiradi)
   const rawCustom = Array.isArray(body?.custom) ? (body.custom as { key?: unknown; label?: unknown }[]) : []
   if (rawCustom.length > MAX_CUSTOM_STAGES) return NextResponse.json({ error: `Köpi bilan ${MAX_CUSTOM_STAGES} ta qöşimça bosqiç` }, { status: 400 })
   for (const c of rawCustom) {

@@ -23,12 +23,24 @@ export const STAGE_ROLE: Record<LeadStage, string> = {
   lost: 'Lid yöqoldi — sabab söraladi',
 }
 
+/** Qo'shimcha bosqich turi — qaysi asosiy bosqich qoidasi ishlaydi (2026-12-11) */
+export const CUSTOM_STAGE_BASES = ['in_progress', 'thinking', 'lost'] as const
+export type CustomStageBase = (typeof CUSTOM_STAGE_BASES)[number]
+/** Tur nomi (tahrirchida) va qoidasi */
+export const CUSTOM_BASE_INFO: Record<CustomStageBase, { name: string; rule: string }> = {
+  in_progress: { name: 'Jarayon', rule: 'Kelişilgan, hali yopilmagan — oyna çiqmaydi' },
+  thinking: { name: 'Öylayapti', rule: 'Sabab va qayta aloqa sanasi söraladi' },
+  lost: { name: 'Yöqotildi', rule: 'Lid yöqoldi — sabab söraladi' },
+}
+/** Bosqichda turish muddati (ish kuni) — oshsa eslatma */
+export const MAX_STAGE_DAYS = 90
+
 /**
  * Kompaniya o'zi qo'shgan bosqich: taxtada alohida ustun. Lidning asosiy bosqichi (`base`) o'zgarmaydi —
  * qoidalar unga bog'langan; qo'shimcha bosqich leads.substage da saqlanadi.
- * Hozircha faqat "Jarayon" turida (kelishilgandan yopilgunga qadar bo'lgan qadamlar).
+ * Turi: Jarayon, O'ylayapti yoki Yo'qotildi. `days` — lid shu bosqichda shuncha ish kunidan ortiq tursa eslatma (bo'sh — yo'q).
  */
-export interface CustomStage { key: string; label: string; base: 'in_progress' }
+export interface CustomStage { key: string; label: string; base: CustomStageBase; days?: number | null }
 export const CUSTOM_STAGE_KEY_RE = /^c_[a-z0-9]{4,12}$/
 export const MAX_CUSTOM_STAGES = 8
 
@@ -56,11 +68,14 @@ export function normalizeStageConfig(raw: unknown): StageConfig {
   const isBase = (x: unknown): x is LeadStage => (LEAD_STAGES as readonly string[]).includes(String(x))
   const rawCustom = Array.isArray((v as { custom?: unknown }).custom) ? ((v as { custom: unknown[] }).custom) : []
   const custom: CustomStage[] = []
-  for (const c of rawCustom as { key?: unknown; label?: unknown }[]) {
+  for (const c of rawCustom as { key?: unknown; label?: unknown; base?: unknown; days?: unknown }[]) {
     const key = String(c?.key || '')
     const label = typeof c?.label === 'string' ? c.label.trim().slice(0, 40) : ''
     if (!CUSTOM_STAGE_KEY_RE.test(key) || !label || custom.some((x) => x.key === key) || custom.length >= MAX_CUSTOM_STAGES) continue
-    custom.push({ key, label, base: 'in_progress' })
+    const base = (CUSTOM_STAGE_BASES as readonly string[]).includes(String(c?.base)) ? (c.base as CustomStageBase) : 'in_progress'
+    const d = Math.floor(Number(c?.days))
+    const days = Number.isFinite(d) && d >= 1 && d <= MAX_STAGE_DAYS ? d : null
+    custom.push({ key, label, base, days })
   }
   // Ustunlar tartibi: `columns` (yangi) yoki `order` (eski yozuvlar) — noma'lum kalitlar tashlanadi, yetishmaganlari qo'shiladi
   const src = (v as { columns?: unknown }).columns
@@ -112,6 +127,12 @@ export function boardColumns(): BoardColumn[] {
 export function columnOfLead(l: { stage: LeadStage; substage?: string | null }): string {
   const c = l.substage ? currentConfig.custom.find((x) => x.key === l.substage) : null
   return c && c.base === l.stage ? c.key : l.stage
+}
+
+/** Lidning qo'shimcha bosqichi (sozlamada bor va asosiy bosqichiga mos bo'lsa) — brauzerda, joriy sozlamadan */
+export function customStageOfLead(l: { stage: string; substage?: string | null }): CustomStage | null {
+  const c = l.substage ? currentConfig.custom.find((x) => x.key === l.substage) : null
+  return c && c.base === l.stage ? c : null
 }
 
 /** Lid turgan ustun nomi (karta va oyna sarlavhasida) */

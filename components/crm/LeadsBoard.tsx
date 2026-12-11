@@ -276,7 +276,7 @@ export function LeadsBoard() {
   const [range, setRange] = useState<{ from: string; to: string }>(() => ({ from: plusDays(-6), to: tashkentToday() }))
   const [onlyOverdue, setOnlyOverdue] = usePersistentState('leads.overdue', false)
   // Oynalar
-  const [moving, setMoving] = useState<{ lead: Lead; to: LeadStage } | null>(null)
+  const [moving, setMoving] = useState<{ lead: Lead; to: LeadStage; substage?: string; label?: string } | null>(null)
   // Lidni bazadagi mijozga boğlaş oynasi (lid kartasidan yoki sotuv yopilgaç mijoz topilmasa)
   const [linkFor, setLinkFor] = useState<{ lead: Lead; afterWon?: boolean } | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -481,7 +481,7 @@ export function LeadsBoard() {
     const snap = { stage: lead.stage, substage: lead.substage ?? null, attempts: lead.attempts, last_attempt_at: lead.last_attempt_at, reason_id: lead.reason_id,
       reason_note: lead.reason_note, next_contact_at: lead.next_contact_at, first_contact_at: lead.first_contact_at }
     showUndoToast({
-      message: `${leadTitle(lead)} → ${LEAD_STAGE_LABELS[to]}`,
+      message: `${leadTitle(lead)} → ${(extra.substage && boardColumns().find((c) => c.id === extra.substage)?.label) || LEAD_STAGE_LABELS[to]}`,
       onUndo: async () => { const e = await api({ action: 'undo_move', id: lead.id, prev: snap }); void load(); return e },
     })
     return true
@@ -536,8 +536,10 @@ export function LeadsBoard() {
     if (!col || col.id === columnOfLead(lead)) return
     // Asosiy bosqiç özgarmaydi (masalan Jarayon ↔ Taklif yuborildi) — faqat ustun almaşadi, oyna va sabab söralmaydi
     if (col.base === lead.stage) { void setSubstage(lead, col.custom ? col.id : null, col.label); return }
-    // Boşqa asosiy bosqiçdagi qöşimça ustunga — töğridan-töğri (hozirça faqat "Jarayon" turida, u sabab talab qilmaydi)
-    if (col.custom) { void doMove(lead, col.base, { substage: col.id }); return }
+    // Boşqa asosiy bosqiçdagi qöşimça ustunga: "Jarayon" turi — töğridan-töğri; "Öylayapti"/"Yöqotildi" turi —
+    // asosiy bosqiç kabi oyna (sabab, qayta aloqa sanasi), lid şu qöşimça ustunga tuşadi
+    if (col.custom && col.base === 'in_progress') { void doMove(lead, col.base, { substage: col.id }); return }
+    if (col.custom) { setMoving({ lead, to: col.base, substage: col.id, label: col.label }); return }
     requestMove(lead, col.base)
   }, [requestMove, doMove, setSubstage])
 
@@ -827,9 +829,13 @@ export function LeadsBoard() {
       )}
 
       {moving && (
-        <MoveDialog lead={moving.lead} to={moving.to} reasons={reasons.filter((r) => r.kind === (moving.to === 'lost' ? 'lost' : 'thinking') && r.active)}
+        <MoveDialog lead={moving.lead} to={moving.to} label={moving.label} reasons={reasons.filter((r) => r.kind === (moving.to === 'lost' ? 'lost' : 'thinking') && r.active)}
           onClose={() => setMoving(null)}
-          onSubmit={async (extra) => { const ok = await doMove(moving.lead, moving.to, extra); if (ok) setMoving(null); return ok }} />
+          onSubmit={async (extra) => {
+            const ok = await doMove(moving.lead, moving.to, moving.substage ? { ...extra, substage: moving.substage } : extra)
+            if (ok) setMoving(null)
+            return ok
+          }} />
       )}
       {openLead && (
         <LeadDetail key={openLead.id} lead={openLead} managers={managers} canAssign={isAdminCrm} onClose={() => setOpenId(null)} onChanged={() => void load()}
@@ -1370,7 +1376,9 @@ const btnGhost = 'h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15
 const btnPrimary = 'h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold disabled:opacity-50 inline-flex items-center gap-2'
 const inputCls = 'mt-1 w-full h-11 rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 outline-none'
 
-function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
+function MoveDialog({ lead, to, label, reasons, onClose, onSubmit }: {
+  /** Qo'shimcha bosqich nomi (unga o'tkazilayotganda) */
+  label?: string
   lead: Lead; to: LeadStage; reasons: Reason[]; onClose: () => void; onSubmit: (extra: Record<string, unknown>) => Promise<boolean>
 }) {
   const router = useRouter()
@@ -1402,7 +1410,7 @@ function MoveDialog({ lead, to, reasons, onClose, onSubmit }: {
     return <RequestForm leadId={lead.id} clientId={lead.client?.id ?? null} contactLabel={leadTitle(lead)} onClose={onClose} />
   }
   return (
-    <DialogShell title={lead.stage === to && to === 'thinking' ? 'Yangi aloqa sanasi' : `«${LEAD_STAGE_LABELS[to]}» ga ötkaziş`} subtitle={<span className="tabular-nums">{leadTitle(lead)}</span>} onClose={onClose}
+    <DialogShell title={lead.stage === to && to === 'thinking' && !label ? 'Yangi aloqa sanasi' : `«${label || LEAD_STAGE_LABELS[to]}» ga ötkaziş`} subtitle={<span className="tabular-nums">{leadTitle(lead)}</span>} onClose={onClose}
       footer={(
         <>
           <button type="button" onClick={onClose} className={btnGhost}>Bekor qiliş</button>

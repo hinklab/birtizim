@@ -2,13 +2,17 @@
 
 // CRM bosqiçlari: voronka ustunlarining nomi, tartibi va kompaniya özi qöşadigan bosqiçlar.
 // Beşta asosiy bosqiçning vazifasi özgarmaydi (u yonida izoh bölib turadi) — faqat nomi va örni.
-// Qöşimça bosqiç ("Taklif yuborildi", "Şartnoma" ...) taxtada alohida ustun böladi; "Jarayon" turida işlaydi:
-// lid kelişilgan, lekin hali yopilmagan. Öçirilsa — undagi lidlar "Jarayon" ustuniga qaytadi.
+// Qöşimça bosqiç ("Taklif yuborildi", "Keyingi oy", "Raqobatçiga ketdi" ...) taxtada alohida ustun böladi. Turi —
+// Jarayon, Öylayapti yoki Yöqotildi: şu asosiy bosqiçning qoidasi işlaydi (sabab, qayta aloqa sanasi).
+// Kun yozilsa — lid bosqiçda şuncha ish kunidan ortiq tursa mas'ulga eslatma. Öçirilsa — lidlar öz asosiy ustuniga qaytadi.
 
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
-import { LEAD_STAGES, MAX_CUSTOM_STAGES, STAGE_ROLE, type LeadStage, type StageConfig } from '@/lib/crm/stages'
+import {
+  CUSTOM_BASE_INFO, CUSTOM_STAGE_BASES, LEAD_STAGES, MAX_CUSTOM_STAGES, MAX_STAGE_DAYS, STAGE_ROLE,
+  type CustomStageBase, type LeadStage, type StageConfig,
+} from '@/lib/crm/stages'
 
 const input = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 placeholder:text-slate-400'
 const iconBtn = 'h-11 w-10 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-30 transition-colors'
@@ -25,6 +29,7 @@ export function StagesEditor() {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const [draft, setDraft] = useState('')
+  const [draftBase, setDraftBase] = useState<CustomStageBase>('in_progress')
 
   const load = useCallback(async () => {
     setLoadErr('')
@@ -54,6 +59,8 @@ export function StagesEditor() {
     ;[columns[i], columns[j]] = [columns[j], columns[i]]
     return { ...c, columns }
   })
+  const setCustom = (k: string, patch: { base?: CustomStageBase; days?: number | null }) =>
+    change((c) => ({ ...c, custom: c.custom.map((x) => (x.key === k ? { ...x, ...patch } : x)) }))
   const remove = (k: string) => change((c) => ({ ...c, custom: c.custom.filter((x) => x.key !== k), columns: c.columns.filter((x) => x !== k) }))
   const add = () => {
     const label = draft.trim()
@@ -62,11 +69,11 @@ export function StagesEditor() {
       if (c.custom.length >= MAX_CUSTOM_STAGES) return c
       const key = newKey()
       const columns = [...c.columns]
-      // Yangi bosqiç — "Jarayon"dan (va undan keyingi qöşimça bosqiçlardan) keyin, keyingi asosiy bosqiçdan oldin
-      let at = columns.indexOf('in_progress') + 1
+      // Yangi bosqiç — öz turidagi asosiy bosqiçdan (va undan keyingi qöşimça bosqiçlardan) keyin
+      let at = columns.indexOf(draftBase) + 1
       while (at < columns.length && !isBase(columns[at])) at++
       columns.splice(at, 0, key)
-      return { ...c, custom: [...c.custom, { key, label, base: 'in_progress' }], columns }
+      return { ...c, custom: [...c.custom, { key, label, base: draftBase, days: null }], columns }
     })
     setDraft('')
   }
@@ -101,7 +108,7 @@ export function StagesEditor() {
             {cfg.columns.map((k, i) => {
               const name = labelOf(cfg, k)
               return (
-                <li key={k} className="grid grid-cols-[auto_minmax(0,16rem)_minmax(0,1fr)_auto] items-center gap-3">
+                <li key={k} className="grid grid-cols-[auto_minmax(0,16rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
                   <span className="flex gap-1">
                     <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${name}: yuqoriga suriş`} title="Yuqoriga (taxtada çapga)" className={iconBtn}>
                       <ArrowUp className="w-4 h-4" aria-hidden="true" />
@@ -112,23 +119,54 @@ export function StagesEditor() {
                   </span>
                   <input value={name} onChange={(e) => rename(k, e.target.value)} maxLength={40} aria-label={`${i + 1}-ustun nomi`} className={input} />
                   <span className="text-xs text-slate-500">
-                    {isBase(k) ? STAGE_ROLE[k] : 'Özingiz qöşgan bosqiç — kelişilgan, hali yopilmagan lidlar uçun'}
+                    {isBase(k) ? STAGE_ROLE[k] : CUSTOM_BASE_INFO[cfg.custom.find((x) => x.key === k)!.base].rule}
                   </span>
                   {isBase(k)
                     ? <span className="w-10" aria-hidden="true" />
                     : (
-                      <button type="button" onClick={() => remove(k)} aria-label={`${name}: öçiriş`} title="Öçiriş — undagi lidlar “Jarayon”ga qaytadi" className={iconBtn}>
+                      <button type="button" onClick={() => remove(k)} aria-label={`${name}: öçiriş`} title="Öçiriş — undagi lidlar öz asosiy ustuniga qaytadi" className={iconBtn}>
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
+                  {!isBase(k) && (() => {
+                    const cs = cfg.custom.find((x) => x.key === k)!
+                    return (
+                      <span className="col-start-2 col-span-3 flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 text-sm text-slate-600">
+                        <label className="inline-flex items-center gap-2">
+                          <span>Turi</span>
+                          <select value={cs.base} onChange={(e) => setCustom(k, { base: e.target.value as CustomStageBase })}
+                            aria-label={`${name}: turi`}
+                            className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">
+                            {CUSTOM_STAGE_BASES.map((b) => <option key={b} value={b}>{CUSTOM_BASE_INFO[b].name}</option>)}
+                          </select>
+                        </label>
+                        <label className="inline-flex items-center gap-2 whitespace-nowrap">
+                          <span>Eslatma</span>
+                          <input type="number" inputMode="numeric" min={1} max={MAX_STAGE_DAYS} value={cs.days ?? ''} placeholder="—"
+                            onChange={(e) => {
+                              const n = Math.floor(Number(e.target.value))
+                              setCustom(k, { days: e.target.value === '' || !Number.isFinite(n) || n < 1 ? null : Math.min(n, MAX_STAGE_DAYS) })
+                            }}
+                            aria-label={`${name}: necha ish kunidan keyin eslatma`}
+                            className="h-9 w-16 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800 tabular-nums" />
+                          <span>ish kunidan keyin {cs.days ? '' : '(böş — eslatma yöq)'}</span>
+                        </label>
+                      </span>
+                    )
+                  })()}
                 </li>
               )
             })}
           </ol>
 
-          <form className="mt-4 flex max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); add() }}>
+          <form className="mt-4 flex max-w-2xl flex-wrap gap-2 sm:flex-nowrap" onSubmit={(e) => { e.preventDefault(); add() }}>
+            <select value={draftBase} onChange={(e) => setDraftBase(e.target.value as CustomStageBase)} disabled={full}
+              aria-label="Yangi bosqiç turi" title={CUSTOM_BASE_INFO[draftBase].rule}
+              className="h-11 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900">
+              {CUSTOM_STAGE_BASES.map((b) => <option key={b} value={b}>{CUSTOM_BASE_INFO[b].name}</option>)}
+            </select>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} disabled={full}
-              placeholder={full ? `Köpi bilan ${MAX_CUSTOM_STAGES} ta qöşimça bosqiç` : 'Yangi bosqiç nomi, masalan: Taklif yuborildi'}
+              placeholder={full ? `Köpi bilan ${MAX_CUSTOM_STAGES} ta qöşimça bosqiç` : draftBase === 'thinking' ? 'Masalan: Keyingi oy' : draftBase === 'lost' ? 'Masalan: Raqobatçiga ketdi' : 'Masalan: Taklif yuborildi'}
               aria-label="Yangi bosqiç nomi" className={input} />
             <button type="submit" disabled={!draft.trim() || full}
               className="h-11 shrink-0 rounded-lg border border-slate-900 px-4 text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-40 transition-colors">

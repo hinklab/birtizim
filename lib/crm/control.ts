@@ -7,6 +7,7 @@ import {
 import { formatDayTime } from '@/lib/utils/format'
 import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
+import { getStageConfig } from '@/lib/crm/stageConfig'
 
 // CRM nazorati (docs/REJA-CRM-nazorat.md): eslatmalar (2-bosqiç) va qoidabuzarlik/kunlik jarima (3-bosqiç).
 // /api/crm/tick (pg_cron, har 5 daqiqa, ish vaqtida) şu yerdagi funksiyalarni çaqiradi; GET — admin sinovi (yozmaydi).
@@ -22,7 +23,8 @@ export type PenaltySettings = {
 export const DEFAULT_PENALTY_SETTINGS: PenaltySettings = {
   test_mode: true,
   notify_manager: true,
-  amounts: { first_contact: 20000, retry: 10000, decide: 10000, follow_up: 20000, write_order: 20000, reply: 10000 },
+  // stage_stale — qo'shimcha bosqich muddati: standart jarimasiz (faqat eslatma), admin xohlasa summa qo'yadi
+  amounts: { first_contact: 20000, retry: 10000, decide: 10000, follow_up: 20000, write_order: 20000, reply: 10000, stage_stale: 0 },
   max_days: 5,
   daily_cap: 100000,
   monthly_cap: 500000,
@@ -71,7 +73,13 @@ export async function loadControlLeads(): Promise<ControlLead[]> {
   // Faqat asosiy lidlar: UV lidlari (2026-12-07) menejerlar nazorati va jarimalariga kirmaydi
   const { data, error } = await serviceClient().from('leads').select(LEAD_FIELDS).neq('line', 'uv').is('archived_at', null).limit(2000)
   if (error) throw new Error(error.message)
-  return withTaskInfo(await withStageSince((data || []) as ControlLead[]))
+  // Qöşimça bosqiç nomi va eslatma muddati — server modulida brauzer sozlamasi yöq, şuning uçun har lidga qöşiladi
+  const cfg = await getStageConfig()
+  const rows = ((data || []) as ControlLead[]).map((l) => {
+    const c = l.substage ? cfg.custom.find((x) => x.key === l.substage && x.base === l.stage) : null
+    return { ...l, stage_custom: c ? { label: c.label, days: c.days ?? null } : null }
+  })
+  return withTaskInfo(await withStageSince(rows))
 }
 const whoOf = (l: ControlLead) => (l.phone ? fmtPhone(l.phone) : l.instagram ? `@${l.instagram}` : l.telegram ? `@${l.telegram}` : l.contact_raw || 'Lid')
 const okey = (leadId: string, kind: string, due: string | number) => `${leadId}|${kind}|${new Date(due).getTime()}`

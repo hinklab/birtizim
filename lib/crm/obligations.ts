@@ -4,7 +4,7 @@
 // Vaqtlar ISH VAQTI bo'yiça: kechasi yoki dam olish kuni kelgan lidning muddati keyingi ish kuni boşidan sanaladi (ish vaqti — kompaniya sozlamasi).
 // Brauzer va server uçun umumiy (server-only emas).
 
-import { LEAD_RULES } from '@/lib/crm/stages'
+import { LEAD_RULES, customStageOfLead } from '@/lib/crm/stages'
 import { hasFeature } from '@/lib/company/features'
 
 /** Ish vaqti (Toshkent, UTC+5, yozgi vaqt yöq) */
@@ -94,7 +94,7 @@ export function workDayEnd(day: string): number {
   return Date.UTC(y, m - 1, d) - TZ + work.endHour * HOUR
 }
 
-export type ObligationKind = 'first_contact' | 'retry' | 'decide' | 'follow_up' | 'write_order' | 'reply'
+export type ObligationKind = 'first_contact' | 'retry' | 'decide' | 'follow_up' | 'write_order' | 'reply' | 'stage_stale'
 export type Obligation = {
   kind: ObligationKind
   /** Karta va ro'yxat uçun qisqa matn */
@@ -122,6 +122,8 @@ export type ObligationLead = {
   next_contact_at?: string | null
   order_id?: string | null
   substage?: string | null
+  /** Qo'shimcha bosqich (nomi va eslatma muddati, ish kuni). Server qo'shadi; brauzerda joriy sozlamadan olinadi */
+  stage_custom?: { label: string; days: number | null } | null
   /** Eng yaqin oçiq vazifa muddati va oxirgi bajarilgan vazifa vaqti (server qöşadi) */
   open_task_due?: string | null
   task_done_at?: string | null
@@ -165,6 +167,13 @@ export function leadObligations(l: ObligationLead, now = Date.now()): Obligation
     out.push({ kind: 'write_order', label: 'Keyingi qadam', start, due: addWorkMinutes(start, workDayMin()) })
   }
 
+  // Qöşimça bosqiçda belgilangan ish kunidan ortiq turdi (admin Sozlamalar → Bosqiçlar'da kun yozgan bo'lsa)
+  const cs = l.stage_custom !== undefined ? l.stage_custom : customStageOfLead(l)
+  if (cs?.days) {
+    const start = first(ms(l.stage_since), ms(l.updated_at), ms(l.created_at))
+    out.push({ kind: 'stage_stale', label: `${cs.label}: ${cs.days} kundan oşdi`, start, due: addWorkMinutes(start, cs.days * workDayMin()) })
+  }
+
   // Mijoz yozdi, javob yöq (oxirgi 24 soat). "Yangi"da — birinçi aloqa majburiyati yetarli.
   // Instagram — faqat bot jim bo'lsa (bot ishlayotganda javobni bot beradi)
   if (l.stage !== 'new') {
@@ -197,6 +206,8 @@ export function reminderTimes(o: Obligation): { level: 1 | 2; at: number }[] {
     case 'follow_up': return [{ level: 1, at: o.start }, { level: 2, at: o.start + 6 * HOUR }]
     case 'write_order': return [{ level: 1, at: addWorkMinutes(o.start, 4 * 60) }, { level: 2, at: o.due }]
     case 'reply': return [{ level: 1, at: o.due }, { level: 2, at: addWorkMinutes(o.start, 120) }]
+    // Muddat tugadi — mas'ulga; yana 1 ish kuni o'tsa — adminga ham
+    case 'stage_stale': return [{ level: 1, at: o.due }, { level: 2, at: addWorkMinutes(o.due, workDayMin()) }]
   }
 }
 
@@ -208,6 +219,7 @@ export const obligationKindLabels = (): Record<ObligationKind, string> => ({
   follow_up: 'Öylab köraman: belgilangan kuni aloqa',
   write_order: hasFeature('crm_orders') ? 'Jarayon: buyurtma yoziş (1 ish kuni)' : 'Jarayon: keyingi qadam — vazifa yoki natija (1 ish kuni)',
   reply: 'Mijoz yozdi: javob (30 daq.)',
+  stage_stale: 'Qöşimça bosqiçda belgilangan kundan ortiq turdi',
 })
 
 /** Toshkent sanasi 'YYYY-MM-DD' */
@@ -228,6 +240,7 @@ export function violationAt(o: Obligation): number {
     case 'follow_up':
     case 'write_order': return o.due
     case 'reply': return addWorkMinutes(o.start, 120)
+    case 'stage_stale': return addWorkMinutes(o.due, workDayMin())
   }
 }
 

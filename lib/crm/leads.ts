@@ -126,7 +126,7 @@ export async function findExistingLead(c: { phone: string | null; telegram: stri
  */
 const STAGE_EVENT_TYPES = ['created', 'repeat', 'stage', 'order_link']
 export async function withStageSince<T extends Record<string, any>>(list: T[]): Promise<(T & { stage_since?: string })[]> {
-  const need = list.filter((l) => !l.archived_at && (l.stage === 'new' || (l.stage === 'no_answer' && !l.last_attempt_at) || (l.stage === 'in_progress' && !l.order_id)))
+  const need = list.filter((l) => !l.archived_at && (l.stage === 'new' || (l.stage === 'no_answer' && !l.last_attempt_at) || (l.stage === 'in_progress' && !l.order_id) || l.substage))
   if (!need.length) return list
   const db = serviceClient()
   const since = new Map<string, string>()
