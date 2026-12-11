@@ -186,6 +186,10 @@ const STAGE_COLUMNS: Record<OrderStage, { title: string; color: string; header: 
   cancelled:    { title: 'Bekor qilingan', color: 'bg-red-50/45',   header: 'text-red-700' },
 }
 
+/** Taxta so'zlari: kitob qo'shimchasi (mes_books) bo'lsa — kitob/nusxa, bo'lmasa — buyurtma/dona. Chizish paytida chaqiriladi */
+const itemWord = () => (hasFeature('mes_books') ? 'kitob' : 'buyurtma')
+const copyWord = () => (hasFeature('mes_books') ? 'nusxa' : 'dona')
+
 /** Corel fayli yo'qligi ogohlantirishi — sudralgan bosqich ustuni rangida */
 const CORREL_WARN_TONE: Partial<Record<OrderStage, CorelWarnTone>> = {
   print:     { heading: 'Bosmaga ötkazib bölmaydi',
@@ -685,7 +689,7 @@ function ConfirmArchiveModal({ order, onConfirm, onClose }: ConfirmArchiveModalP
 
         <div className="p-3.5 bg-gray-50 rounded-xl space-y-1.5 border border-gray-200/60 text-xs">
           <div className="font-semibold text-gray-900 text-sm">
-            {formatOrderLabelText(order)} {order.order_items && order.order_items.length > 1 ? `— ${order.order_items.length} ta kitob (${order.quantity || 1} ta nusxa)` : (order.order_name ? `— ${order.order_name}` : '')}
+            {formatOrderLabelText(order)} {order.order_items && order.order_items.length > 1 ? `— ${order.order_items.length} ta ${itemWord()} (${order.quantity || 1} ta ${copyWord()})` : (order.order_name ? `— ${order.order_name}` : '')}
           </div>
           {order.order_items && order.order_items.length > 1 && (
             <div className="text-2xs text-gray-500 bg-white/70 p-2 rounded-lg border border-gray-200/50 space-y-0.5">
@@ -1107,7 +1111,8 @@ const DraggableCard = memo(function DraggableCard({
               })
               if (!ok) return
               void claimForDesign(order.id).then((claimed) => { if (!claimed) window.dispatchEvent(new Event('pf-board-refresh')) })
-              router.push(bookSpecs.length > 0 ? `/orders/${order.id}/design` : `/orders/${order.id}/tech-card`)
+              // Kitobsiz buyurtmada dizayn/texnik karta sahifasi yo'q — taxtada qoladi
+              if (bookSpecs.length > 0) router.push(`/orders/${order.id}/design`)
             })()
             return
           }
@@ -1433,7 +1438,7 @@ const DraggableCard = memo(function DraggableCard({
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); setShowBooksModal(true) }}
                     className="block text-left text-sm font-semibold text-slate-900 leading-snug line-clamp-2 hover:text-blue-700"
-                    title={`${order.order_items!.length} xil kitob — barçasini köriş`}
+                    title={`${order.order_items!.length} xil ${hasFeature('mes_books') ? 'kitob' : 'mahsulot'} — barçasini köriş`}
                   >
                     {title} <span className="font-medium text-blue-700">+{order.order_items!.length - 1}</span>
                   </button>
@@ -1482,7 +1487,7 @@ const DraggableCard = memo(function DraggableCard({
             return (
               <span
                 className={cn('inline-flex items-baseline gap-1 text-xs font-semibold tabular-nums whitespace-nowrap', getDeadlineColor(order.deadline, order))}
-                title={`Muddat: ${String(order.deadline).slice(0, 10).split('-').reverse().join('.')} · Işlab çiqariş: ~${est.workDaysRequired} iş kuni${est.innerPrintType === 'riso' ? ' (Riso tezkor)' : ''}`}
+                title={`Muddat: ${String(order.deadline).slice(0, 10).split('-').reverse().join('.')}${bookSpecs.length > 0 ? ` · Işlab çiqariş: ~${est.workDaysRequired} iş kuni${est.innerPrintType === 'riso' ? ' (Riso tezkor)' : ''}` : ''}`}
               >
                 <Clock className="w-3.5 h-3.5 shrink-0 self-center" aria-hidden="true" />
                 <span>{dp.date}</span>
@@ -2080,7 +2085,7 @@ const DroppableColumn = memo(function DroppableColumn({
               return (
                 <section
                   key={block.key}
-                  aria-label={`${label}: ${block.orders.length} ta kitob`}
+                  aria-label={`${label}: ${block.orders.length} ta ${itemWord()}`}
                   onMouseLeave={stackable && openGroups.has(block.key) ? () => scheduleAutoClose(block.key) : undefined}
                   onMouseEnter={stackable ? () => cancelAutoClose(block.key) : undefined}
                   className={cn('rounded-2xl border border-white/60 bg-white/30 p-1.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]',
@@ -2094,7 +2099,7 @@ const DroppableColumn = memo(function DroppableColumn({
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-slate-900 truncate leading-tight" title={label}>{label}</p>
                       <div className="mt-1 flex items-center justify-between gap-2 text-2xs leading-tight tabular-nums">
-                        <span className="text-slate-500 whitespace-nowrap">{block.orders.length} kitob · {totalCopies} nusxa</span>
+                        <span className="text-slate-500 whitespace-nowrap">{block.orders.length} {itemWord()} · {totalCopies} {copyWord()}</span>
                         {dp && (
                           <span
                             title={`Eng yaqin muddat: ${String(maxDeadline).slice(0, 10).split('-').reverse().join('.')} — ${dp.rel}`}
@@ -2124,7 +2129,7 @@ const DroppableColumn = memo(function DroppableColumn({
                       role="button"
                       tabIndex={0}
                       aria-expanded={false}
-                      aria-label={`${label}: ${block.orders.length} ta kitob — hammasini körsatiş`}
+                      aria-label={`${label}: ${block.orders.length} ta ${itemWord()} — hammasini körsatiş`}
                       onClick={(e) => { e.stopPropagation(); toggleGroup(block.key) }}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroup(block.key) } }}
                       className="group/stack relative block w-full pb-12 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
@@ -2137,7 +2142,7 @@ const DroppableColumn = memo(function DroppableColumn({
                         {renderCard(first, true)}
                       </div>
                       <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-7 flex items-end justify-center gap-1 text-2xs font-semibold text-slate-600 group-hover/stack:text-slate-900">
-                        <ChevronDown className="w-3.5 h-3.5" /> Yana {block.orders.length - 1} ta kitob — oçiş
+                        <ChevronDown className="w-3.5 h-3.5" /> Yana {block.orders.length - 1} ta {itemWord()} — oçiş
                       </span>
                     </div>
                   ) : stackable ? (
@@ -2168,7 +2173,7 @@ const DroppableColumn = memo(function DroppableColumn({
                       className="w-full h-9 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Archive className="w-3.5 h-3.5" aria-hidden="true" />
-                      Hammasini arxivga ({block.orders.length} ta kitob)
+                      Hammasini arxivga ({block.orders.length} ta {itemWord()})
                     </button>
                   )}
                 </section>
@@ -4060,7 +4065,7 @@ function OrdersPageContent() {
     if (!ready.length) return
     const label = formatClientLabel(ready[0].client, ready[0].hashtags?.[0] || '—')
     const ok = await confirmDialog({
-      title: `${label}: ${ready.length} ta kitob arxivga yuborilsinmi?`,
+      title: `${label}: ${ready.length} ta ${itemWord()} arxivga yuborilsinmi?`,
       message: ready.map(o => `${formatOrderLabelText(o)} — ${o.order_items?.[0]?.name || o.order_name || 'Nomsiz'}`).join('\n'),
       tone: 'question',
       confirmLabel: `Arxivga yuboriş (${ready.length})`,
@@ -4212,7 +4217,7 @@ function OrdersPageContent() {
               <input
                 type="search"
                 // Qidiruv nimani topishi aniq yozilgan (HOLAT.md I11): raqam, kitob nomi, mijoz (ism, kompaniya, #kod)
-                placeholder="Raqam, kitob yoki mijoz"
+                placeholder={hasFeature('mes_books') ? "Raqam, kitob yoki mijoz" : "Raqam, nom yoki mijoz"}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="search-underline h-8 w-full sm:w-56 pl-6 pr-1 bg-transparent text-sm text-slate-900"
