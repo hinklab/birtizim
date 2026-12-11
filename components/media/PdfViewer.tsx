@@ -65,11 +65,12 @@ export function PdfViewer({ src, title, downloadUrl, onClose }: {
 
   // Esc — yopish; sahifa orqasi aylanmasin
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
+    // Capture + preventDefault: ko'ruvchi oyna (Modal) ichidan ochilganda Esc faqat ko'ruvchini yopadi
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose() } }
+    window.addEventListener('keydown', onKey, true)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+    return () => { window.removeEventListener('keydown', onKey, true); document.body.style.overflow = prev }
   }, [onClose])
 
   // Ctrl + g'ildirak (va sensorli panelda "chimchilash") — brauzer sahifasini emas, PDF'ni kattalashtiradi.

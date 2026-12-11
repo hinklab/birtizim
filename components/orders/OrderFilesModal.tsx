@@ -7,6 +7,7 @@ import { BadgeCheck, BookOpen, Camera, Check, Download, Eye, FileText, Loader2, 
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MediaPlayer, mediaKindOf } from '@/components/media/MediaPlayer'
+import { isPdfFile, usePdfViewer } from '@/components/media/usePdfViewer'
 import { fileDownloadUrl, uploadOrderFile, type UploadKind } from '@/lib/storage/uploadClient'
 import { useFileDrop } from '@/lib/hooks/useFileDrop'
 
@@ -69,6 +70,7 @@ export function OrderFilesModal({
   const [kind, setKind] = useState<UploadKind>('pdf')
   const [uploading, setUploading] = useState<{ name: string; pct: number } | null>(null)
   const [playingId, setPlayingId] = useState<string | null>(null) // ochiq audio/video pleyer
+  const pdf = usePdfViewer()
   const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -298,6 +300,7 @@ export function OrderFilesModal({
                       {canPreview(f) && (
                         <a
                           href={fileDownloadUrl(f.id, true)}
+                          onClick={isPdfFile(f.file_name, f.content_type) ? pdf.onPdfClick(fileDownloadUrl(f.id, true), f.file_name, fileDownloadUrl(f.id)) : undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                           title="Köriş"
@@ -342,6 +345,7 @@ export function OrderFilesModal({
         )}
       </div>
       </div>
+      {pdf.viewer}
     </Modal>
   )
 }

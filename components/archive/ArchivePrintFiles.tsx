@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { BadgeCheck, BookOpen, Camera, Download, Eye, FileText, Loader2, Paperclip } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { fileDownloadUrl, type UploadKind } from '@/lib/storage/uploadClient'
+import { isPdfFile, usePdfViewer } from '@/components/media/usePdfViewer'
 
 type PrintFile = { id: string; kind: UploadKind; file_name: string; content_type: string | null; size_bytes: number }
 
@@ -28,6 +29,7 @@ const canPreview = (f: PrintFile) => Boolean(f.content_type && (f.content_type =
 export default function ArchivePrintFiles({ orderId }: { orderId: string }) {
   const [files, setFiles] = useState<PrintFile[] | null>(null)
   const [error, setError] = useState('')
+  const pdf = usePdfViewer()
 
   useEffect(() => {
     let off = false
@@ -58,7 +60,8 @@ export default function ArchivePrintFiles({ orderId }: { orderId: string }) {
                   <span className="min-w-0 flex-1 truncate text-sm text-gray-800" title={f.file_name}>{f.file_name}</span>
                   <span className="shrink-0 text-xs text-gray-400 tabular-nums">{formatSize(f.size_bytes)}</span>
                   {canPreview(f) && (
-                    <a href={fileDownloadUrl(f.id, true)} target="_blank" rel="noreferrer" aria-label={`${f.file_name}: körish`} title="Körish"
+                    <a href={fileDownloadUrl(f.id, true)} target="_blank" rel="noreferrer"
+                      onClick={isPdfFile(f.file_name, f.content_type) ? pdf.onPdfClick(fileDownloadUrl(f.id, true), f.file_name, fileDownloadUrl(f.id)) : undefined} aria-label={`${f.file_name}: körish`} title="Körish"
                       className="shrink-0 p-1.5 rounded-md text-gray-500 hover:text-gray-900 hover:bg-white">
                       <Eye className="w-4 h-4" aria-hidden="true" />
                     </a>
@@ -73,6 +76,7 @@ export default function ArchivePrintFiles({ orderId }: { orderId: string }) {
           </div>
         ))
       )}
+      {pdf.viewer}
     </div>
   )
 }

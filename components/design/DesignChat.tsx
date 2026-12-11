@@ -4,13 +4,14 @@
 // Menejer: matn, fayl (PDF, Corel, rasm — sudrab tashlash yoki Ctrl+V), ovozli xabar, dumaloq video; CRM mijoz chatidan
 // yuborilganlar ham shu yerda. Dizayner: savol, variant (fayl → "N-variant"). Menejer variantni Tasdiqlaydi yoki Tuzatishga qaytaradi.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { CheckCircle2, ChevronsRight, Circle, Download, FileText, Loader2, Mic, Paperclip, RotateCcw, Send, Square, Video, X } from 'lucide-react'
 import Lightbox from 'yet-another-react-lightbox'
 import Zoom from 'yet-another-react-lightbox/plugins/zoom'
 import 'yet-another-react-lightbox/styles.css'
 import { VoiceNote } from '@/components/crm/VoiceNote'
 import { MediaPlayer } from '@/components/media/MediaPlayer'
+import { usePdfViewer } from '@/components/media/usePdfViewer'
 import { alertDialog } from '@/components/ui/app-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { fileDownloadUrl, uploadOrderFile } from '@/lib/storage/uploadClient'
@@ -51,7 +52,10 @@ async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** Xabar ilovasi: buyurtma fayli yoki CRM media */
-function Attachment({ m, ours, onImage }: { m: Msg; ours: boolean; onImage: (src: string, name: string) => void }) {
+function Attachment({ m, ours, onImage, onPdf }: {
+  m: Msg; ours: boolean; onImage: (src: string, name: string) => void
+  onPdf: (src: string, name: string, downloadUrl: string) => (e: ReactMouseEvent) => void
+}) {
   let src = '', dl = '', name = '', kind: Media['kind'] = 'file', size: number | null | undefined, note = false, duration: number | null | undefined
   if (m.file) {
     kind = kindOfType(m.file.contentType, m.file.name)
@@ -88,7 +92,7 @@ function Attachment({ m, ours, onImage }: { m: Msg; ours: boolean; onImage: (src
   return (
     <div className={cn('mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium', ours ? 'bg-white/10' : 'bg-slate-50 ring-1 ring-slate-200')}>
       <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-      {isPdf ? <a href={src} target="_blank" rel="noreferrer" className="truncate hover:underline">{name || 'Fayl'}</a> : <span className="truncate">{name || 'Fayl'}</span>}
+      {isPdf ? <a href={src} target="_blank" rel="noreferrer" onClick={onPdf(src, name || 'PDF', dl)} className="truncate hover:underline">{name || 'Fayl'}</a> : <span className="truncate">{name || 'Fayl'}</span>}
       {size ? <span className="shrink-0 opacity-60 tabular-nums">{mb(size)}</span> : null}
       <a href={dl} className={cn('ml-auto shrink-0 p-1 rounded-md', ours ? 'hover:bg-white/15' : 'hover:bg-slate-200')} aria-label="Yuklab oliş" title="Yuklab oliş">
         <Download className="w-3.5 h-3.5" />
@@ -180,6 +184,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
   const [asVersion, setAsVersion] = useState(true)
   const [dragOver, setDragOver] = useState(false)
   const [image, setImage] = useState<{ src: string; name: string } | null>(null)
+  const pdf = usePdfViewer()
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -314,7 +319,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
                       {m.version}-variant{m.review === 'approved' ? ' · tasdiqlandi' : m.review === 'changes' ? ' · tuzatiş kerak' : ''}
                     </p>
                   )}
-                  <Attachment m={m} ours={ours} onImage={(src, name) => setImage({ src, name })} />
+                  <Attachment m={m} ours={ours} onImage={(src, name) => setImage({ src, name })} onPdf={pdf.onPdfClick} />
                   {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
                   {m.review === 'changes' && m.reviewNote && (
                     <p className={cn('mt-1 text-xs rounded-lg px-2 py-1', ours ? 'bg-white/10' : 'bg-amber-50 text-amber-900')}>Tuzatiş: {m.reviewNote}{m.reviewedBy ? ` — ${m.reviewedBy}` : ''}</p>
@@ -393,6 +398,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
           Faylni şu yerga taşlang
         </div>
       )}
+      {pdf.viewer}
       <Lightbox open={Boolean(image)} close={() => setImage(null)} slides={image ? [{ src: image.src, alt: image.name }] : []} plugins={[Zoom]} />
     </section>
   )

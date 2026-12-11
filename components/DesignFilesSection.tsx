@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Upload, FileText, Loader2, Image as ImageIcon, FileArchive, Download, Palette, Mic, Play, Video } from 'lucide-react'
 import { MediaPlayer, mediaKindOf } from '@/components/media/MediaPlayer'
+import { isPdfFile, usePdfViewer } from '@/components/media/usePdfViewer'
 import { fileDownloadUrl, listR2OrderFiles, uploadOrderFile, type R2OrderFile } from '@/lib/storage/uploadClient'
 import { useFileDrop } from '@/lib/hooks/useFileDrop'
 
@@ -19,6 +20,7 @@ export default function DesignFilesSection({ orderId, orderNumber, clientName }:
   const [uploading, setUploading] = useState<{ name: string; pct: number } | null>(null)
   const [error, setError] = useState('')
   const [playingId, setPlayingId] = useState<string | null>(null) // ochiq audio/video pleyer
+  const pdf = usePdfViewer()
 
   const fetchFiles = useCallback(async () => {
     setLoading(true)
@@ -120,6 +122,7 @@ export default function DesignFilesSection({ orderId, orderNumber, clientName }:
               </div>
               <a
                 href={file.url}
+                onClick={isPdfFile(file.name, file.contentType) ? pdf.onPdfClick(file.url, file.name, fileDownloadUrl(file.id)) : undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 min-w-0 text-sm font-semibold text-gray-900 truncate hover:text-blue-600"
@@ -154,6 +157,7 @@ export default function DesignFilesSection({ orderId, orderNumber, clientName }:
           })}
         </div>
       )}
+      {pdf.viewer}
     </div>
   )
 }

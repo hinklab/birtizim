@@ -16,7 +16,7 @@ import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { claimForDesign } from '@/lib/orders/designerClaim'
 import { EditAlertBanner } from '@/components/orders/EditAlertBanner'
 import {
-  AlertTriangle, ArrowLeft, Book, BookOpen, CalendarClock, CheckCircle2, Download, FileText,
+  AlertTriangle, ArrowLeft, Book, BookOpen, CalendarClock, CheckCircle2, Download, Eye, FileText,
   Loader2, Lock, MessageSquareText, Palette, Printer, Trash2, UploadCloud,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -32,6 +32,7 @@ import { DesignChat } from '@/components/design/DesignChat'
 import { ChatDock } from '@/components/design/ChatDock'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { FileLinkChip } from '@/components/media/FileLinkChip'
+import { isPdfFile, usePdfViewer } from '@/components/media/usePdfViewer'
 
 type ItemRow = { id: string; name: string; quantity: number | null; spec: unknown }
 type OrderRow = {
@@ -230,8 +231,10 @@ function UploadProgress({ rows }: { rows: UploadRow[] }) {
   )
 }
 
-function FileRow({ f, tag, tagTone, note, onMenu, onDelete }: {
+function FileRow({ f, tag, tagTone, note, onMenu, onDelete, onView }: {
   f: R2OrderFile; tag: string; tagTone: 'green' | 'slate' | 'blue'; note?: string
+  /** PDF — sayt ichidagi ko'ruvchida ochish (qatorning o'zi bosilsa — yuklab olinadi) */
+  onView?: (f: R2OrderFile) => void
   /** O'ng tugma (yoki klaviaturada Shift+F10 / Menu) — amallar menyusi */
   onMenu?: (f: R2OrderFile, x: number, y: number) => void
   /** Ko'rinadigan o'chirish tugmasi (dizayner, admin, menejer) — bosilganda tasdiq so'raladi */
@@ -261,6 +264,17 @@ function FileRow({ f, tag, tagTone, note, onMenu, onDelete }: {
       </span>
       <Download className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
     </a>
+    {onView && isPdfFile(f.name, f.contentType) && (
+      <button
+        type="button"
+        onClick={() => onView(f)}
+        aria-label={`${f.name} — köriş`}
+        title="Köriş"
+        className="shrink-0 w-10 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-900 hover:border-slate-300 focus-visible:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-200 outline-none grid place-items-center transition-colors"
+      >
+        <Eye className="w-4 h-4" aria-hidden="true" />
+      </button>
+    )}
     {onDelete && (
       <button
         type="button"
@@ -550,6 +564,8 @@ function BookDesignCard({
   // O'ng tugma menyusi va o'chirish: tasdiqdan keyin fayl ekrandan DARHOL yo'qoladi, server fonda o'chiradi
   const [menu, setMenu] = useState<{ file: R2OrderFile; x: number; y: number; confirm?: boolean } | null>(null)
   const openMenu = useCallback((file: R2OrderFile, x: number, y: number) => setMenu({ file, x, y }), [])
+  const { openPdf, viewer: pdfViewer } = usePdfViewer()
+  const viewFile = useCallback((f: R2OrderFile) => openPdf(f.url, f.name, fileDownloadUrl(f.id)), [openPdf])
   // Ko'rinadigan o'chirish tugmasi — dizayner, admin va menejer (o'ng tugma menyusini hamma ham topmasdi)
   const role = (useDashboardUser()?.role || '').toLowerCase()
   const canDeleteFiles = ['designer', 'admin', 'manager'].includes(role)
@@ -718,7 +734,7 @@ function BookDesignCard({
             <ul className="space-y-1.5">
               {pdfFiles.map((f) => (
                 <li key={f.id}>
-                  <FileRow f={f} onMenu={openMenu} onDelete={canDeleteFiles ? askDelete : undefined}
+                  <FileRow f={f} onMenu={openMenu} onView={viewFile} onDelete={canDeleteFiles ? askDelete : undefined}
                     tag={f.id === pdfOldestId ? 'Mijoz' : pdfFiles.length > 1 ? 'Tayyor' : 'PDF'}
                     tagTone={f.id === pdfOldestId ? 'slate' : pdfFiles.length > 1 ? 'blue' : 'slate'}
                     note={pdfFiles.length > 1 ? (f.id === pdfOldestId ? 'mijoz bergan asl fayl' : 'bosmaga tayyorlangan') : undefined} />
@@ -769,7 +785,7 @@ function BookDesignCard({
             <ul className="space-y-1.5">
               {coverFiles.map((f, i) => (
                 <li key={f.id}>
-                  <FileRow f={f} onMenu={openMenu} onDelete={canDeleteFiles ? askDelete : undefined} tag={f.name.split('.').pop() || 'fayl'} tagTone={isCorel(f.name) ? 'green' : 'slate'} note={i === 0 ? 'eng yangisi' : undefined} />
+                  <FileRow f={f} onMenu={openMenu} onView={viewFile} onDelete={canDeleteFiles ? askDelete : undefined} tag={f.name.split('.').pop() || 'fayl'} tagTone={isCorel(f.name) ? 'green' : 'slate'} note={i === 0 ? 'eng yangisi' : undefined} />
                 </li>
               ))}
             </ul>
@@ -788,6 +804,7 @@ function BookDesignCard({
       </div>
       {/* Portal: bo'limning shisha effekti (backdrop-filter) ichida "fixed" ekranga emas, bo'limga nisbatan
           joylashardi va overflow ostida yashirinib qolardi — menyu va o'chirish tasdig'i ko'rinmasdi */}
+      {pdfViewer}
       {menu && createPortal(
         <FileMenu key={`${menu.file.id}-${menu.confirm ? 'c' : 'm'}`} file={menu.file} x={menu.x} y={menu.y} onClose={closeMenu} onDelete={deleteFile} startConfirm={menu.confirm} />,
         document.body

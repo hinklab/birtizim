@@ -5,10 +5,11 @@
 // bot va menejerniki — o'ngda; ovoz, rasm, video, fayl), pastda yozish maydoni. Qaysi kanal ochiq — oxirgi xabar kelgani.
 
 import { hasFeature } from '@/lib/company/features'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { Check, Loader2, Palette, Paperclip, Send, X } from 'lucide-react'
 import { alertDialog } from '@/components/ui/app-dialog'
 import { MediaPlayer } from '@/components/media/MediaPlayer'
+import { isPdfFile, usePdfViewer } from '@/components/media/usePdfViewer'
 import { VoiceNote } from '@/components/crm/VoiceNote'
 import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
 import { SPLIT_FOOT_MIN_H, SPLIT_HEAD_H } from '@/components/crm/SplitWindow'
@@ -55,7 +56,11 @@ export const chOf = (m: ChatMsg): ChatChannel => (m.channel === 'telegram' ? 'te
 const mediaUrl = (md: ChatMedia, dl = false) => `/api/leads/media?key=${encodeURIComponent(md.key)}${md.name ? `&name=${encodeURIComponent(md.name)}` : ''}${dl ? '&dl=1' : ''}`
 
 /** Xabardagi ovoz, rasm, video yoki fayl */
-function ChatMediaView({ md, ours, onOpenImage }: { md: ChatMedia; ours: boolean; onOpenImage?: () => void }) {
+function ChatMediaView({ md, ours, onOpenImage, onOpenPdf }: {
+  md: ChatMedia; ours: boolean; onOpenImage?: () => void
+  /** PDF hujjat — sayt ichidagi ko'ruvchida (belgilash rejimida berilmaydi) */
+  onOpenPdf?: (src: string, name: string, downloadUrl: string) => (e: ReactMouseEvent) => void
+}) {
   if (md.kind === 'audio') return <div className="mb-1"><VoiceNote src={mediaUrl(md)} duration={md.duration} ours={ours} /></div>
   // Telegram dumaloq video-xabari — dumaloq, bosganda ijro
   if (md.kind === 'video' && md.note) {
@@ -79,7 +84,9 @@ function ChatMediaView({ md, ours, onOpenImage }: { md: ChatMedia; ours: boolean
     )
   }
   return (
-    <a href={mediaUrl(md, true)} className={cn('mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium',
+    <a href={mediaUrl(md, true)}
+      onClick={onOpenPdf && isPdfFile(md.name, md.type) ? onOpenPdf(mediaUrl(md), md.name || 'PDF', mediaUrl(md, true)) : undefined}
+      className={cn('mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium',
       ours ? 'bg-white/10 hover:bg-white/15' : 'bg-slate-50 hover:bg-slate-100 ring-1 ring-slate-200')}>
       <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span className="truncate">{md.name || 'Fayl'}</span>
@@ -126,6 +133,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
   const [viewer, setViewer] = useState(-1)
   // Dizaynerga yuborish: tanlash rejimi
   const [picking, setPicking] = useState(false)
+  const pdf = usePdfViewer()
   const [picked, setPicked] = useState<Set<ChatMsg>>(new Set())
   const [orders, setOrders] = useState<DesignOrder[] | null>(null)
   const [orderId, setOrderId] = useState('')
@@ -248,7 +256,8 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
                 ours ? 'bg-[#373435] text-white rounded-br-md' : 'bg-white ring-1 ring-slate-200 text-slate-800 rounded-bl-md')}>
                 {m.from === 'bot' && <p className="text-2xs font-medium opacity-70 mb-0.5">Bot</p>}
                 {m.from === 'manager' && m.by && <p className="text-2xs font-medium opacity-70 mb-0.5">{m.by}</p>}
-                {m.media && <ChatMediaView md={m.media} ours={ours} onOpenImage={() => setViewer(images.indexOf(m.media as ChatMedia))} />}
+                {m.media && <ChatMediaView md={m.media} ours={ours} onOpenImage={() => setViewer(images.indexOf(m.media as ChatMedia))}
+                  onOpenPdf={picking ? undefined : pdf.onPdfClick} />}
                 {/* Media bor — "[Rasm]", "[Ovozli xabar]" belgisi ortiqcha; izoh (caption) yoki ovoz matni qoladi */}
                 {m.media ? m.text.replace(/^\[(Rasm|Ovozli xabar|Video|Video xabar|Audio|Fayl[^\]]*)\]\s*/, '').replace(/^🎤 Ovozli xabar$/, '') : m.text}
                 <p className={cn('mt-1 text-2xs tabular-nums text-right', ours ? 'text-white/60' : 'text-slate-400')}>{formatDayTime(m.at)}</p>
@@ -302,6 +311,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
           </p>
         </form>
       )}
+      {pdf.viewer}
       <Lightbox open={viewer >= 0} index={Math.max(0, viewer)} close={() => setViewer(-1)}
         slides={images.map((md) => ({ src: mediaUrl(md), alt: md.name || 'Rasm', download: { url: mediaUrl(md, true), filename: md.name || 'rasm.jpg' } }))}
         plugins={[Zoom, Counter, Download]} carousel={{ finite: true }} controller={{ closeOnBackdropClick: true }}
