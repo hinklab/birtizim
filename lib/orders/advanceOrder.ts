@@ -220,7 +220,7 @@ export async function advanceOrder(
     })
 
     if (rpcErr) {
-      console.error('BookFactory advanceOrder RPC error:', rpcErr)
+      console.error('MES advanceOrder RPC error:', rpcErr)
       return { success: false, error: `Tranzaksiya xatoligi: ${rpcErr.message}` }
     }
 
@@ -289,7 +289,7 @@ export async function advanceOrder(
       newStage: toStage
     }
   } catch (err: any) {
-    console.error('BookFactory advanceOrder exception:', err)
+    console.error('MES advanceOrder exception:', err)
     return { success: false, error: err.message || 'Server xatoligi' }
   }
 }

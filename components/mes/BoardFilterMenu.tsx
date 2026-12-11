@@ -16,7 +16,7 @@ const chip = (on: boolean) => cn(
   on ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
 )
 
-export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, onEnabledChange }: {
+export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, onEnabledChange, printers, printerUsers = [], onPrinterUsersChange }: {
   /** Faqat yoqilgan filtrlar (activeFilter bilan tozalangan) */
   value: BoardFilterValue
   onChange: (v: BoardFilterValue) => void
@@ -25,6 +25,10 @@ export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, o
   managers: { id: string; name: string }[]
   isAdmin: boolean
   onEnabledChange: (ids: BoardFilterId[]) => Promise<string | null>
+  /** Kitob qo'shimchasi: Riso / Epson filtrini ko'rishi mumkin bo'lgan bosmachilar (faqat adminga beriladi) */
+  printers?: { id: string; name: string }[]
+  printerUsers?: string[]
+  onPrinterUsersChange?: (ids: string[]) => Promise<string | null>
 }) {
   const [open, setOpen] = useState(false)
   const [saveErr, setSaveErr] = useState('')
@@ -58,6 +62,14 @@ export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, o
     setSaveErr('')
     const next = enabled.includes(id) ? enabled.filter((x) => x !== id) : BOARD_FILTER_IDS.filter((x) => x === id || enabled.includes(x))
     const err = await onEnabledChange(next)
+    if (err) setSaveErr(err)
+  }
+
+  const togglePrinterUser = async (id: string) => {
+    if (!onPrinterUsersChange) return
+    setSaveErr('')
+    const next = printerUsers.includes(id) ? printerUsers.filter((x) => x !== id) : [...printerUsers, id]
+    const err = await onPrinterUsersChange(next)
     if (err) setSaveErr(err)
   }
 
@@ -145,6 +157,28 @@ export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, o
                   )
                 })}
               </div>
+              {printers && (
+                <>
+                  <p className="mb-1.5 mt-3 text-xs font-semibold text-slate-500">Riso / Epson filtrini köradigan bosmaçilar</p>
+                  {printers.length === 0
+                    ? <p className="text-xs text-slate-400">Bosmaçi rolida xodim yöq.</p>
+                    : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {printers.map((p) => {
+                          const on = printerUsers.includes(p.id)
+                          return (
+                            <button key={p.id} type="button" aria-pressed={on} onClick={() => void togglePrinterUser(p.id)}
+                              className={cn('h-8 px-2.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1 transition-colors',
+                                on ? 'border-slate-900 text-slate-900' : 'border-slate-200 text-slate-400 hover:text-slate-700')}>
+                              {on && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                              {p.name}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                </>
+              )}
               {saveErr && <p role="alert" className="mt-2 text-xs text-rose-700">{saveErr}</p>}
             </div>
           )}

@@ -4,7 +4,7 @@ import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
 import { BoardFilterMenu } from '@/components/mes/BoardFilterMenu'
-import { BOARD_FILTER_IDS, EMPTY_BOARD_FILTER, activeFilter, isBoardFilterValue, matchesBoardFilter, normalizeEnabledFilters, type BoardFilterId, type BoardFilterValue } from '@/lib/mes/boardFilters'
+import { BOARD_FILTER_IDS, EMPTY_BOARD_FILTER, activeFilter, isBoardFilterValue, matchesBoardFilter, normalizeEnabledFilters, normalizePrinterUsers, type BoardFilterId, type BoardFilterValue } from '@/lib/mes/boardFilters'
 import { hasFeature } from '@/lib/company/features'
 import { useCompanyConfig } from '@/lib/company/context'
 import { addColumn, addGroup, hideColumn, moveColumn, moveColumnTo, moveGroup, normalizeBoardLayout, placementOf, placementValue, removeCustomColumn, removeGroup, renameColumn, renameGroup, resolveBoard, simpleBoardLayout, MAX_CUSTOM_COLUMNS, MAX_GROUPS, type BoardLayout } from '@/lib/mes/boardLayout'
@@ -145,13 +145,6 @@ const SHOP_FLOOR_ROLES = ['printer', 'worker']
 
 /** Bosma bosqiçi filtri: Riso / Epson */
 type PrinterKey = 'riso' | 'epson'
-/**
- * Riso / Epson filtri ochiq bosmaçilar (admin va menejerlardan taşqari) — 2026-11-27.
- * Xodim ismi böyiça (katta-kiçik harf, bo'şliq va belgilar farq qilmaydi). Ism özgartirilsa — bu yerda ham yangilang.
- */
-const PRINTER_FILTER_PRINTERS = ['Doniyor Abdumalikov', 'Abduvali Abjabarov']
-const normName = (s: string) => s.toLowerCase().replace(/[^a-zÀ-ɏЀ-ӿ]+/g, '')
-const PRINTER_FILTER_NAMES = new Set(PRINTER_FILTER_PRINTERS.map(normName))
 /** Buyurtma kitoblarining printerlari (texnik körsatkiç: riso_9150 / epson_5390); belgilanmagan bölsa — böş */
 function printersOf(order: { order_items?: { spec?: unknown }[] | null }): PrinterKey[] {
   const out = new Set<PrinterKey>()
@@ -2652,22 +2645,43 @@ function OrdersPageContent() {
   // Asosiy / UV — faqat UV yönalişi qöşimçasi yoqilgan kompaniyada
   const canSwitchLine = hasFeature('mes_uv') && (userRole === 'admin' || userRole === 'manager')
   const boardLine: 'main' | 'uv' = userRole === 'uv' ? 'uv' : canSwitchLine ? lineChoice : 'main'
-  // Riso / Epson filtri — admin, menejerlar va tanlangan 2 bosmaçi (boşqalarda körinmaydi va taxtaga ta'sir qilmaydi)
-  // UV taxtasida Riso/Epson yöq — u yerda filtr körinmaydi va filtrlamaydi
-  const canPrinterFilter = hasFeature('mes_books') && boardLine !== 'uv' && (userRole === 'admin' || userRole === 'manager'
-    || (userRole === 'printer' && PRINTER_FILTER_NAMES.has(normName(dashboardUser?.fullName || dashboardUser?.name || ''))))
   // Qöşimça filtrlar (muddat, menejer, tölov, muammo) — admin va menejer. Qaysilari körinişini admin tanlaydi (/api/mes/filters)
   const canBoardFilter = userRole === 'admin' || userRole === 'manager'
   const [boardFilterRaw, setBoardFilter] = usePersistentState<BoardFilterValue>('kanban.filters', EMPTY_BOARD_FILTER, isBoardFilterValue)
   const [enabledFilters, setEnabledFilters] = useState<BoardFilterId[]>([...BOARD_FILTER_IDS])
+  // Riso / Epson filtrini köradigan bosmaçilar (employees.id) — admin Filtr menyusida tanlaydi; printers — tanlov röyxati (faqat admin)
+  const [printerUsers, setPrinterUsers] = useState<string[]>([])
+  const [printerStaff, setPrinterStaff] = useState<{ id: string; name: string }[]>([])
+  const booksOn = hasFeature('mes_books')
+  const needFilterSettings = canBoardFilter || (booksOn && userRole === 'printer')
   useEffect(() => {
-    if (!canBoardFilter) return
+    if (!needFilterSettings) return
     let alive = true
     fetch('/api/mes/filters', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((j) => {
-      if (alive && j) setEnabledFilters(normalizeEnabledFilters(j))
+      if (!alive || !j) return
+      setEnabledFilters(normalizeEnabledFilters(j))
+      setPrinterUsers(normalizePrinterUsers(j))
+      if (Array.isArray(j.printers)) setPrinterStaff(j.printers)
     }).catch(() => { /* tarmoq xatosi — hammasi yoqiq qoladi */ })
     return () => { alive = false }
-  }, [canBoardFilter])
+  }, [needFilterSettings])
+  // Riso / Epson filtri — admin, menejerlar va admin tanlagan bosmaçilar (boşqalarda körinmaydi va taxtaga ta'sir qilmaydi)
+  // UV taxtasida Riso/Epson yöq — u yerda filtr körinmaydi va filtrlamaydi
+  const canPrinterFilter = booksOn && boardLine !== 'uv' && (userRole === 'admin' || userRole === 'manager'
+    || (userRole === 'printer' && !!dashboardUser?.employeeId && printerUsers.includes(dashboardUser.employeeId)))
+  const savePrinterUsers = useCallback(async (ids: string[]) => {
+    const prev = printerUsers
+    setPrinterUsers(ids)
+    try {
+      const r = await fetch('/api/mes/filters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ printerUsers: ids }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+      return null
+    } catch (e: any) {
+      setPrinterUsers(prev)
+      return e?.message || 'Saqlanmadi'
+    }
+  }, [printerUsers])
   const saveEnabledFilters = useCallback(async (ids: BoardFilterId[]) => {
     const prev = enabledFilters
     setEnabledFilters(ids)
@@ -3878,7 +3892,7 @@ function OrdersPageContent() {
         if (beforeMove) offerStageUndo(beforeMove, previousStage, newStage)
       }
     } catch (err: any) {
-      console.error('BookFactory commitStageChange error:', err)
+      console.error('MES commitStageChange error:', err)
       forgetStageMove(orderId)
       void alertDialog({ title: 'Bosqiçni özgartirib bölmadi', message: err.message, tone: 'error' })
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, stage: previousStage } : o))
@@ -3944,7 +3958,7 @@ function OrdersPageContent() {
       }
       offerStageUndo(prevOrder, currentStage as OrderStage, newStage)
     } catch (err: any) {
-      console.error('BookFactory updateOrderStage error:', err)
+      console.error('MES updateOrderStage error:', err)
       void alertDialog({ title: 'Bosqiçni özgartirib bölmadi', message: err.message, tone: 'error' })
       fetchOrders()
     }
@@ -4189,7 +4203,8 @@ function OrdersPageContent() {
             {canBoardFilter && <>
             <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
             <BoardFilterMenu value={boardFilter} onChange={setBoardFilter} enabled={enabledFilters} managers={boardManagers}
-              isAdmin={isAdminUser} onEnabledChange={saveEnabledFilters} />
+              isAdmin={isAdminUser} onEnabledChange={saveEnabledFilters}
+              printers={isAdminUser && booksOn ? printerStaff : undefined} printerUsers={printerUsers} onPrinterUsersChange={savePrinterUsers} />
             </>}
             <label className="relative max-sm:basis-full max-sm:order-first">
               <span className="sr-only">Buyurtmalarni qidiriş</span>

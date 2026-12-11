@@ -56,6 +56,15 @@ export function normalizeEnabledFilters(raw: unknown): BoardFilterId[] {
   return BOARD_FILTER_IDS.filter((id) => list.includes(id))
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Riso / Epson filtrini ko'radigan bosmachilar (employees.id) — admin tanlaydi; 'mes_filters'.printerUsers */
+export function normalizePrinterUsers(raw: unknown): string[] {
+  const list = (raw && typeof raw === 'object' ? (raw as { printerUsers?: unknown }).printerUsers : undefined)
+  if (!Array.isArray(list)) return []
+  return Array.from(new Set(list.filter((x): x is string => typeof x === 'string' && UUID.test(x)))).slice(0, 100)
+}
+
 /** Faqat yoqilgan filtrlar hisobga olinadi (admin o'chirgan filtr xodimda eslab qolingan bo'lsa ham ishlamaydi) */
 export function activeFilter(v: BoardFilterValue, enabled: readonly BoardFilterId[]): BoardFilterValue {
   const on = (id: BoardFilterId) => enabled.includes(id)
