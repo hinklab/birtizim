@@ -17,6 +17,15 @@ export const dynamic = 'force-dynamic'
 // line — kompaniya raqami (qaysi telefondan gaplashilgan), team — umumiy raqam bo'lsa jamoa qatori (lib/telephony/lines.ts)
 const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team, client:clients(first_name, last_name, company_name)'
 
+/** Yozuv havolasi. R2 sozlanmagan joyda (lokal kompyuter) — null: röyxat baribir çiqadi, faqat tinglab bölmaydi */
+function audioUrl(key: string, startedAt: string): string | null {
+  try {
+    return presignInlineStable(key, `qongiroq-${String(startedAt).slice(0, 10)}.${String(key).split('.').pop()}`, 6).url
+  } catch {
+    return null
+  }
+}
+
 function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
   return {
     ...c,
@@ -26,9 +35,7 @@ function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
     // Mijoz ismi: bazadagi mijoz, bo'lmasa telefon kontaktidagi nom; faqat raqam bo'lsa — bo'sh
     client_name: (c.client && (c.client.company_name || [c.client.first_name, c.client.last_name].filter(Boolean).join(' ').trim())) || c.contact_name || null,
     client: undefined,
-    audio: c.recording_status === 'saved' && recording_key
-      ? presignInlineStable(recording_key, `qongiroq-${String(c.started_at).slice(0, 10)}.${String(recording_key).split('.').pop()}`, 6).url
-      : null,
+    audio: c.recording_status === 'saved' && recording_key ? audioUrl(recording_key, c.started_at) : null,
   }
 }
 
