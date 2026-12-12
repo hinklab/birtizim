@@ -228,7 +228,10 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   // Menejerlar: faol menejerlar + shu oyda lidi, bitimi yoki rejasi borlar
   const emps = (empRes.data || []) as { id: string; full_name: string; role: string; is_active: boolean | null }[]
   const ids = new Set<string>()
-  for (const e of emps) if (e.is_active !== false && ['manager', 'callcenter'].includes(String(e.role).toLowerCase())) ids.add(e.id)
+  // Call center rahbari sotmaydi — reytingga faqat lidi, bitimi yoki rejasi bo'lsa kiradi (2026-12-12)
+  const { data: teamRow } = await db.from('crm_settings').select('value').eq('key', 'crm_team').maybeSingle()
+  const sups = new Set<string>(Array.isArray((teamRow as any)?.value?.supervisors) ? (teamRow as any).value.supervisors.map(String) : [])
+  for (const e of emps) if (e.is_active !== false && !sups.has(e.id) && ['manager', 'callcenter'].includes(String(e.role).toLowerCase())) ids.add(e.id)
   for (const l of monthLeads) if (l.assigned_to) ids.add(l.assigned_to)
   for (const d of monthDeals) if (d.lead.assigned_to) ids.add(d.lead.assigned_to)
   for (const id of Object.keys(p?.managers || {})) ids.add(id)
