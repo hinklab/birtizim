@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { seesAllLeads } from '@/lib/crm/leads'
-import { currentMonth, loadSalesPlan, MONTH_RE, salesAnalytics } from '@/lib/crm/salesAnalytics'
+import { currentMonth, loadSalesPlan, MONTH_RE, ROW_ID_RE, salesAnalytics } from '@/lib/crm/salesAnalytics'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,7 +47,8 @@ export async function POST(req: NextRequest) {
   m.managers ||= {}
   if (body && 'employeeId' in body) {
     const id = String(body.employeeId || '')
-    if (!UUID_RE.test(id)) return bad('Xodim notöğri')
+    // Xodim yoki jamoa qatori (masalan «Alisher/Hafizullo», sinov operatori)
+    if (!UUID_RE.test(id) && !(ROW_ID_RE.test(id) && plan.rows.some((r) => r.id === id))) return bad('Xodim notöğri')
     const amount = money(body.amount)
     if (Number.isNaN(amount)) return bad('Summa notöğri')
     if (amount) m.managers[id] = amount

@@ -14,7 +14,7 @@ import { formatNumber } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 
 type Penalties = {
-  test_mode: boolean; notify_manager: boolean; amounts: Record<ObligationKind, number>
+  enabled: boolean; test_mode: boolean; notify_manager: boolean; amounts: Record<ObligationKind, number>
   max_days: number; daily_cap: number; monthly_cap: number
 }
 type DayOff = { id: number; employee_id: string; from_date: string; to_date: string; note: string | null; employee: { full_name: string } | null }
@@ -169,7 +169,14 @@ export function CrmControlPanel() {
           </button>
         </div>
         <div className="p-6 space-y-5">
-          <label className={cn('flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer', p.test_mode ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50')}>
+          <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-3.5 cursor-pointer">
+            <input type="checkbox" checked={p.enabled} onChange={(e) => edit({ enabled: e.target.checked })} className="mt-0.5 accent-slate-900" />
+            <span className="text-sm">
+              <span className="font-semibold text-slate-900">Jarima yoqilgan</span>
+              <span className="block text-slate-600">{p.enabled ? 'Majburiyat bajarilmasa — jarima yoziladi.' : "Jarima yozilmaydi. Eslatmalar va muddatlar ishlayveradi."}</span>
+            </span>
+          </label>
+          <label className={cn('flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer', !p.enabled && 'hidden', p.test_mode ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50')}>
             <input type="checkbox" checked={p.test_mode} onChange={(e) => edit({ test_mode: e.target.checked })} className="mt-0.5 accent-slate-900" />
             <span className="text-sm">
               <span className="font-semibold text-slate-900">Sinov rejimi</span>

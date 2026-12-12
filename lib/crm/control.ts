@@ -13,6 +13,8 @@ import { getStageConfig } from '@/lib/crm/stageConfig'
 // /api/crm/tick (pg_cron, har 5 daqiqa, ish vaqtida) şu yerdagi funksiyalarni çaqiradi; GET — admin sinovi (yozmaydi).
 
 export type PenaltySettings = {
+  /** Jarima umuman yoziladimi (öçiq — faqat eslatmalar) */
+  enabled: boolean
   test_mode: boolean
   notify_manager: boolean
   amounts: Record<ObligationKind, number>
@@ -21,6 +23,7 @@ export type PenaltySettings = {
   monthly_cap: number
 }
 export const DEFAULT_PENALTY_SETTINGS: PenaltySettings = {
+  enabled: true,
   test_mode: true,
   notify_manager: true,
   // stage_stale — qo'shimcha bosqich muddati: standart jarimasiz (faqat eslatma), admin xohlasa summa qo'yadi
@@ -39,6 +42,7 @@ export function normalizePenaltySettings(v: any): PenaltySettings {
   const d = DEFAULT_PENALTY_SETTINGS
   const a = (v?.amounts || {}) as Record<string, unknown>
   return {
+    enabled: v?.enabled !== false,
     test_mode: v?.test_mode !== false,
     notify_manager: v?.notify_manager !== false,
     amounts: Object.fromEntries((Object.keys(d.amounts) as ObligationKind[]).map((k) => [k, int(a[k], d.amounts[k])])) as PenaltySettings['amounts'],
@@ -172,6 +176,8 @@ export type PlannedPenalty = {
  * kunlik/oylik çegaradan oşsa — summa kamayadi (0 gaça, qoidabuzarlik baribir yoziladi)
  */
 export async function planPenalties(leads: ControlLead[], now: number, s: PenaltySettings, off: Set<string>): Promise<PlannedPenalty[]> {
+  // Jarima öçirilgan (kompaniya sozlamasi, 2026-12-12) — eslatmalar ishlayveradi, jarima yozilmaydi
+  if (!s.enabled) return []
   const today = tashkentDateOf(now)
   if (!isWorkDate(today)) return []
   const cands: (PlannedPenalty & { key: string })[] = []

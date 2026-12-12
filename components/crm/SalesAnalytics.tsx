@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Phone, Settings } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Settings, X } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
 import { cn } from '@/lib/utils'
 import type { ManagerStat, SalesAnalyticsData } from '@/lib/crm/salesAnalytics'
@@ -59,10 +59,10 @@ export function SalesAnalytics() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saveError, setSaveError] = useState<string | null>(null)
-  // Xodim ustiga bosilgan: uning oxirgi qo'ng'iroqlari (Moi zvonki yozuvlari) jadval ostida ochiladi
-  const [who, setWho] = useState<{ id: string | null; name: string } | null>(null)
+  // Xodim (yoki jamoa qatori) ustiga bosilgan — o'ngdan yon panel ochiladi: kunlik reja, qo'ng'iroqlar, jarimalar
+  const [who, setWho] = useState<ManagerStat | null>(null)
   // Nazorat (Nazorat sahifasidan ko'chdi, 2026-12-12): majburiyat, qoidabuzarlik, jarimalar — /api/crm/control
-  const [control, setControl] = useState<{ rows: ControlRow[]; penalties: Penalty[] } | null>(null)
+  const [control, setControl] = useState<{ rows: ControlRow[]; penalties: Penalty[]; penaltiesOn?: boolean } | null>(null)
   const loadControl = useCallback(async (m: string) => {
     try {
       const r = await fetch(`/api/crm/control?month=${m}`, { cache: 'no-store' })
@@ -101,14 +101,14 @@ export function SalesAnalytics() {
   const isNow = month >= nowMonth()
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-8 py-6 sm:py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Link href="/leads" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors">
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Lidlar
+    // Butun ekran kengligida (2026-12-12): ma'lumot tepada, aylantirish kam. Telefon ko'rinishi keyin alohida sozlanadi
+    <div className="px-4 sm:px-6 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Link href="/leads" aria-label="Lidlar" className="h-9 w-9 rounded-lg border border-slate-200 bg-white inline-flex items-center justify-center text-slate-500 hover:text-slate-900">
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Analitika</h1>
-          <p className="mt-1 text-sm text-slate-500">Savdo paneli · faqat CRM lidlaridan</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Analitika</h1>
         </div>
         <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
           <button type="button" onClick={() => setMonth((m) => shift(m, -1))} aria-label="Oldingi oy"
@@ -130,24 +130,25 @@ export function SalesAnalytics() {
       {!data && loading && <p className="mt-10 text-sm text-slate-500">Yuklanmoqda…</p>}
 
       {data && (
-        <div className={cn('mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 transition-opacity', loading && 'opacity-50')}>
+        <div className={cn('mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4 transition-opacity', loading && 'opacity-50')}>
           <PlanCard data={data} onSave={(total) => savePlan({ total })} />
           <Figures data={data} />
-          {control && <ControlStats rows={control.rows} current={month === nowMonth()} className="lg:col-span-2" />}
           <Funnel data={data} />
-          <OpenStages data={data} />
           <History data={data} />
+          <Managers data={data} control={control?.rows || []} penaltiesOn={control?.penaltiesOn !== false} className="lg:col-span-2 xl:col-span-4"
+            onSave={(employeeId, amount) => savePlan({ employeeId, amount })}
+            selected={who ? who.id ?? 'none' : null} onOpen={(r) => setWho((w) => ((w?.id ?? 'none') === (r.id ?? 'none') ? null : r))} />
+          {control && <ControlStats rows={control.rows} penaltiesOn={control.penaltiesOn !== false} current={month === nowMonth()} />}
+          <OpenStages data={data} />
           <LostReasons data={data} />
-          <Sources data={data} className="lg:col-span-2" />
-          <Managers data={data} control={control?.rows || []} className="lg:col-span-2" onSave={(employeeId, amount) => savePlan({ employeeId, amount })}
-            selected={who ? who.id ?? 'none' : null} onOpen={(r) => setWho((w) => ((w?.id ?? 'none') === (r.id ?? 'none') ? null : { id: r.id, name: r.name }))} />
-          {who && (
-            <div className="lg:col-span-2" id="xodim-qongiroqlari">
-              <EmployeePanel key={who.id ?? 'none'} who={who} month={month} penalties={(control?.penalties || []).filter((p) => p.employee_id === who.id)}
-                onClose={() => setWho(null)} onChanged={() => void loadControl(month)} />
-            </div>
-          )}
+          <Sources data={data} />
         </div>
+      )}
+      {who && data && (
+        <EmployeeDrawer key={who.id ?? 'none'} row={data.managers.find((m) => (m.id ?? 'none') === (who.id ?? 'none')) || who} data={data} month={month}
+          penaltiesOn={control?.penaltiesOn !== false}
+          penalties={(control?.penalties || []).filter((p) => who.members.includes(p.employee_id))}
+          onClose={() => setWho(null)} onChanged={() => void loadControl(month)} />
       )}
     </div>
   )
@@ -232,7 +233,7 @@ function PlanCard({ data, onSave }: { data: SalesAnalyticsData; onSave: (total: 
 function Figures({ data }: { data: SalesAnalyticsData }) {
   const items = [
     { value: String(data.deals), label: 'Yopilgan bitimlar' },
-    { value: data.deals ? mln(data.fact / data.deals) : '—', label: 'Örtaça çek, mln söm' },
+    { value: data.deals + data.directDeals ? mln(data.fact / (data.deals + data.directDeals)) : '—', label: 'Örtaça çek, mln söm' },
     { value: pctText(pct(data.deals, data.leads)), label: 'Lid → bitim konversiyasi' },
     { value: String(data.leads), label: 'Jami lidlar' },
   ]
@@ -329,10 +330,19 @@ const PILL = {
   low: 'bg-rose-50 text-rose-700',
 } as const
 
-function Managers({ data, control, className, onSave, selected, onOpen }: {
-  data: SalesAnalyticsData; control: ControlRow[]; className?: string; onSave: (id: string, amount: number) => Promise<boolean>
+/** Qator a'zolarining nazorat ko'rsatkichlari yig'indisi (jamoa qatori — bir nechta xodim) */
+function controlOf(r: ManagerStat, control: ControlRow[]): ControlRow | undefined {
+  const xs = control.filter((x) => r.members.includes(x.employee_id))
+  if (!xs.length) return undefined
+  return xs.reduce((a, x) => ({ ...a, overdue: a.overdue + x.overdue, amount: a.amount + x.amount, test_amount: a.test_amount + x.test_amount }),
+    { ...xs[0], overdue: 0, amount: 0, test_amount: 0 })
+}
+
+function Managers({ data, control, penaltiesOn, className, onSave, selected, onOpen }: {
+  data: SalesAnalyticsData; control: ControlRow[]; penaltiesOn: boolean; className?: string; onSave: (id: string, amount: number) => Promise<boolean>
   selected: string | null; onOpen: (r: ManagerStat) => void
 }) {
+  const cols = penaltiesOn ? COLS : COLS.filter((c) => c.label !== 'Jarima')
   return (
     <Card title="Menejerlar reytingi" className={className}>
       {data.managers.length === 0 ? (
@@ -342,23 +352,23 @@ function Managers({ data, control, className, onSave, selected, onOpen }: {
           <table className="w-full min-w-[66rem] text-sm">
             <thead>
               <tr className="text-slate-500">
-                {COLS.map((h, i) => (
-                  <th key={h.label} scope="col" title={h.title} className={cn('pb-2 font-medium', i === 0 ? 'text-left pl-5 pr-3' : 'text-right px-3', i === COLS.length - 1 && 'pr-5')}>{h.label}</th>
+                {cols.map((h, i) => (
+                  <th key={h.label} scope="col" title={h.title} className={cn('pb-2 font-medium', i === 0 ? 'text-left pl-5 pr-3' : 'text-right px-3', i === cols.length - 1 && 'pr-5')}>{h.label}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {data.managers.map((r) => <ManagerRow key={r.id ?? 'none'} r={r} c={r.id ? control.find((x) => x.employee_id === r.id) : undefined} onSave={onSave} open={selected === (r.id ?? 'none')} onOpen={() => onOpen(r)} />)}
+              {data.managers.map((r) => <ManagerRow key={r.id ?? 'none'} r={r} c={controlOf(r, control)} penaltiesOn={penaltiesOn} onSave={onSave} open={selected === (r.id ?? 'none')} onOpen={() => onOpen(r)} />)}
             </tbody>
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-400">Fakt va bitim — menejerga biriktirilgan lidlardan yozilgan buyurtmalar (bekor qilinganlarsiz). Rejani katakka yozing — darhol saqlanadi. Xodim ismini bossangiz — uning qöng‘iroqlari (yozuvlari bilan) va jarimalari oçiladi. Javob — lid tuşgandan birinçi natijagaça (mediana); kechikkan — hozirgi holat.</p>
+      <p className="mt-3 text-xs text-slate-400">Fakt — lidlardan yozilgan buyurtmalar (bekor qilinganlarsiz); «Eski mijozlar» qatoriga lidsiz buyurtmalar ham, buyurtmadagi menejer böyiça («+ N»). Rejani katakka yozing — darhol saqlanadi. Ismni bossangiz — kunlik reja, qöng‘iroqlar{penaltiesOn ? ' va jarimalar' : ''} oçiladi. Javob — lid tuşgandan birinçi natijagaça (mediana).</p>
     </Card>
   )
 }
 
-function ManagerRow({ r, c, onSave, open, onOpen }: { r: ManagerStat; c?: ControlRow; onSave: (id: string, amount: number) => Promise<boolean>; open: boolean; onOpen: () => void }) {
+function ManagerRow({ r, c, penaltiesOn, onSave, open, onOpen }: { r: ManagerStat; c?: ControlRow; penaltiesOn: boolean; onSave: (id: string, amount: number) => Promise<boolean>; open: boolean; onOpen: () => void }) {
   const shown = r.plan ? String(r.plan / 1e6).replace('.', ',') : ''
   const [val, setVal] = useState(shown)
   const [busy, setBusy] = useState(false)
@@ -376,9 +386,17 @@ function ManagerRow({ r, c, onSave, open, onOpen }: { r: ManagerStat; c?: Contro
   return (
     <tr className={cn('border-t border-slate-100', open && 'bg-slate-50')}>
       <th scope="row" className="py-2 pl-5 pr-3 text-left font-medium text-slate-900 whitespace-nowrap">
-        <button type="button" onClick={onOpen} aria-expanded={open} aria-controls="xodim-qongiroqlari"
-          className="inline-flex items-center gap-1.5 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">
-          <Phone className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />{r.name}
+        <button type="button" onClick={onOpen} aria-expanded={open} aria-haspopup="dialog"
+          className="group inline-flex items-center gap-2 rounded-md text-left hover:text-slate-600">
+          <span>
+            <span className="block">{r.name}</span>
+            {(r.note || r.kind === 'test') && (
+              <span className="block text-xs font-normal text-slate-500">
+                {r.note}{r.kind === 'test' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[11px] font-semibold text-amber-800">sinov</span>}
+              </span>
+            )}
+          </span>
+          <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600" aria-hidden="true" />
         </button>
       </th>
       <td className="py-2 px-3 text-right">
@@ -391,29 +409,36 @@ function ManagerRow({ r, c, onSave, open, onOpen }: { r: ManagerStat; c?: Contro
       <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.fact ? mln(r.fact) : '—'}</td>
       <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.leads}</td>
       <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.offers}</td>
-      <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.deals}</td>
+      <td className="py-2 px-3 text-right tabular-nums text-slate-900" title={r.orders ? `Lidlardan: ${r.deals}, eski mijozlar buyurtmasi: ${r.orders}` : undefined}>
+        {r.deals}{r.orders ? <span className="text-slate-500"> + {r.orders}</span> : null}
+      </td>
       <td className="py-2 px-3 text-right">
         {r.plan > 0 ? <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums', PILL[tone(p)])}>{Math.round(p)}%</span> : <span className="text-slate-400">—</span>}
       </td>
       <td className="py-2 px-3 text-right tabular-nums text-slate-700">{r.leads ? pctText(pct(r.deals, r.leads)) : '—'}</td>
       <td className="py-2 px-3 text-right tabular-nums text-slate-700">{minutesText(r.replyMin)}</td>
       <td className="py-2 px-3 text-right tabular-nums text-slate-700">{r.calls || '—'}</td>
-      <td className="py-2 px-3 text-right tabular-nums">{c?.overdue ? <span className="font-semibold text-rose-700">{c.overdue}</span> : <span className="text-slate-400">{c ? 0 : '—'}</span>}</td>
-      <td className="py-2 pl-3 pr-5 text-right tabular-nums">
+      <td className={cn('py-2 px-3 text-right tabular-nums', !penaltiesOn && 'pr-5')}>{c?.overdue ? <span className="font-semibold text-rose-700">{c.overdue}</span> : <span className="text-slate-400">{c ? 0 : '—'}</span>}</td>
+      {penaltiesOn && <td className="py-2 pl-3 pr-5 text-right tabular-nums">
         {c && (c.amount || c.test_amount) ? (
           <span className={c.amount ? 'font-semibold text-rose-700' : 'text-slate-600'} title={c.test_amount ? `Sinov (ushlanmaydi): ${som(c.test_amount)}` : undefined}>
             {som(c.amount || c.test_amount)}{!c.amount && <span className="text-xs text-slate-400"> sinov</span>}
           </span>
         ) : <span className="text-slate-400">—</span>}
-      </td>
+      </td>}
     </tr>
   )
 }
 
-function ControlStats({ rows, current, className }: { rows: ControlRow[]; current: boolean; className?: string }) {
-  const t = rows.reduce((a, r) => ({ overdue: a.overdue + r.overdue, violations: a.violations + r.violations, amount: a.amount + r.amount, test: a.test + r.test_amount }),
-    { overdue: 0, violations: 0, amount: 0, test: 0 })
-  const items = [
+function ControlStats({ rows, current, penaltiesOn, className }: { rows: ControlRow[]; current: boolean; penaltiesOn: boolean; className?: string }) {
+  const t = rows.reduce((a, r) => ({ overdue: a.overdue + r.overdue, violations: a.violations + r.violations, amount: a.amount + r.amount, test: a.test + r.test_amount, reminders: a.reminders + r.reminders, escalations: a.escalations + r.escalations }),
+    { overdue: 0, violations: 0, amount: 0, test: 0, reminders: 0, escalations: 0 })
+  // Jarima öçiq bo'lsa — faqat eslatma va kechikiş (2026-12-12)
+  const items = !penaltiesOn ? [
+    { label: current ? 'Hozir kechikkan majburiyat' : 'Hozir kechikkan (joriy holat)', value: String(t.overdue), tone: t.overdue ? 'text-rose-700' : 'text-slate-900' },
+    { label: 'Eslatmalar (oy)', value: String(t.reminders), tone: 'text-slate-900' },
+    { label: 'Adminga ötgan kechikiş', value: String(t.escalations), tone: t.escalations ? 'text-amber-700' : 'text-slate-900' },
+  ] : [
     { label: current ? 'Hozir kechikkan majburiyat' : 'Hozir kechikkan (joriy holat)', value: String(t.overdue), tone: t.overdue ? 'text-rose-700' : 'text-slate-900' },
     { label: 'Qoidabuzarlik kunlari', value: String(t.violations), tone: t.violations ? 'text-amber-700' : 'text-slate-900' },
     { label: 'Jarima (haqiqiy)', value: som(t.amount), tone: t.amount ? 'text-rose-700' : 'text-slate-900' },
@@ -422,7 +447,7 @@ function ControlStats({ rows, current, className }: { rows: ControlRow[]; curren
   return (
     <Card title="Nazorat" className={className}
       action={<Link href="/settings?tab=crm" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"><Settings className="w-3.5 h-3.5" aria-hidden="true" />Qoidalar</Link>}>
-      <dl className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5">
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
         {items.map((i) => (
           <div key={i.label} className="border-l-2 border-slate-200 pl-3">
             <dd className={cn('text-2xl font-semibold tracking-tight tabular-nums', i.tone)}>{i.value}</dd>
@@ -481,69 +506,158 @@ function Sources({ data, className }: { data: SalesAnalyticsData; className?: st
   return (
     <Card title="Manbalar" className={className}>
       {data.sources.length === 0 ? <p className="mt-3 text-sm text-slate-500">Bu oyda lid yöq.</p> : (
-        <div className="mt-3 -mx-5 overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-sm">
-            <thead>
-              <tr className="text-slate-500">
-                {['Manba', 'Lid', 'Taklif', 'Bitim', 'Fakt, mln', 'Konversiya'].map((h, i) => (
-                  <th key={h} scope="col" className={cn('pb-2 font-medium', i === 0 ? 'text-left pl-5 pr-3' : 'text-right px-3', i === 5 && 'pr-5')}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.sources.map((r) => (
-                <tr key={r.name} className="border-t border-slate-100">
-                  <th scope="row" className="py-2 pl-5 pr-3 text-left font-medium text-slate-900">{r.name}</th>
-                  <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.leads}</td>
-                  <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.offers}</td>
-                  <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.deals}</td>
-                  <td className="py-2 px-3 text-right tabular-nums text-slate-900">{r.fact ? mln(r.fact) : '—'}</td>
-                  <td className="py-2 pl-3 pr-5 text-right tabular-nums text-slate-700">{r.leads ? pctText(pct(r.deals, r.leads)) : '—'}</td>
-                </tr>
+        <table className="mt-3 w-full text-sm">
+          <thead>
+            <tr className="text-slate-500">
+              {['Manba', 'Lid', 'Taklif', 'Bitim', 'Fakt'].map((h, i) => (
+                <th key={h} scope="col" className={cn('pb-2 font-medium', i === 0 ? 'text-left pr-2' : 'text-right pl-2')}>{h}</th>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody>
+            {data.sources.map((r) => (
+              <tr key={r.name} className="border-t border-slate-100">
+                <th scope="row" className="py-2 pr-2 text-left font-medium text-slate-900">{r.name}</th>
+                <td className="py-2 pl-2 text-right tabular-nums text-slate-900">{r.leads}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-slate-900">{r.offers}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-slate-900" title={r.leads ? `Konversiya ${pctText(pct(r.deals, r.leads))}` : undefined}>{r.deals}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-slate-900">{r.fact ? mln(r.fact) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       <p className="mt-3 text-xs text-slate-400">Lid va taklif — şu oyda kelganlar; bitim va fakt — şu oyda yopilgan bitimlar, lid manbasi böyiça.</p>
     </Card>
   )
 }
 
-/** Xodim paneli: «Qöng‘iroqlar» (yozuvlar) va «Jarimalar» (bekor qiliş / qaytariş) */
-function EmployeePanel({ who, month, penalties, onClose, onChanged }: {
-  who: { id: string | null; name: string }; month: string; penalties: Penalty[]; onClose: () => void; onChanged: () => void
+/** Yon panel (o'ngdan, 2026-12-12): xodim yoki jamoa qatori — kunlik reja, qöng‘iroqlar (yozuvlar), jarimalar */
+function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onChanged }: {
+  row: ManagerStat; data: SalesAnalyticsData; month: string; penalties: Penalty[]; penaltiesOn: boolean; onClose: () => void; onChanged: () => void
 }) {
-  const [tab, setTab] = useState<'calls' | 'penalties'>('calls')
-  const tabs = [
-    { id: 'calls' as const, label: 'Qöng‘iroqlar' },
-    ...(who.id ? [{ id: 'penalties' as const, label: `Jarimalar · ${penalties.length}` }] : []),
+  type Tab = 'plan' | 'calls' | 'penalties'
+  const [tab, setTab] = useState<Tab>('plan')
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'plan', label: 'Kunlik reja' },
+    { id: 'calls', label: 'Qöng‘iroqlar' },
+    ...(penaltiesOn && row.members.length ? [{ id: 'penalties' as Tab, label: `Jarimalar · ${penalties.length}` }] : []),
   ]
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const p = pct(row.fact, row.plan)
+  return (
+    <div className="fixed inset-0 z-50" role="presentation">
+      <div className="absolute inset-0 bg-slate-900/30" onClick={onClose} aria-hidden="true" />
+      <section role="dialog" aria-modal="true" aria-label={row.name}
+        className="absolute inset-y-0 right-0 w-[min(56rem,94vw)] bg-white border-l border-slate-200 shadow-2xl flex flex-col">
+        <header className="px-6 pt-5 pb-4 border-b border-slate-100">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold tracking-tight text-slate-900">{row.name}</h2>
+              <p className="mt-0.5 text-sm text-slate-500">
+                {[row.note, row.kind === 'test' ? 'sinov qatori' : null, monthName(month)].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Yopiş" autoFocus
+              className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50">
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+          <dl className="mt-4 grid grid-cols-4 gap-4">
+            {[
+              { k: 'Reja, mln', v: row.plan ? mln(row.plan) : '—' },
+              { k: 'Fakt, mln', v: row.fact ? mln(row.fact) : '—' },
+              { k: 'Bajarilish', v: row.plan ? `${Math.round(p)}%` : '—' },
+              { k: 'Buyurtmalar', v: String(row.deals + row.orders) },
+            ].map((x) => (
+              <div key={x.k} className="border-l-2 border-slate-200 pl-3">
+                <dd className="text-xl font-semibold tabular-nums text-slate-900">{x.v}</dd>
+                <dt className="text-xs text-slate-500">{x.k}</dt>
+              </div>
+            ))}
+          </dl>
+          <div role="tablist" aria-label={row.name} className="mt-4 inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            {tabs.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+                className={cn('h-9 px-3.5 rounded-md text-sm font-medium transition-colors', tab === t.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </header>
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {tab === 'plan' && <DailyPlan row={row} data={data} />}
+          {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} />}
+          {tab === 'penalties' && (penalties.length === 0
+            ? <p className="text-sm text-slate-500">Bu oyda jarima yöq.</p>
+            : <ul className="-mx-6 divide-y divide-slate-100">{penalties.map((x) => <PenaltyItem key={x.id} p={x} admin mine={false} onChanged={onChanged} />)}</ul>)}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/** Kunlik reja: oylik reja ish kunlariga teng bölinadi; har kun — reja, fakt va oy boşidan jami */
+function DailyPlan({ row, data }: { row: ManagerStat; data: SalesAnalyticsData }) {
+  const work = new Set(data.workDays)
+  const perDay = work.size ? row.plan / work.size : 0
+  const [y, mo] = data.month.split('-').map(Number)
+  const n = new Date(Date.UTC(y, mo, 0)).getUTCDate()
+  const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
+  let planSum = 0
+  let factSum = 0
+  const days = Array.from({ length: n }, (_, i) => {
+    const d = `${data.month}-${String(i + 1).padStart(2, '0')}`
+    const plan = work.has(d) ? perDay : 0
+    const fact = row.byDay[d] || 0
+    planSum += plan
+    factSum += fact
+    return { d, plan, fact, planSum, factSum, work: work.has(d) }
+  })
+  const W = ['Yak', 'Du', 'Se', 'Ço', 'Pa', 'Ju', 'Şa']
+  const k = (v: number) => (v ? (v / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '—')
   return (
     <div>
-      <div role="tablist" aria-label={`${who.name}`} className="mb-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={cn('h-9 px-3.5 rounded-md text-sm font-medium transition-colors', tab === t.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {tab === 'calls' ? (
-        <EmployeeCalls employeeId={who.id} name={who.name} onClose={onClose} />
-      ) : (
-        <section aria-label={`${who.name} — jarimalar`} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-            <h2 className="text-base font-bold tracking-tight text-slate-900">{who.name} — jarimalar, {monthName(month)}</h2>
-            <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-900">Yopiş</button>
-          </div>
-          {penalties.length === 0 ? <p className="px-5 py-8 text-center text-sm text-slate-400">Bu oyda jarima yöq</p> : (
-            <ul className="divide-y divide-slate-100 max-h-[32rem] overflow-y-auto">
-              {penalties.map((p) => <PenaltyItem key={p.id} p={p} admin mine={false} onChanged={onChanged} />)}
-            </ul>
-          )}
-        </section>
-      )}
+      <p className="text-sm text-slate-600">
+        {row.plan
+          ? <>Oylik reja <b className="tabular-nums">{mln(row.plan)}</b> mln söm · {work.size} ish kuni · kuniga <b className="tabular-nums">{k(perDay)}</b> mln</>
+          : 'Bu qatorga oylik reja kiritilmagan — jadvaldagi «Reja» katagiga yozing.'}
+      </p>
+      <table className="mt-4 w-full text-sm">
+        <thead>
+          <tr className="text-slate-500">
+            <th scope="col" className="pb-2 font-medium text-left">Kun</th>
+            <th scope="col" className="pb-2 font-medium text-right">Reja</th>
+            <th scope="col" className="pb-2 font-medium text-right">Fakt</th>
+            <th scope="col" className="pb-2 font-medium text-right">Oy boşidan: reja</th>
+            <th scope="col" className="pb-2 font-medium text-right">Oy boşidan: fakt</th>
+            <th scope="col" className="pb-2 font-medium text-right">Bajarilish</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {days.map((x) => {
+            const future = x.d > today
+            const pp = x.planSum ? (x.factSum / x.planSum) * 100 : 0
+            return (
+              <tr key={x.d} className={cn('border-t border-slate-100', !x.work && 'text-slate-400', x.d === today && 'bg-amber-50')}>
+                <td className="py-1.5">{x.d.slice(8)}.{x.d.slice(5, 7)} <span className="text-xs text-slate-400">{W[new Date(`${x.d}T12:00:00Z`).getUTCDay()]}</span></td>
+                <td className="py-1.5 text-right">{x.work ? k(x.plan) : 'dam'}</td>
+                <td className={cn('py-1.5 text-right', x.fact > 0 && x.plan > 0 && x.fact >= x.plan && 'text-emerald-700 font-semibold')}>{future ? '' : k(x.fact)}</td>
+                <td className="py-1.5 text-right">{k(x.planSum)}</td>
+                <td className="py-1.5 text-right">{future ? '' : k(x.factSum)}</td>
+                <td className="py-1.5 text-right">
+                  {!future && x.planSum > 0 ? <span className={cn('inline-block rounded-full px-2 py-px text-xs font-semibold', PILL[tone(pp)])}>{Math.round(pp)}%</span> : null}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-slate-400">Summalar mln söm. Fakt — buyurtma oçilgan kun böyiça. Dam olish kunlari — CRM ish vaqti sozlamasidan.</p>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { canUseLeads, leadEvent, seesAllLeads } from '@/lib/crm/leads'
 import { leadObligations, obligationState } from '@/lib/crm/obligations'
-import { loadControlLeads } from '@/lib/crm/control'
+import { loadControlLeads, loadPenaltySettings } from '@/lib/crm/control'
 import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
 
 export const dynamic = 'force-dynamic'
@@ -46,10 +46,11 @@ export async function GET(req: NextRequest) {
   // Nazorat — asosiy CRM menejerlari; UV lidlari (2026-12-07) bu hisobotga kirmaydi
   let lq = db.from('leads').select('assigned_to, created_at, first_contact_at').neq('line', 'uv').gte('created_at', r.fromIso).lt('created_at', r.toIso).limit(5000)
   if (!all) { pq = pq.eq('employee_id', me!); rq = rq.eq('recipient_id', me!); lq = lq.eq('assigned_to', me!) }
-  const [{ data: pens, error: pe }, { data: rems }, { data: monthLeads }, { data: staff }, leads] = await Promise.all([
+  const [{ data: pens, error: pe }, { data: rems }, { data: monthLeads }, { data: staff }, leads, penSettings] = await Promise.all([
     pq, rq, lq,
     db.from('employees').select('id, full_name, role').eq('role', 'manager').eq('is_active', true).order('full_name'),
     loadControlLeads(),
+    loadPenaltySettings(),
   ])
   if (pe) return NextResponse.json({ error: pe.message }, { status: 500 })
 
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
   waits.forEach((xs, id) => { row(id).reply_median_min = median(xs) })
 
   return NextResponse.json({
-    month, me: { id: me, all },
+    month, me: { id: me, all }, penaltiesOn: penSettings.enabled,
     rows: Array.from(rows.values()).sort((a, b) => b.overdue - a.overdue || b.violations - a.violations || a.name.localeCompare(b.name)),
     penalties: pens || [],
   })

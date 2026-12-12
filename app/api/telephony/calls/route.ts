@@ -34,9 +34,11 @@ export async function GET(req: NextRequest) {
   const emp = sp.get('employee')
   if (emp) {
     if (!seesAllLeads(actor)) return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
-    if (emp !== 'none' && !UUID_RE.test(emp)) return NextResponse.json({ error: 'xodim notöğri' }, { status: 400 })
+    // Bir nechta xodim (jamoa qatori): employee=<id>,<id>
+    const ids = emp === 'none' ? [] : emp.split(',').slice(0, 20)
+    if (emp !== 'none' && (!ids.length || !ids.every((x) => UUID_RE.test(x)))) return NextResponse.json({ error: 'xodim notöğri' }, { status: 400 })
     let q = db.from('calls').select(`${SELECT}, lead_id, lead:leads(id, phone, contact_raw, instagram, telegram)`)
-    q = emp === 'none' ? q.is('employee_id', null) : q.eq('employee_id', emp)
+    q = emp === 'none' ? q.is('employee_id', null) : q.in('employee_id', ids)
     const { data, error } = await q.order('started_at', { ascending: false }).limit(50)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ calls: ((data || []) as any[]).map(shape) })

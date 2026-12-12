@@ -1,18 +1,34 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import { getStageConfig } from '@/lib/crm/stageConfig'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
+import { crmWork } from '@/lib/crm/obligations'
 
-// CRM → Analitika (savdo paneli, 2026-12-12). Faqat CRM lidlaridan: bitim — "Buyurtma berdi" bosqichiga o'tgan
+// CRM → Analitika (savdo paneli, 2026-12-12). Jamoa qatorlari (masalan eski mijozlar bilan ishlovchi «Alisher/Hafizullo»)
+// lidsiz buyurtmalarni ham oladi — buyurtmadagi menejer bo'yicha. Qolgani faqat CRM lidlaridan: bitim — "Buyurtma berdi" bosqichiga o'tgan
 // yoki buyurtmaga bog'langan lid; fakt — o'sha buyurtma summasi (bekor qilingan buyurtma sanalmaydi),
 // buyurtmasi yo'q bo'lsa — lidda yozilgan summa. Bitim oyi — buyurtma ochilgan (yoki "Buyurtma berdi" bosilgan) kun.
 // Lid va taklif — shu oyda KELGAN lidlar; taklif = lid kamida bir marta "O'ylayapti" yoki undan keyingi bosqichga o'tgan.
 // Reja — admin kiritadi: crm_settings 'sales_plan'. Hech narsa yozmaydi (rejadan tashqari).
 
 export type PlanMonth = { total?: number | null; managers?: Record<string, number> }
-export type SalesPlan = { months: Record<string, PlanMonth> }
+/**
+ * Reytingdagi jamoa qatori (2026-12-12): bir necha xodim bitta qator bo'lib ko'rinadi (masalan «Alisher/Hafizullo» — eski
+ * mijozlar), yoki hali tizimda yo'q xodim uchun sinov qatori (members bo'sh, test). Rejasi months[m].managers[id] da.
+ */
+export type TeamRow = { id: string; name: string; note?: string; members: string[]; test?: boolean }
+export type SalesPlan = { months: Record<string, PlanMonth>; rows: TeamRow[] }
+export const ROW_ID_RE = /^[a-z][a-z0-9-]{1,30}$/
 
 export interface ManagerStat {
+  /** Xodim id'si, jamoa qatori id'si yoki null (biriktirilmagan) */
   id: string | null
+  kind: 'employee' | 'group' | 'test' | 'none'
+  /** Qatorga kiruvchi xodimlar (qo'ng'iroqlar, jarimalar shular bo'yicha) */
+  members: string[]
+  note?: string
+  /** Kun bo'yicha fakt (YYYY-MM-DD → so'm) — kunlik reja jadvali uchun */
+  byDay: Record<string, number>
   name: string
   plan: number
   fact: number
@@ -23,6 +39,8 @@ export interface ManagerStat {
   replyMin: number | null
   /** Shu oydagi qo'ng'iroqlar (Moi zvonki) */
   calls: number
+  /** Lidsiz buyurtmalar soni (faqat jamoa qatori — eski mijozlar) */
+  orders: number
 }
 export interface SourceStat { name: string; leads: number; offers: number; deals: number; fact: number }
 export interface SalesAnalyticsData {
@@ -43,6 +61,11 @@ export interface SalesAnalyticsData {
   /** Hozir ochiq lidlar (oyga qaramay): bosqich bo'yicha soni va lidda yozilgan summa */
   openStages: { key: string; label: string; count: number; sum: number }[]
   openSum: number
+  /** Shundan jamoa qatorlarining lidsiz buyurtmalari (eski mijozlar) */
+  directFact: number
+  directDeals: number
+  /** Oyning ish kunlari (kunlik reja shularga bo'linadi) */
+  workDays: string[]
 }
 
 const TZ = 5 * 3600_000 // Toshkent
@@ -62,6 +85,11 @@ export function shiftMonth(m: string, delta: number) {
   const d = new Date(Date.UTC(y, mo - 1 + delta, 1))
   return d.toISOString().slice(0, 7)
 }
+function monthDays(m: string) {
+  const [y, mo] = m.split('-').map(Number)
+  const n = new Date(Date.UTC(y, mo, 0)).getUTCDate()
+  return Array.from({ length: n }, (_, i) => `${m}-${String(i + 1).padStart(2, '0')}`)
+}
 const monthOf = (iso: string) => new Date(new Date(iso).getTime() + TZ).toISOString().slice(0, 7)
 
 export function normalizePlan(v: unknown): SalesPlan {
@@ -77,7 +105,15 @@ export function normalizePlan(v: unknown): SalesPlan {
     }
     months[m] = { total: Number.isFinite(total) && total > 0 ? Math.round(total) : null, managers }
   }
-  return { months }
+  const rows: TeamRow[] = []
+  for (const r of (Array.isArray((v as any)?.rows) ? (v as any).rows : []) as any[]) {
+    const id = String(r?.id || '')
+    const name = String(r?.name || '').trim().slice(0, 60)
+    if (!ROW_ID_RE.test(id) || !name || rows.some((x) => x.id === id)) continue
+    const members = (Array.isArray(r.members) ? r.members : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x))
+    rows.push({ id, name, note: r.note ? String(r.note).slice(0, 80) : undefined, members, test: Boolean(r.test) || undefined })
+  }
+  return { months, rows }
 }
 
 export async function loadSalesPlan(): Promise<SalesPlan> {
@@ -121,6 +157,7 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     db.from('lead_reasons').select('id, label'),
     db.from('calls').select('employee_id').gte('started_at', from).lt('started_at', to).limit(20000),
     getStageConfig(),
+    syncCompanyFeatures(),
   ])
   if (dealRes.error) throw new Error(dealRes.error.message)
   if (monthRes.error) throw new Error(monthRes.error.message)
@@ -166,6 +203,24 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     for (const e of (data || []) as any[]) offered.add(e.lead_id)
   }
 
+  // Jamoa qatorlari uchun lidsiz buyurtmalar (eski mijozlar, 2026-12-12): buyurtmadagi menejer qator a'zosi bo'lsa —
+  // shu qator faktiga qo'shiladi. Lidga bog'langan buyurtma bu yerda olinmaydi (u yuqorida bitim sifatida sanalgan)
+  type Direct = { manager: string; month: string; day: string; amount: number }
+  const direct: Direct[] = []
+  const groupMembers = Array.from(new Set(plan.rows.filter((r) => !r.test).flatMap((r) => r.members)))
+  if (groupMembers.length) {
+    const linked = new Set(dealLeads.map((l) => l.order_id).filter(Boolean) as string[])
+    const { data, error } = await db.from('orders').select('id, manager_id, total_amount, status, created_at')
+      .in('manager_id', groupMembers).gte('created_at', monthStart(first).toISOString()).lt('created_at', to).limit(10000)
+    if (error) throw new Error(error.message)
+    for (const o of (data || []) as any[]) {
+      if (o.status === 'cancelled' || linked.has(o.id)) continue
+      const local = new Date(new Date(o.created_at).getTime() + TZ).toISOString()
+      direct.push({ manager: o.manager_id, month: local.slice(0, 7), day: local.slice(0, 10), amount: Number(o.total_amount) || 0 })
+    }
+  }
+  const monthDirect = direct.filter((d) => d.month === month)
+
   const monthDeals = deals.filter((d) => d.month === month)
   const p = plan.months[month]
   const { plan: planSum, isTotal } = planOf(p)
@@ -182,32 +237,47 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     .map((l) => Math.max(0, Math.round((new Date(l.first_contact_at!).getTime() - new Date(l.created_at).getTime()) / 60_000))))
   const callsBy = new Map<string | null, number>()
   for (const c of (callRes.data || []) as { employee_id: string | null }[]) callsBy.set(c.employee_id, (callsBy.get(c.employee_id) || 0) + 1)
-  const rows: ManagerStat[] = Array.from(ids).filter((id) => nameOf.has(id)).map((id) => {
-    const own = monthDeals.filter((d) => d.lead.assigned_to === id)
-    const leads = monthLeads.filter((l) => l.assigned_to === id)
-    return {
-      id, name: nameOf.get(id)!, plan: p?.managers?.[id] || 0,
-      fact: own.reduce((s, d) => s + d.amount, 0),
-      leads: leads.length, offers: leads.filter((l) => offered.has(l.id)).length, deals: own.length,
-      replyMin: replyOf(leads), calls: callsBy.get(id) || 0,
+  const dayOf = (iso: string) => new Date(new Date(iso).getTime() + TZ).toISOString().slice(0, 10)
+  const stat = (base: Pick<ManagerStat, 'id' | 'kind' | 'members' | 'name' | 'note'>, has: (empId: string | null) => boolean, planKey: string | null): ManagerStat => {
+    const own = monthDeals.filter((d) => has(d.lead.assigned_to))
+    const leads = monthLeads.filter((l) => has(l.assigned_to))
+    const byDay: Record<string, number> = {}
+    for (const d of own) {
+      const o = d.lead.order_id ? orders.get(d.lead.order_id) : null
+      const k = dayOf(o ? o.created_at : wonAt.get(d.lead.id) || d.lead.updated_at || d.lead.created_at)
+      byDay[k] = (byDay[k] || 0) + d.amount
     }
-  })
-  // Biriktirilmagan lidlar ham ko'rinsin (aks holda jami bilan qatorlar yig'indisi mos kelmaydi)
-  const unLeads = monthLeads.filter((l) => !l.assigned_to)
-  const unDeals = monthDeals.filter((d) => !d.lead.assigned_to)
-  if (unLeads.length || unDeals.length) {
-    rows.push({
-      id: null, name: 'Biriktirilmagan', plan: 0, fact: unDeals.reduce((s, d) => s + d.amount, 0),
-      leads: unLeads.length, offers: unLeads.filter((l) => offered.has(l.id)).length, deals: unDeals.length,
-      replyMin: replyOf(unLeads), calls: callsBy.get(null) || 0,
-    })
+    let calls = 0
+    callsBy.forEach((n, emp) => { if (has(emp)) calls += n })
+    const dir = base.kind === 'group' ? monthDirect.filter((d) => has(d.manager)) : []
+    for (const d of dir) byDay[d.day] = (byDay[d.day] || 0) + d.amount
+    return {
+      ...base, byDay, plan: planKey ? p?.managers?.[planKey] || 0 : 0,
+      fact: own.reduce((sum, d) => sum + d.amount, 0) + dir.reduce((sum, d) => sum + d.amount, 0),
+      leads: leads.length, offers: leads.filter((l) => offered.has(l.id)).length, deals: own.length, orders: dir.length,
+      replyMin: replyOf(leads), calls,
+    }
   }
-  rows.sort((a, b) => (a.id === null ? 1 : b.id === null ? -1 : b.fact - a.fact || b.leads - a.leads || a.name.localeCompare(b.name)))
+  // Jamoa qatorlari (sozlamadan) — a'zolari alohida qator bo'lib chiqmaydi
+  const grouped = new Set(plan.rows.flatMap((r) => r.members))
+  const rows: ManagerStat[] = [
+    ...plan.rows.map((r) => stat(
+      { id: r.id, kind: r.test ? 'test' : 'group', members: r.members, name: r.name, note: r.note },
+      (e) => e !== null && r.members.includes(e), r.id)),
+    ...Array.from(ids).filter((id) => nameOf.has(id) && !grouped.has(id)).map((id) => stat(
+      { id, kind: 'employee', members: [id], name: nameOf.get(id)! }, (e) => e === id, id)),
+  ]
+  // Biriktirilmagan lidlar ham ko'rinsin (aks holda jami bilan qatorlar yig'indisi mos kelmaydi)
+  if (monthLeads.some((l) => !l.assigned_to) || monthDeals.some((d) => !d.lead.assigned_to)) {
+    rows.push(stat({ id: null, kind: 'none', members: [], name: 'Biriktirilmagan' }, (e) => e === null, null))
+  }
+  const rank = (r: ManagerStat) => (r.kind === 'group' ? 0 : r.kind === 'employee' ? 1 : r.kind === 'test' ? 2 : 3)
+  rows.sort((a, b) => rank(a) - rank(b) || b.fact - a.fact || b.leads - a.leads || a.name.localeCompare(b.name))
 
   const history = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5)).map((m) => ({
     month: m,
     plan: planOf(plan.months[m]).plan,
-    fact: deals.filter((d) => d.month === m).reduce((s, d) => s + d.amount, 0),
+    fact: deals.filter((d) => d.month === m).reduce((s, d) => s + d.amount, 0) + direct.filter((d) => d.month === m).reduce((s, d) => s + d.amount, 0),
   }))
 
   // Manbalar: lid va taklif — shu oyda kelganlar; bitim va fakt — shu oy bitimlari, lid manbasi bo'yicha
@@ -245,10 +315,13 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     month,
     sources, lostReasons, openStages,
     openSum: openStages.reduce((s, x) => s + x.sum, 0),
+    workDays: monthDays(month).filter((d) => crmWork().days.includes(new Date(`${d}T12:00:00Z`).getUTCDay())),
     plan: planSum,
     planIsTotal: isTotal,
-    fact: monthDeals.reduce((s, d) => s + d.amount, 0),
+    fact: monthDeals.reduce((s, d) => s + d.amount, 0) + monthDirect.reduce((s, d) => s + d.amount, 0),
     deals: monthDeals.length,
+    directFact: monthDirect.reduce((s, d) => s + d.amount, 0),
+    directDeals: monthDirect.length,
     leads: monthLeads.length,
     offers: offered.size,
     history,

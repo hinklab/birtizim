@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2, X } from 'lucide-react'
+import { PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2 } from 'lucide-react'
 import { formatPhone } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 
@@ -75,25 +75,12 @@ export function LeadCalls({ leadId }: { leadId: string }) {
   )
 }
 
-export function EmployeeCalls({ employeeId, name, onClose }: { employeeId: string | null; name: string; onClose: () => void }) {
-  const { calls, err } = useCalls(`employee=${employeeId ?? 'none'}`)
-  return (
-    <section aria-label={`${name} — qöng‘iroqlar`} className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-bold tracking-tight text-slate-900">{name} — qöng‘iroqlar</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Oxirgi 50 ta, yangisi tepada. Raqam ustiga bossangiz — lid kartasi oçiladi.</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Yopiş" className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50">
-          <X className="w-4 h-4" aria-hidden="true" />
-        </button>
-      </div>
-      <div className="mt-4">
-        {calls === null ? <p className="text-sm text-slate-500 inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />Yuklanmoqda…</p>
-          : err ? <p role="alert" className="text-sm text-rose-700">Qöng‘iroqlar yuklanmadi.</p>
-          : calls.length === 0 ? <p className="text-sm text-slate-500">Hali qöng‘iroq yöq. Moi zvonki ulanib, telefon şu xodimga boğlangandan keyin şu yerda çiqadi.</p>
-          : <CallList calls={calls} withContact />}
-      </div>
-    </section>
-  )
+/** Xodim (yoki jamoa qatori a'zolari) qöng‘iroqlari — Analitikadagi yon panel ichida. ids null — xodimga boğlanmaganlar */
+export function EmployeeCalls({ ids }: { ids: string[] | null }) {
+  const { calls, err } = useCalls(`employee=${ids ? ids.join(',') : 'none'}`)
+  if (ids && ids.length === 0) return <p className="text-sm text-slate-500">Bu qatorga hali xodim boğlanmagan — qöng‘iroqlar xodim qöşilgaç çiqadi.</p>
+  return calls === null ? <p className="text-sm text-slate-500 inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />Yuklanmoqda…</p>
+    : err ? <p role="alert" className="text-sm text-rose-700">Qöng‘iroqlar yuklanmadi.</p>
+    : calls.length === 0 ? <p className="text-sm text-slate-500">Hali qöng‘iroq yöq. Moi zvonki ulanib, telefon şu xodimga boğlangandan keyin şu yerda çiqadi (Sozlamalar → Tashqi ulanişlar → Moi zvonki).</p>
+    : <><p className="mb-3 text-sm text-slate-500">Oxirgi 50 ta, yangisi tepada. Raqam ustiga bossangiz — lid kartasi oçiladi.</p><CallList calls={calls} withContact /></>
 }
