@@ -664,6 +664,8 @@ html.dark [role="dialog"] .border-slate-900:not(.tech-card *) { border-color: #e
 .hub-short { font-size: clamp(3.25rem, 7vw, 6.5rem); }
 /* Telefonda 2 ustun — qisqa nom ham kichikroq */
 @media (max-width: 639px) { .hub-short { font-size: 2.25rem; } }
+/* Telefonda bölimlar ekranni pastgaça töldiradi (tagida böş joy qolmasin) — qatorlar teng bölinadi */
+@media (max-width: 639px) { .hub-grid { grid-auto-rows: minmax(9rem, 1fr); } }
 @media (min-width: 1024px) {
   .hub-grid { grid-auto-rows: calc((100vh - 4rem - 3px) / 2); }
 }

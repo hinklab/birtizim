@@ -39,7 +39,7 @@ export function HubGrid({ cards, guest = false }: { cards: Card[]; guest?: boole
   }, [router])
 
   return (
-    <ul className="hub-grid grid gap-px pt-px grid-cols-2 lg:grid-cols-3">
+    <ul className="hub-grid grid gap-px pt-px grid-cols-2 lg:grid-cols-3 max-sm:flex-1">
       {cards.map((c) => {
         const CardIcon = MODULE_ICONS[c.id]
         if (c.locked) {

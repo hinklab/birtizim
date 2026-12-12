@@ -16,7 +16,7 @@ import { COMPANY_SLUG_RE, companyLoginEmail } from '@/lib/company/tenant'
 const COMPANY_KEY = 'tz.company'
 
 const field =
-  'w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400'
+  'w-full h-12 lg:h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-base lg:text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400'
 
 export default function LoginPage() {
   const [company, setCompany] = useState('')
@@ -95,7 +95,19 @@ export default function LoginPage() {
   return (
     <MotionProvider>
       {/* Ikki ustun: chapda brend paneli (logo, oq), o'ngda kirish formasi. Telefonda faqat forma + rangli logo */}
-      <div className="min-h-screen grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bg-white">
+      <div className="min-h-screen min-h-[100dvh] flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bg-white">
+        {/* Telefon/planşet: kompyuterdagi to'q brend panelining ixcham bandi — kiçik oq logo, şior va bölimlarga qaytiş.
+            Forma pastdagi qolgan joyning örtasida turadi (oldin katta logo va keng oraliqlar ekranni böşliq bilan to'ldirardi) */}
+        <header className="lg:hidden bg-[#373435] text-white px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6">
+          <div className="flex items-center justify-between">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/birtizim-logo-white.svg" alt="1tizim" className="h-7 w-auto" />
+            <Link href="/" className="-mr-2 inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-sm text-white/70 hover:text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Bölimlar
+            </Link>
+          </div>
+          <p className="mt-6 text-[26px] font-semibold leading-[1.1] tracking-tight">Butun biznes<br />bitta tizimda.</p>
+        </header>
         <aside className="hidden lg:flex flex-col justify-between bg-[#373435] text-white px-14 py-12" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/birtizim-logo-white.svg" alt="" className="w-[200px] h-auto" />
@@ -106,15 +118,13 @@ export default function LoginPage() {
           <p className="text-xs text-white/45">© {new Date().getFullYear()} 1tizim</p>
         </aside>
 
-        <main className="flex items-center justify-center px-4 py-10 sm:px-8">
+        <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-8 lg:py-10">
           <m.div className="w-full max-w-sm" variants={sectionParent} initial="hidden" animate="show">
             <m.div variants={sectionItem}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/birtizim-logo.svg" alt="1tizim" className="lg:hidden w-[180px] h-auto" />
-              <Link href="/" className="mt-8 lg:mt-0 inline-flex items-center gap-1.5 rounded-md text-sm text-slate-500 hover:text-slate-900 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
+              <Link href="/" className="max-lg:hidden inline-flex items-center gap-1.5 rounded-md text-sm text-slate-500 hover:text-slate-900 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />Bölimlar
               </Link>
-              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
+              <h1 className="lg:mt-4 text-2xl font-semibold tracking-tight text-slate-900">
                 {section ? `${section.name} bölimiga kiriş` : 'Tizimga kiriş'}
               </h1>
               <p className="mt-1 text-sm text-slate-500">Kompaniya kodi, login va parolingizni kiriting</p>
@@ -125,7 +135,7 @@ export default function LoginPage() {
               )}
             </m.div>
 
-            <m.form variants={sectionItem} onSubmit={handleLogin} className="mt-8 space-y-5">
+            <m.form variants={sectionItem} onSubmit={handleLogin} className="mt-6 lg:mt-8 space-y-4 lg:space-y-5">
               <div>
                 <label htmlFor="login-company" className="block text-sm font-medium text-slate-800 mb-1.5">
                   Kompaniya kodi
@@ -205,7 +215,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-lg bg-[#373435] hover:bg-[#4a4748] disabled:opacity-50 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none"
+                className="!mt-6 w-full h-12 lg:h-11 rounded-lg bg-[#373435] hover:bg-[#4a4748] disabled:opacity-50 text-white text-base lg:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none"
               >
                 {loading ? (
                   <>
