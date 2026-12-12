@@ -252,7 +252,7 @@ function ClientNameFields({
             type="text"
             value={person}
             onChange={(e) => onPerson(e.target.value)}
-            placeholder="Sanjar Aliyev"
+            placeholder="Ism Familiya"
             autoComplete="off"
             autoFocus={autoFocus}
             aria-invalid={Boolean(error)}

@@ -106,7 +106,7 @@ function BookTechCard({
       {/* Sarlavha: chapda logo, o'rtada nom — balandligi oldingidek (A5 bitta varaqqa sig'adi) */}
       <h2 className="relative flex items-center justify-center text-lg font-bold py-2 px-3 border-b-2 border-slate-900">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/birtizim-logo.svg" alt="birtizim" className="absolute left-3 top-1/2 -translate-y-1/2 h-6 w-auto" />
+        <img src="/brand/birtizim-logo.svg" alt="1tizim" className="absolute left-3 top-1/2 -translate-y-1/2 h-6 w-auto" />
         <span>Kitob texnik körsatkiçi{total > 1 ? ` (${index + 1}/${total})` : ''}</span>
       </h2>
 

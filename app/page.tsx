@@ -16,7 +16,7 @@ function GuestHub() {
     <div className="hub min-h-screen flex flex-col bg-[#E4E4E2] text-[#373435]">
       <header className="flex items-center justify-between gap-4 bg-white px-5 sm:px-8 h-16 flex-shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+        <img src="/brand/birtizim-logo.svg" alt="1tizim" className="hub-logo h-7 w-auto" />
         <Link href="/login" className="inline-flex h-9 items-center gap-2 rounded-md bg-[#373435] px-4 text-sm font-semibold text-white hover:bg-[#4a4748] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
           <LogIn className="h-4 w-4" aria-hidden="true" />Kiriş
         </Link>
@@ -63,7 +63,7 @@ export default async function HubPage({ searchParams }: { searchParams: { bolim?
       <header className="flex items-center justify-between gap-4 bg-white px-5 sm:px-8 h-16 flex-shrink-0">
         <div className="flex min-w-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+          <img src="/brand/birtizim-logo.svg" alt="1tizim" className="hub-logo h-7 w-auto" />
           {/* Kompaniya nomi — birtizim'ning o'zida ko'rsatilmaydi */}
           {org && org.slug !== 'birtizim' && <span className="truncate border-l border-[#E4E4E2] pl-3 text-[15px] font-bold">{org.name}</span>}
         </div>

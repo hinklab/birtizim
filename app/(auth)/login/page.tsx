@@ -103,14 +103,14 @@ export default function LoginPage() {
             <p className="text-4xl font-semibold leading-[1.1] tracking-tight">Butun biznes bitta tizimda.</p>
             <p className="mt-4 text-sm text-white/65">Işlab çiqariş, sotuv, savdo, ombor, xodimlar va marketing.</p>
           </div>
-          <p className="text-xs text-white/45">© {new Date().getFullYear()} birtizim</p>
+          <p className="text-xs text-white/45">© {new Date().getFullYear()} 1tizim</p>
         </aside>
 
         <main className="flex items-center justify-center px-4 py-10 sm:px-8">
           <m.div className="w-full max-w-sm" variants={sectionParent} initial="hidden" animate="show">
             <m.div variants={sectionItem}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/birtizim-logo.svg" alt="birtizim" className="lg:hidden w-[180px] h-auto" />
+              <img src="/brand/birtizim-logo.svg" alt="1tizim" className="lg:hidden w-[180px] h-auto" />
               <Link href="/" className="mt-8 lg:mt-0 inline-flex items-center gap-1.5 rounded-md text-sm text-slate-500 hover:text-slate-900 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />Bölimlar
               </Link>
@@ -153,7 +153,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="masalan: ali.valiyev"
+                  placeholder="Ism Familiya"
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoComplete="username"

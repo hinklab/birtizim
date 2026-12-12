@@ -20,7 +20,7 @@ export async function GET() {
  *  Boshqa kompaniyalar — /kompaniyalar → Boshqarish → Bo'limlar (/api/platform/companies/[id], action 'config') */
 export async function POST(req: NextRequest) {
   const actor = await getFileActor()
-  if (!actor || !isAdmin(actor.role) || !(await isPlatformAdmin())) return NextResponse.json({ error: 'Faqat birtizim bosh admini' }, { status: 403 })
+  if (!actor || !isAdmin(actor.role) || !(await isPlatformAdmin())) return NextResponse.json({ error: 'Faqat 1tizim bosh admini' }, { status: 403 })
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'JSON kerak' }, { status: 400 })
   if (Array.isArray(body.modulesOff) && body.modulesOff.length >= MODULE_IDS.length) {

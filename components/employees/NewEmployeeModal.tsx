@@ -182,7 +182,7 @@ export function NewEmployeeModal({ positions, onPositionAdded, onClose, onCreate
                     onChange={(e) => { setLoginTouched(true); setLogin(e.target.value.toLowerCase().replace(/\s+/g, '')) }}
                     onBlur={() => setLoginBlurred(true)}
                     aria-invalid={Boolean(loginError)} aria-describedby={loginError ? 'emp-login-err' : 'emp-login-hint'}
-                    placeholder="ali.valiyev"
+                    placeholder="Ism Familiya"
                     className={cn(field, 'pl-8', loginError ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200')} />
                 </div>
                 {loginError

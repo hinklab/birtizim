@@ -123,7 +123,7 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" aria-label="Bosh ekran" className={cn('rounded-md', focusRing)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+            <img src="/brand/birtizim-logo.svg" alt="1tizim" className="hub-logo h-7 w-auto" />
           </Link>
           <h1 className="truncate text-lg font-bold tracking-tight">Kompaniyalar</h1>
         </div>

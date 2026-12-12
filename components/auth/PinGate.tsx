@@ -142,7 +142,7 @@ function PinScreen({ name, avatarUrl, checking, onUnlock }: { name?: string; ava
           {avatarUrl
             ? <img src={avatarUrl} alt="" className="w-16 h-16 rounded-full object-cover ring-4 ring-white shadow-sm" />
             : <span className="w-16 h-16 rounded-full bg-slate-900 text-white text-lg font-semibold flex items-center justify-center ring-4 ring-white" aria-hidden="true">{initials}</span>}
-          <p className="mt-4 text-lg font-semibold text-slate-900">{name || 'birtizim'}</p>
+          <p className="mt-4 text-lg font-semibold text-slate-900">{name || '1tizim'}</p>
           <p className="mt-1 text-sm text-slate-500 inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" aria-hidden="true" />PIN kodni kiriting</p>
 
           <div ref={scope} className="mt-7 flex gap-4" aria-live="polite" aria-label={`${pin.length} ta raqam kiritildi`}>

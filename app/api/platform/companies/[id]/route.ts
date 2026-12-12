@@ -85,7 +85,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (action === 'status') {
     const status = body.status === 'paused' ? 'paused' : body.status === 'active' ? 'active' : null
     if (!status) return bad('Holat notöğri')
-    if (status === 'paused' && params.id === BIRTIZIM_COMPANY_ID) return bad("birtizim'ni töxtatib bölmaydi")
+    if (status === 'paused' && params.id === BIRTIZIM_COMPANY_ID) return bad("1tizim'ni töxtatib bölmaydi")
     const { error } = await db.from('companies').update({ status }).eq('id', params.id)
     if (error) return bad(error.message, 500)
     forgetCompanyStatus(params.id)

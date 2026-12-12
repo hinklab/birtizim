@@ -43,7 +43,7 @@ function createWindow() {
     height: 860,
     minWidth: 1000,
     minHeight: 640,
-    title: 'birtizim',
+    title: '1tizim',
     icon: ICON,
     backgroundColor: '#ffffff',
     autoHideMenuBar: true,

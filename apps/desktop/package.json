@@ -1,10 +1,10 @@
 {
   "name": "birtizim-desktop",
-  "productName": "birtizim",
+  "productName": "1tizim",
   "private": true,
   "version": "1.0.0",
   "description": "birtizim — Windows dasturi (Electron). Ichida jonli www.1tzm.com ochiladi.",
-  "author": "birtizim",
+  "author": "1tizim",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -13,8 +13,8 @@
   },
   "build": {
     "appId": "com.birtizim.app",
-    "productName": "birtizim",
-    "copyright": "birtizim",
+    "productName": "1tizim",
+    "copyright": "1tizim",
     "files": [
       "main.js",
       "preload.js",
@@ -36,8 +36,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "birtizim",
-      "uninstallDisplayName": "birtizim"
+      "shortcutName": "1tizim",
+      "uninstallDisplayName": "1tizim"
     },
     "publish": [
       {

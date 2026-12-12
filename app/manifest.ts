@@ -5,9 +5,9 @@ import type { MetadataRoute } from 'next'
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'birtizim',
-    short_name: 'birtizim',
-    description: 'birtizim — biznesni boshqarish tizimi',
+    name: '1tizim',
+    short_name: '1tizim',
+    description: '1tizim — biznesni boshqarish tizimi',
     lang: 'uz',
     start_url: '/',
     scope: '/',

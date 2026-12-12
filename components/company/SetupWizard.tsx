@@ -102,7 +102,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
       <header className="flex h-16 flex-shrink-0 items-center justify-between gap-4 border-b border-[#E4E4E2] bg-white px-5 dark:border-[#363433] sm:px-8">
         <div className="flex min-w-0 items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/birtizim-logo.svg" alt="birtizim" className="hub-logo h-7 w-auto" />
+          <img src="/brand/birtizim-logo.svg" alt="1tizim" className="hub-logo h-7 w-auto" />
           <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
         </div>
         <button type="button" onClick={() => void close()} className={cn('inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#373435] hover:bg-[#F5F5F4] dark:text-[#eceae8] dark:hover:bg-white/5', focusRing)}>

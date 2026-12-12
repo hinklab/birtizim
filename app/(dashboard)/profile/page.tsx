@@ -314,7 +314,7 @@ export default function ProfilePage() {
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Jasur Abdullayev"
+                  placeholder="Ism Familiya"
                   className={field}
                   required
                 />

@@ -14,11 +14,11 @@ const onest = Onest({
 });
 
 export const metadata: Metadata = {
-  title: "birtizim",
-  description: "birtizim — biznesni boshqarish tizimi",
-  applicationName: "birtizim",
+  title: "1tizim",
+  description: "1tizim — biznesni boshqarish tizimi",
+  applicationName: "1tizim",
   // iPhone'da "Uy ekraniga qo'shish" — app kabi ochiladi (brauzer satrisiz)
-  appleWebApp: { capable: true, title: "birtizim", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "1tizim", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
