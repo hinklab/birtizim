@@ -92,7 +92,7 @@ export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, o
 
       {open && (
         <div role="dialog" aria-label="Taxta filtrlari"
-          className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+          className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-4 shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-24 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[calc(100dvh-8rem)] max-sm:overflow-y-auto">
           {!enabled.length && <p className="text-sm text-slate-500">Hamma filtrlar öçirilgan. Pastda yoqing.</p>}
 
           {enabled.includes('deadline') && (
