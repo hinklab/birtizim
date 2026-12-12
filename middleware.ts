@@ -28,6 +28,8 @@ const PUBLIC_ROUTES = [
   '/api/push/dispatch',
   // Telefon push: chiqishda tokenni o'chirish (login sahifasi, kirmagan holatda) — ichida faqat token bo'yicha o'chiradi
   '/api/push/unregister',
+  // Moi zvonki: qo'ng'iroq tugadi — manzildagi kompaniya kaliti (moizvonki_hook) bilan; qo'ng'iroq Moi zvonki API'sidan qayta olinadi
+  '/api/telephony/moizvonki/hook',
 ]
 
 /**

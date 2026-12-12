@@ -12,7 +12,7 @@ import { hasFeature } from '@/lib/company/features'
 import { MoizvonkiCheck } from '@/components/company/MoizvonkiCheck'
 import { cn } from '@/lib/utils'
 
-type Kind = 'ingest' | 'ingest_uv' | 'manychat' | 'meta_verify'
+type Kind = 'ingest' | 'ingest_uv' | 'manychat' | 'meta_verify' | 'moizvonki_hook'
 
 const ROWS: { kind: Kind; title: string; about: string; path: string; header: string; method?: string; show: () => boolean }[] = [
   { kind: 'ingest', title: 'Lid köprigi', about: 'Instagram yoki Telegram botingiz yangi lidni şu manzilga yuboradi.', path: '/api/leads/ingest', header: 'Authorization: Bearer <kalit>', show: () => true },

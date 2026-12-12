@@ -20,6 +20,19 @@ export function MoizvonkiCheck() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [res, setRes] = useState<Result | null>(null)
+  const [act, setAct] = useState<'connect' | 'import' | null>(null)
+  const [note, setNote] = useState('')
+
+  async function post(action: 'connect' | 'import') {
+    setAct(action); setErr(''); setNote('')
+    try {
+      const r = await fetch('/api/telephony/moizvonki/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, days: 30 }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+      if (action === 'connect') { setNote('Ulandi: endi har qöng‘iroq tugaşi bilan saytga tuşadi.'); await run() }
+      else setNote(`Moi zvonki’da ${j.total} ta qöng‘iroq. Yangi qöşildi: ${j.added}, yozuv köçirildi: ${j.saved}${j.failed ? `, köçmadi: ${j.failed}` : ''}.${j.more ? ' Qolganlari bor — tugmani yana bosing.' : ''}`)
+    } catch (e: any) { setErr(e?.message || 'Bajarilmadi') } finally { setAct(null) }
+  }
 
   async function run() {
     setBusy(true); setErr('')
@@ -45,6 +58,18 @@ export function MoizvonkiCheck() {
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Tekşiriş
         </button>
       </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => void post('connect')} disabled={act !== null}
+          className="h-10 rounded-lg bg-[#373435] px-4 text-sm font-semibold text-white hover:bg-[#4a4748] disabled:opacity-50 inline-flex items-center gap-1.5">
+          {act === 'connect' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Saytga ulaş
+        </button>
+        <button type="button" onClick={() => void post('import')} disabled={act !== null}
+          className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-1.5">
+          {act === 'import' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Oxirgi 30 kun qöng‘iroqlarini olib keliş
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">«Saytga ulaş» — Moi zvonki qöng‘iroq tugaganini şu saytga xabar qiladi (boşqa tizimga ulangan bölsa, örnini şu sayt oladi).</p>
+      {note && <p role="status" className="mt-2 text-sm text-emerald-700">{note}</p>}
       {err && <p role="alert" className="mt-3 text-sm font-medium text-rose-700">{err}</p>}
       {res && (
         <div className="mt-4 space-y-4 text-sm" role="status">

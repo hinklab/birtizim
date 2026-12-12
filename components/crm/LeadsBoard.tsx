@@ -15,6 +15,7 @@ import { moduleReady, takePreload } from '@/lib/moduleTransition'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
+import { LeadCalls } from '@/components/crm/LeadCalls'
 import { applyLeadForm, leadForm, visibleFields } from '@/lib/crm/fields'
 import { hasFeature, manychatPage } from '@/lib/company/features'
 import { useCompanyConfig } from '@/lib/company/context'
@@ -1724,6 +1725,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
 
         {/* Öng: aloqa tarixi (mijoz yozganlari — yondagi Instagram panelida, L22) */}
         <div className="space-y-4 min-w-0">
+          <LeadCalls leadId={l.id} />
           <div>
             <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Aloqa tarixi</p>
             <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && await act({ action: 'note', note })) setNote('') }}>
