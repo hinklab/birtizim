@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { m } from 'motion/react'
 import { Loader2, Save, Building2, DollarSign, Calculator, Check, Printer, FileText, ArrowRight, User, Zap, AlertTriangle, BookOpen, Info, Tag, Map, Settings, Gauge, KeyRound, Timer, ShieldCheck } from 'lucide-react'
 import { KpiPanel } from '@/components/kpi/KpiPanel'
+import { hasFeature } from '@/lib/company/features'
 import { CrmControlPanel } from '@/components/crm/CrmControlPanel'
 import { ReasonsEditor } from '@/components/crm/ReasonsEditor'
 import { LeadFormEditor } from '@/components/crm/LeadFormEditor'
@@ -139,14 +140,16 @@ export default function SettingsPage() {
     }, 400)
   }
 
+  const booksOn = hasFeature('mes_books')
   const TABS = [
     { key: 'agency',   label: 'Kompaniya maʼlumotlari', icon: Building2 },
     // PIN kod — har kim o'zi uchun (rolidan qat'i nazar)
     { key: 'pin',      label: 'PIN kod', icon: KeyRound },
-    ...(isAdmin ? [{ key: 'kpi', label: 'KPI ballari', icon: Gauge }] as const : []),
-    ...(isAdmin ? [{ key: 'mapping', label: 'Mapping', icon: Map }] as const : []),
+    // KPI ballari (bosma va seh ishlari), sex xaritasi va Muddatlar (printer sonlari) — bosmaxonaniki (kitob qo'shimchasi)
+    ...(isAdmin && booksOn ? [{ key: 'kpi', label: 'KPI ballari', icon: Gauge }] as const : []),
+    ...(isAdmin && booksOn ? [{ key: 'mapping', label: 'Mapping', icon: Map }] as const : []),
     // Oxirida — mavjud tablarning tezkor raqamlari (1–4) o'zgarmasin
-    ...(canSeeLeadTime ? [{ key: 'leadtime', label: 'Muddatlar', icon: Timer }] as const : []),
+    ...(canSeeLeadTime && booksOn ? [{ key: 'leadtime', label: 'Muddatlar', icon: Timer }] as const : []),
     // CRM nazorati (jarima, ta'til) — faqat admin
     ...(isAdmin ? [{ key: 'crm', label: 'CRM nazorati', icon: ShieldCheck }] as const : []),
   ].filter((t) => {
@@ -213,12 +216,12 @@ export default function SettingsPage() {
 
       <m.div variants={sectionItem} className="mt-3">
         {/* Mapping */}
-        {activeTab === 'mapping' && isAdmin && <FactoryFloorMap />}
+        {activeTab === 'mapping' && isAdmin && booksOn && <FactoryFloorMap />}
 
         {/* KPI — faqat admin */}
-        {activeTab === 'kpi' && isAdmin && <KpiPanel />}
+        {activeTab === 'kpi' && isAdmin && booksOn && <KpiPanel />}
         {activeTab === 'pin' && <PinSettings />}
-        {activeTab === 'leadtime' && canSeeLeadTime && <LeadTimePanel />}
+        {activeTab === 'leadtime' && canSeeLeadTime && booksOn && <LeadTimePanel />}
         {activeTab === 'crm' && isAdmin && (
           <div className="space-y-6">
             <StagesEditor />

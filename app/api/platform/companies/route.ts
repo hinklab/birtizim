@@ -28,11 +28,11 @@ export async function GET() {
 
 /** Namuna kompaniyadan (birtizim) nusxalanadigan ma'lumotnomalar: lavozimlar, sabablar, KPI stavkalari, sozlamalar */
 const SKIP = new Set(['id', 'company_id', 'created_at', 'updated_at', 'updated_by'])
-async function cloneRows(table: string, to: string, keepId = false) {
+async function cloneRows(table: string, to: string, keepId = false, keep: (r: Record<string, unknown>) => boolean = () => true) {
   const db = systemClient()
   const { data, error } = await db.from(table).select('*').eq('company_id', BIRTIZIM_COMPANY_ID)
   if (error) throw new Error(`${table}: ${error.message}`)
-  const rows = ((data || []) as Record<string, unknown>[]).map((r) => {
+  const rows = ((data || []) as Record<string, unknown>[]).filter(keep).map((r) => {
     const out: Record<string, unknown> = { company_id: to }
     for (const [k, v] of Object.entries(r)) if (!SKIP.has(k) || (keepId && k === 'id')) out[k] = v
     return out
@@ -78,7 +78,10 @@ export async function POST(req: NextRequest) {
   try {
     const { error: ocErr } = await db.from('order_counters').insert({ company_id: companyId, next_number: 1 })
     if (ocErr) throw new Error(`order_counters: ${ocErr.message}`)
-    await cloneRows('employee_positions', companyId)
+    // Bosmaxona bo'lmagan kompaniyaga (kitob qo'shimchasi yo'q) "Peçatnik" lavozimi kerak emas.
+    // KPI stavkalari va printer sonlari baribir nusxalanadi: qo'shimcha keyin yoqilsa ishlasin (sozlamada ko'rinmaydi)
+    const books = config.features.includes('mes_books')
+    await cloneRows('employee_positions', companyId, false, (r) => books || r.access_role !== 'printer')
     await cloneRows('lead_reasons', companyId)
     await cloneRows('kpi_rates', companyId)
     await cloneRows('agency_settings', companyId, true)
