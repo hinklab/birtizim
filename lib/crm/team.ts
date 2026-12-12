@@ -67,21 +67,34 @@ export function addDays(day: string, n: number) {
   return new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 }
 
+/** Jamoa qatorlari a'zolari (Analitikadagi jamoa qatori, crm_settings 'sales_plan' → rows): qator id → xodimlar */
+export async function teamMembers(): Promise<Map<string, string[]>> {
+  const { data } = await serviceClient().from('crm_settings').select('value').eq('key', 'sales_plan').maybeSingle()
+  const rows = Array.isArray((data as any)?.value?.rows) ? (data as any).value.rows : []
+  return new Map(rows.filter((r: any) => r && !r.test && r.id).map((r: any) => [String(r.id), (Array.isArray(r.members) ? r.members : []).map(String)]))
+}
+
 /** Gaplashish daqiqalari: xodim → kun → daqiqa (javob berilgan qo'ng'iroqlar) */
 export async function talkMinutes(employeeIds: string[] | null, from: string, to: string) {
   const out = new Map<string, Map<string, number>>()
-  let q = serviceClient().from('calls').select('employee_id, started_at, duration')
+  let q = serviceClient().from('calls').select('employee_id, started_at, duration, team:raw->>team')
     .eq('answered', true).gte('started_at', dayStartIso(from)).lt('started_at', dayStartIso(addDays(to, 1))).limit(20000)
-  if (employeeIds) q = q.in('employee_id', employeeIds.length ? employeeIds : ['00000000-0000-0000-0000-000000000000'])
-  const { data, error } = await q
+  // Umumiy raqamdagi qo'ng'iroqlar (raw.team) ham olinadi — ular jamoaning HAR a'zosiga sanaladi (egasi qarori, 2026-12-12)
+  if (employeeIds) q = q.or(`employee_id.in.(${(employeeIds.length ? employeeIds : ['00000000-0000-0000-0000-000000000000']).join(',')}),raw->>team.not.is.null`)
+  const [{ data, error }, teams] = await Promise.all([q, teamMembers()])
   if (error) throw new Error(`calls: ${error.message}`)
+  const only = employeeIds ? new Set(employeeIds) : null
   const sec = new Map<string, Map<string, number>>()
-  for (const c of (data || []) as { employee_id: string | null; started_at: string; duration: number }[]) {
-    if (!c.employee_id) continue
+  for (const c of ((data || []) as unknown) as { employee_id: string | null; started_at: string; duration: number; team: string | null }[]) {
+    const who = c.team ? teams.get(c.team) || [] : c.employee_id ? [c.employee_id] : []
+    if (!who.length) continue
     const d = tashkentDateOf(Date.parse(c.started_at))
-    const m = sec.get(c.employee_id) || new Map<string, number>()
-    m.set(d, (m.get(d) || 0) + (c.duration || 0))
-    sec.set(c.employee_id, m)
+    for (const id of who) {
+      if (only && !only.has(id)) continue
+      const m = sec.get(id) || new Map<string, number>()
+      m.set(d, (m.get(d) || 0) + (c.duration || 0))
+      sec.set(id, m)
+    }
   }
   sec.forEach((m, emp) => out.set(emp, new Map(Array.from(m, ([d, s]) => [d, Math.round(s / 60)]))))
   return out

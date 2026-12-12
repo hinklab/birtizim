@@ -4,6 +4,7 @@ import { matchClient, normalizePhone } from '@/lib/crm/leads'
 import { presignPut } from '@/lib/storage/r2'
 import type { MzCall } from '@/lib/telephony/moizvonki'
 import { integrationConfig } from '@/lib/company/integrations'
+import { resolveLine } from '@/lib/telephony/lines'
 
 // Qo'ng'iroqlar (2026-12-12): Moi zvonki qo'ng'irog'i → `calls` jadvali (supabase/birtizim/09_calls.sql).
 // Yozuv Moi zvonki serverida 30 kun turadi — darhol Cloudflare R2'ga ko'chiriladi (calls/<kompaniya>/<oy>/<id>.<ext>).
@@ -61,7 +62,9 @@ export async function ingestMzCall(c: MzCall): Promise<IngestResult> {
   if (!id) {
     const [leadId, clientId, cfg] = await Promise.all([findLead(phone), phone ? matchClient({ phone, telegram: null }) : Promise.resolve(null), integrationConfig(companyId)])
     const user = c.user_account ? String(c.user_account).trim().toLowerCase() : ''
-    const employeeId = (user && cfg.moizvonki_users?.[user]) || null
+    // Kim gaplashdi: avval raqam bo'yicha (umumiy raqam — jamoa qatori yoki bitta xodim), bo'lmasa Moi zvonki hisobi bo'yicha
+    const ln = resolveLine(cfg.moizvonki_lines, c.src_number)
+    const employeeId = ln.team ? null : ln.employeeId || (user && cfg.moizvonki_users?.[user]) || null
     const { data, error } = await db.from('calls').insert({
       provider: 'moizvonki', ext_id: extId,
       direction: Number(c.direction) === 1 ? 'out' : 'in',
@@ -73,7 +76,7 @@ export async function ingestMzCall(c: MzCall): Promise<IngestResult> {
       answered: Number(c.answered) === 1,
       recording_status: c.recording ? 'pending' : 'none',
       lead_id: leadId, client_id: clientId, employee_id: employeeId,
-      raw: { ...c, recording: c.recording ? true : undefined },
+      raw: { ...c, recording: c.recording ? true : undefined, line: ln.line, team: ln.team },
     }).select('id').single()
     if (error) {
       // Parallel kelgan ikkinchi xabar — qator allaqachon bor

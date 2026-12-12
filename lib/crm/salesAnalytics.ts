@@ -155,7 +155,7 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     // Hozir ochiq lidlar: natijasiz, arxivda emas, "Bekor"/"Buyurtma berdi" emas
     db.from('leads').select('stage, request').neq('line', 'uv').is('result', null).is('archived_at', null).not('stage', 'in', '(won,lost)').limit(5000),
     db.from('lead_reasons').select('id, label'),
-    db.from('calls').select('employee_id').gte('started_at', from).lt('started_at', to).limit(20000),
+    db.from('calls').select('employee_id, team:raw->>team').gte('started_at', from).lt('started_at', to).limit(20000),
     getStageConfig(),
     syncCompanyFeatures(),
   ])
@@ -239,7 +239,12 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   const replyOf = (ls: LeadRow[]) => median(ls.filter((l) => l.first_contact_at)
     .map((l) => Math.max(0, Math.round((new Date(l.first_contact_at!).getTime() - new Date(l.created_at).getTime()) / 60_000))))
   const callsBy = new Map<string | null, number>()
-  for (const c of (callRes.data || []) as { employee_id: string | null }[]) callsBy.set(c.employee_id, (callsBy.get(c.employee_id) || 0) + 1)
+  // Umumiy raqamdagi qo'ng'iroq (raw.team) xodimga emas, jamoa qatoriga yoziladi (lib/telephony/lines.ts)
+  const teamCalls = new Map<string, number>()
+  for (const c of ((callRes.data || []) as unknown) as { employee_id: string | null; team: string | null }[]) {
+    if (c.team) teamCalls.set(c.team, (teamCalls.get(c.team) || 0) + 1)
+    else callsBy.set(c.employee_id, (callsBy.get(c.employee_id) || 0) + 1)
+  }
   const dayOf = (iso: string) => new Date(new Date(iso).getTime() + TZ).toISOString().slice(0, 10)
   const stat = (base: Pick<ManagerStat, 'id' | 'kind' | 'members' | 'name' | 'note'>, has: (empId: string | null) => boolean, planKey: string | null): ManagerStat => {
     const own = monthDeals.filter((d) => has(d.lead.assigned_to))
@@ -252,6 +257,7 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     }
     let calls = 0
     callsBy.forEach((n, emp) => { if (has(emp)) calls += n })
+    if (base.kind === 'group' && base.id) calls += teamCalls.get(base.id) || 0
     const dir = base.kind === 'group' ? monthDirect.filter((d) => has(d.manager)) : []
     for (const d of dir) byDay[d.day] = (byDay[d.day] || 0) + d.amount
     return {

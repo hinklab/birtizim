@@ -13,7 +13,7 @@
 
 import { serviceClient } from '@/lib/storage/access'
 import { alignToWork, crmWork, tashkentDateOf } from '@/lib/crm/obligations'
-import { addDays, dayStartIso, isWorkDay, todayTashkent, type KpiTargets } from '@/lib/crm/team'
+import { addDays, dayStartIso, isWorkDay, teamMembers, todayTashkent, type KpiTargets } from '@/lib/crm/team'
 
 export type KpiPeriod = 'today' | 'week' | 'month'
 export type OpKpi = {
@@ -74,7 +74,7 @@ export async function computeKpi(period: KpiPeriod, targets: KpiTargets): Promis
   const [{ data: leadRows, error }, { data: evRows }, { data: callRows }, { data: orderRows }, { data: stale }] = await Promise.all([
     db.from('leads').select('id, stage, result, assigned_to, created_at, first_contact_at, order_id').neq('line', 'uv').gte('created_at', fromIso).limit(5000),
     db.from('lead_events').select('lead_id, type, to_stage, actor_id, details').in('type', ['stage', 'won', 'call', 'note']).gte('created_at', fromIso).limit(20000),
-    db.from('calls').select('employee_id, lead_id, answered').gte('started_at', fromIso).limit(20000),
+    db.from('calls').select('employee_id, lead_id, answered, team:raw->>team').gte('started_at', fromIso).limit(20000),
     db.from('orders').select('id, manager_id, total_amount, status').gte('created_at', fromIso).limit(10000),
     // T2: 24 soatdan beri bog'lanilmagan ochiq lidlar (hozirgi holat)
     db.from('leads').select('id').neq('line', 'uv').is('archived_at', null).is('first_contact_at', null).in('stage', ['new', 'no_answer'])
@@ -93,8 +93,10 @@ export async function computeKpi(period: KpiPeriod, targets: KpiTargets): Promis
     if (e.to_stage === 'thinking') { thought.add(e.lead_id); talked.add(e.lead_id) }
     if (e.to_stage === 'in_progress' || e.to_stage === 'won' || e.type === 'won') { progressed.add(e.lead_id); talked.add(e.lead_id) }
   }
-  for (const c of (callRows || []) as { employee_id: string | null; lead_id: string | null; answered: boolean }[]) {
-    if (c.employee_id) acts.set(c.employee_id, (acts.get(c.employee_id) || 0) + 1)
+  const teams = await teamMembers()
+  for (const c of ((callRows || []) as unknown) as { employee_id: string | null; lead_id: string | null; answered: boolean; team: string | null }[]) {
+    // Umumiy raqamdagi qo'ng'iroq — jamoaning har a'zosining faolligiga
+    for (const id of c.team ? teams.get(c.team) || [] : c.employee_id ? [c.employee_id] : []) acts.set(id, (acts.get(id) || 0) + 1)
     if (c.answered && c.lead_id) talked.add(c.lead_id)
   }
   for (const l of leads) {

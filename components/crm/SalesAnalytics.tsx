@@ -600,7 +600,7 @@ function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, canEdit, onC
           <div className="flex-1 min-h-0 overflow-y-auto px-8 py-5">
             {tab === 'plan' && <DailyPlan row={row} data={data} />}
             {tab === 'talk' && <TalkDays row={row} data={data} />}
-            {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} />}
+            {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} team={row.kind === 'group' ? row.id : null} />}
             {tab === 'penalties' && (penalties.length === 0
               ? <p className="text-sm text-slate-500">Bu oyda jarima yöq.</p>
               : <ul className="-mx-8 divide-y divide-slate-100">{penalties.map((x) => <PenaltyItem key={x.id} p={x} admin={canEdit} mine={false} onChanged={onChanged} />)}</ul>)}

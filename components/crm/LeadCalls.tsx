@@ -12,7 +12,11 @@ import { cn } from '@/lib/utils'
 
 export type Call = {
   id: string; direction: 'in' | 'out'; phone: string | null; contact_name: string | null; started_at: string; duration: number; answered: boolean
-  recording_status: 'none' | 'pending' | 'saved' | 'failed'; employee: string | null; audio: string | null
+  recording_status: 'none' | 'pending' | 'saved' | 'failed'; audio: string | null
+  /** Kim gaplashdi: xodim, jamoa qatori (umumiy raqam) yoki Moi zvonki hisobi */
+  employee: string | null
+  /** Kompaniyaning qaysi raqamidan gaplashilgan */
+  line?: string | null
   lead_id?: string | null
 }
 
@@ -34,7 +38,7 @@ function useCalls(query: string) {
   return { calls, err }
 }
 
-function CallList({ calls, withContact }: { calls: Call[]; withContact?: boolean }) {
+export function CallList({ calls, withContact }: { calls: Call[]; withContact?: boolean }) {
   return (
     <ul className="space-y-3">
       {calls.map((c) => {
@@ -50,8 +54,16 @@ function CallList({ calls, withContact }: { calls: Call[]; withContact?: boolean
                 ? (who && (c.lead_id
                     ? <Link href={`/leads?lead=${c.lead_id}`} className="font-medium text-slate-800 underline underline-offset-2 truncate">{who}</Link>
                     : <span className="text-slate-600 truncate">{who}</span>))
-                : c.employee && <span className="text-slate-500 truncate">· {c.employee}</span>}
+                : null}
             </div>
+            {/* Kim gaplashdi va kompaniyaning qaysi raqamidan */}
+            {(c.employee || c.line) && (
+              <p className="mt-0.5 pl-6 text-xs text-slate-500">
+                {c.employee && <span className="font-medium text-slate-700">{c.employee}</span>}
+                {c.employee && c.line ? ' · ' : ''}
+                {c.line && <span className="tabular-nums">{c.line}</span>}
+              </p>
+            )}
             {c.audio
               ? <audio controls preload="none" src={c.audio} className="mt-1.5 h-9 w-full" />
               : c.recording_status === 'pending' ? <p className="mt-1 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
@@ -76,8 +88,9 @@ export function LeadCalls({ leadId }: { leadId: string }) {
 }
 
 /** Xodim (yoki jamoa qatori a'zolari) qöng‘iroqlari — Analitikadagi yon panel ichida. ids null — xodimga boğlanmaganlar */
-export function EmployeeCalls({ ids }: { ids: string[] | null }) {
-  const { calls, err } = useCalls(`employee=${ids ? ids.join(',') : 'none'}`)
+export function EmployeeCalls({ ids, team }: { ids: string[] | null; team?: string | null }) {
+  // team — jamoa qatori: a'zolarining o'z qöng‘iroqlari + umumiy raqamdagi qöng‘iroqlar
+  const { calls, err } = useCalls(`employee=${ids ? ids.join(',') : 'none'}${team ? `&team=${team}` : ''}`)
   if (ids && ids.length === 0) return <p className="text-sm text-slate-500">Bu qatorga hali xodim boğlanmagan — qöng‘iroqlar xodim qöşilgaç çiqadi.</p>
   return calls === null ? <p className="text-sm text-slate-500 inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />Yuklanmoqda…</p>
     : err ? <p role="alert" className="text-sm text-rose-700">Qöng‘iroqlar yuklanmadi.</p>

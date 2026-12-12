@@ -25,12 +25,39 @@ export function MoizvonkiCheck() {
   const [note, setNote] = useState('')
   const [map, setMap] = useState<Record<string, string>>({})
   const [staff, setStaff] = useState<{ id: string; full_name: string }[]>([])
+  // Umumiy raqamlar: kompaniya raqami → jamoa (bir necha xodim bitta raqamdan gaplashadi) yoki bitta xodim.
+  // Moi zvonki'da login bitta bo'lgani uchun qo'ng'iroq egasi raqam bo'yicha aniqlanadi (lib/telephony/lines.ts)
+  const [lines, setLines] = useState<Record<string, string>>({})
+  const [teams, setTeams] = useState<{ id: string; name: string }[]>([])
+  const [seenLines, setSeenLines] = useState<string[]>([])
+  const [newLine, setNewLine] = useState('')
+  const [newTarget, setNewTarget] = useState('')
+  const [lineBusy, setLineBusy] = useState(false)
 
+  // Raqamlar kalit kiritilmasdan ham sozlanadi — shuning uchun darhol yuklanadi (va tekshiruvdan keyin yangilanadi)
   useEffect(() => {
-    if (!res) return
     fetch('/api/telephony/moizvonki/connect', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (j) { setMap(j.map || {}); setStaff(j.staff || []) } }).catch(() => {})
+      .then((j) => { if (j) { setMap(j.map || {}); setStaff(j.staff || []); setLines(j.lines || {}); setTeams(j.teams || []); setSeenLines(j.seenLines || []) } }).catch(() => {})
   }, [res])
+
+  async function saveLine(number: string, target: string) {
+    setErr(''); setNote(''); setLineBusy(true)
+    try {
+      const r = await fetch('/api/telephony/moizvonki/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'line', number, target: target || null }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || 'Saqlanmadi')
+      setLines(j.lines || {})
+      if (j.moved) setNote(`Şu raqamdagi ${j.moved} ta qöng‘iroq qayta biriktirildi.`)
+      return true
+    } catch (e: any) { setErr(e?.message || 'Saqlanmadi'); return false } finally { setLineBusy(false) }
+  }
+  const fmtLine = (k: string) => (k.length === 9 ? `+998 ${k.slice(0, 2)} ${k.slice(2, 5)} ${k.slice(5, 7)} ${k.slice(7)}` : k)
+  const targetOptions = [
+    { value: '', label: '— biriktirilmagan —' },
+    ...teams.map((t) => ({ value: `row:${t.id}`, label: `Jamoa: ${t.name}` })),
+    ...staff.map((e) => ({ value: e.id, label: e.full_name })),
+  ]
+  const lineKeys = Array.from(new Set([...Object.keys(lines), ...seenLines])).sort()
 
   async function saveMap(user: string, employeeId: string) {
     setErr('')
@@ -48,11 +75,22 @@ export function MoizvonkiCheck() {
   async function post(action: 'connect' | 'import') {
     setAct(action); setErr(''); setNote('')
     try {
-      const r = await fetch('/api/telephony/moizvonki/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, days: 30 }) })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
-      if (action === 'connect') { setNote('Ulandi: endi har qöng‘iroq tugaşi bilan saytga tuşadi.'); await run() }
-      else setNote(`Moi zvonki’da ${j.total} ta qöng‘iroq. Yangi qöşildi: ${j.added}, yozuv köçirildi: ${j.saved}${j.failed ? `, köçmadi: ${j.failed}` : ''}.${j.more ? ' Qolganlari bor — tugmani yana bosing.' : ''}`)
+      const call = async () => {
+        const r = await fetch('/api/telephony/moizvonki/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, days: 30 }) })
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) throw new Error(j?.error || `Xato (${r.status})`)
+        return j
+      }
+      if (action === 'connect') { await call(); setNote('Ulandi: endi har qöng‘iroq tugaşi bilan saytga tuşadi.'); await run(); return }
+      // Yozuvlar 15 tadan ko'chiriladi (server vaqt chegarasi) — hammasi tugaguncha o'zi davom etadi
+      let added = 0, saved = 0, failed = 0, total = 0
+      for (let i = 0; i < 80; i++) {
+        const j = await call()
+        total = j.total; added += j.added; saved += j.saved; failed += j.failed
+        setNote(`Moi zvonki’da ${total} ta qöng‘iroq. Qöşildi: ${added}, yozuv köçirildi: ${saved}${failed ? `, köçmadi: ${failed}` : ''}${j.more ? ' — davom etmoqda…' : '.'}`)
+        // Hech narsa siljimasa (hammasi xato) — to'xtaymiz, aks holda cheksiz aylanadi
+        if (!j.more || (j.saved === 0 && j.added === 0)) break
+      }
     } catch (e: any) { setErr(e?.message || 'Bajarilmadi') } finally { setAct(null) }
   }
 
@@ -92,6 +130,30 @@ export function MoizvonkiCheck() {
       </div>
       <p className="mt-2 text-xs text-slate-500">«Saytga ulaş» — Moi zvonki qöng‘iroq tugaganini şu saytga xabar qiladi (boşqa tizimga ulangan bölsa, örnini şu sayt oladi).</p>
       {note && <p role="status" className="mt-2 text-sm text-emerald-700">{note}</p>}
+
+      {/* Umumiy raqamlar — kalit kiritilmasdan ham sozlanadi */}
+      <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
+        <p className="font-semibold text-slate-900">Raqamlar: kim gaplaşadi</p>
+        <p className="mt-0.5 text-slate-500">Moi zvonki’da login bitta, şuning uçun qöng‘iroq kimniki ekani raqam böyiça aniqlanadi. Bir raqamdan bir neça xodim gaplaşsa — jamoani tanlang: qöng‘iroq jamoaning har a'zosiga sanaladi.</p>
+        <ul className="mt-3 space-y-2">
+          {lineKeys.map((k) => (
+            <li key={k} className="flex flex-wrap items-center gap-2">
+              <span className="w-44 shrink-0 font-medium tabular-nums text-slate-800">{fmtLine(k)}</span>
+              <SelectMenu value={lines[k] || ''} onChange={(v) => void saveLine(k, v)} ariaLabel={`${fmtLine(k)} — kimniki`} className="h-9 w-64" options={targetOptions} />
+            </li>
+          ))}
+          <li className="flex flex-wrap items-center gap-2">
+            <input value={newLine} onChange={(e) => setNewLine(e.target.value)} inputMode="tel" placeholder="77 010 66 00" aria-label="Yangi raqam"
+              className="h-9 w-44 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums text-slate-900 placeholder:text-slate-400" />
+            <SelectMenu value={newTarget} onChange={setNewTarget} ariaLabel="Yangi raqam — kimniki" className="h-9 w-64" options={targetOptions} />
+            <button type="button" disabled={lineBusy || !newTarget || newLine.replace(/\D/g, '').length < 9}
+              onClick={async () => { if (await saveLine(newLine, newTarget)) { setNewLine(''); setNewTarget('') } }}
+              className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-1.5">
+              {lineBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Raqam qöşiş
+            </button>
+          </li>
+        </ul>
+      </div>
       {err && <p role="alert" className="mt-3 text-sm font-medium text-rose-700">{err}</p>}
       {res && (
         <div className="mt-4 space-y-4 text-sm" role="status">

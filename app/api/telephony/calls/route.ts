@@ -3,6 +3,8 @@ import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { canUseLeads, seesAllLeads } from '@/lib/crm/leads'
 import { supervisorAccess } from '@/lib/crm/team'
 import { presignInlineStable } from '@/lib/storage/r2'
+import { formatLine, lineKey, TEAM_PREFIX } from '@/lib/telephony/lines'
+import { loadSalesPlan } from '@/lib/crm/salesAnalytics'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,12 +14,15 @@ export const dynamic = 'force-dynamic'
  * Admin hammasini ko'radi, menejer — faqat o'ziga biriktirilgan lidnikini.
  * GET ?employee=<id|none> — xodimning oxirgi 50 qo'ng'iroqi (Analitika, faqat admin).
  */
-const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee:employees(full_name)'
+// line — kompaniya raqami (qaysi telefondan gaplashilgan), team — umumiy raqam bo'lsa jamoa qatori (lib/telephony/lines.ts)
+const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team'
 
-function shape({ recording_key, ...c }: any) {
+function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
   return {
     ...c,
-    employee: c.employee?.full_name || c.provider_user || null,
+    // Kim gaplashdi: jamoa qatori (umumiy raqam), xodim, bo'lmasa Moi zvonki hisobi
+    employee: (c.team && teams?.get(c.team)) || c.employee?.full_name || c.provider_user || null,
+    line: c.line ? formatLine(c.line) : null,
     audio: c.recording_status === 'saved' && recording_key
       ? presignInlineStable(recording_key, `qongiroq-${String(c.started_at).slice(0, 10)}.${String(recording_key).split('.').pop()}`, 6).url
       : null,
@@ -31,6 +36,42 @@ export async function GET(req: NextRequest) {
   const db = serviceClient()
   const sp = req.nextUrl.searchParams
 
+  const teams = new Map((await loadSalesPlan()).rows.map((r) => [r.id, r.name]))
+
+  // Qo'ng'iroqlar sahifasi (admin va rahbar): hamma qo'ng'iroq, eng yangisi tepada. Filtrlar: who=<xodim id | row:<jamoa> | none>,
+  // line=<raqam>, rec=1 (faqat yozuvi bor), q=<mijoz raqami yoki ismi>, before=<ISO> (keyingi sahifa)
+  if (sp.get('all') === '1') {
+    if (!(await supervisorAccess(actor))) return NextResponse.json({ error: 'Faqat admin yoki rahbar' }, { status: 403 })
+    let q = db.from('calls').select(`${SELECT}, lead_id`)
+    const who = sp.get('who') || ''
+    if (who === 'none') q = q.is('employee_id', null).is('raw->>team', null)
+    else if (who.startsWith(TEAM_PREFIX)) q = q.eq('raw->>team', who.slice(TEAM_PREFIX.length))
+    else if (UUID_RE.test(who)) q = q.eq('employee_id', who)
+    const line = lineKey(sp.get('line'))
+    if (line) q = q.eq('raw->>line', line)
+    if (sp.get('rec') === '1') q = q.eq('recording_status', 'saved')
+    const text = (sp.get('q') || '').replace(/[,()%*\\]/g, ' ').trim().slice(0, 40)
+    if (text) {
+      const d = text.replace(/\D/g, '')
+      q = d.length >= 3 ? q.ilike('phone', `%${d}%`) : q.ilike('contact_name', `%${text}%`)
+    }
+    const before = sp.get('before')
+    if (before && !Number.isNaN(Date.parse(before))) q = q.lt('started_at', new Date(before).toISOString())
+    const { data, error } = await q.order('started_at', { ascending: false }).limit(101)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const rows = (data || []) as any[]
+    const [{ data: staff }, { data: seen }] = await Promise.all([
+      db.from('employees').select('id, full_name').eq('is_active', true).in('role', ['manager', 'admin', 'uv']).order('full_name'),
+      db.from('calls').select('line:raw->>line').order('started_at', { ascending: false }).limit(500),
+    ])
+    return NextResponse.json({
+      calls: rows.slice(0, 100).map((c) => shape(c, teams)), more: rows.length > 100,
+      staff: ((staff || []) as { id: string; full_name: string }[]).map((s) => ({ id: s.id, name: s.full_name })),
+      teams: Array.from(teams, ([id, name]) => ({ id, name })),
+      lines: Array.from(new Set((((seen || []) as unknown) as { line: string | null }[]).map((x) => x.line).filter(Boolean) as string[])).map((k) => ({ key: k, label: formatLine(k) })),
+    })
+  }
+
   // Analitika → xodim ustiga bosilganda: uning oxirgi qo'ng'iroqlari (faqat admin). employee=none — xodimga bog'lanmaganlar
   const emp = sp.get('employee')
   if (emp) {
@@ -39,10 +80,14 @@ export async function GET(req: NextRequest) {
     const ids = emp === 'none' ? [] : emp.split(',').slice(0, 20)
     if (emp !== 'none' && (!ids.length || !ids.every((x) => UUID_RE.test(x)))) return NextResponse.json({ error: 'xodim notöğri' }, { status: 400 })
     let q = db.from('calls').select(`${SELECT}, lead_id, lead:leads(id, phone, contact_raw, instagram, telegram)`)
-    q = emp === 'none' ? q.is('employee_id', null) : q.in('employee_id', ids)
+    // Jamoa qatori (team=<qator id>): a'zolarining o'z qo'ng'iroqlari + umumiy raqamdagi qo'ng'iroqlar
+    const team = (sp.get('team') || '').replace(/[^a-z0-9-]/g, '').slice(0, 32)
+    q = emp === 'none' ? q.is('employee_id', null).is('raw->>team', null)
+      : team ? q.or(`employee_id.in.(${ids.join(',')}),raw->>team.eq.${team}`)
+      : q.in('employee_id', ids)
     const { data, error } = await q.order('started_at', { ascending: false }).limit(50)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    return NextResponse.json({ calls: ((data || []) as any[]).map(shape) })
+    return NextResponse.json({ calls: ((data || []) as any[]).map((c) => shape(c, teams)) })
   }
 
   const leadId = sp.get('lead') || ''
@@ -56,5 +101,5 @@ export async function GET(req: NextRequest) {
   q = phone ? q.or(`lead_id.eq.${leadId},phone.eq.${phone}`) : q.eq('lead_id', leadId)
   const { data, error } = await q.order('started_at', { ascending: false }).limit(50)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ calls: ((data || []) as any[]).map(shape) })
+  return NextResponse.json({ calls: ((data || []) as any[]).map((c) => shape(c, teams)) })
 }

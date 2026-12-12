@@ -3,6 +3,8 @@ import { getFileActor, requestCompanyId, serviceClient } from '@/lib/storage/acc
 import { forgetIntegrationConfig, newIntegrationKey, type IntegrationConfig } from '@/lib/company/integrations'
 import { moizvonkiCreds, mzCall, mzListCalls } from '@/lib/telephony/moizvonki'
 import { ingestMzCall } from '@/lib/telephony/calls'
+import { lineKey, resolveLine, TEAM_PREFIX } from '@/lib/telephony/lines'
+import { loadSalesPlan } from '@/lib/crm/salesAnalytics'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -20,11 +22,19 @@ export async function GET() {
   const actor = await getFileActor()
   if (!actor || String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
   const db = serviceClient()
-  const [cfg, staff] = await Promise.all([
+  const [cfg, staff, plan, seen] = await Promise.all([
     db.from('crm_settings').select('value').eq('key', 'integrations').maybeSingle(),
     db.from('employees').select('id, full_name').eq('is_active', true).order('full_name'),
+    loadSalesPlan(),
+    // Qo'ng'iroqlarda uchragan raqamlar (oxirgi 500 ta qo'ng'iroqdan) — sozlashda tanlash uchun
+    db.from('calls').select('line:raw->>line').order('started_at', { ascending: false }).limit(500),
   ])
-  return NextResponse.json({ map: ((cfg.data as any)?.value?.moizvonki_users) || {}, staff: staff.data || [] })
+  const lines = ((cfg.data as any)?.value?.moizvonki_lines) || {}
+  const seenLines = Array.from(new Set((((seen.data || []) as unknown) as { line: string | null }[]).map((r) => r.line).filter(Boolean) as string[]))
+  return NextResponse.json({
+    map: ((cfg.data as any)?.value?.moizvonki_users) || {}, staff: staff.data || [],
+    lines, seenLines, teams: plan.rows.map((r) => ({ id: r.id, name: r.test ? `${r.name} (sinov)` : r.name })),
+  })
 }
 
 export async function POST(req: NextRequest) {
@@ -32,6 +42,44 @@ export async function POST(req: NextRequest) {
   if (!actor || String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
   const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
   const body = await req.json().catch(() => null)
+
+  //  { action: 'line', number, target: 'row:<jamoa qatori>' | <xodim id> | null } — umumiy raqam kimniki (lib/telephony/lines.ts).
+  //  Kalit kiritilmasdan ham sozlanadi; shu raqamdagi eski qo'ng'iroqlar ham qayta biriktiriladi
+  if (body?.action === 'line') {
+    const line = lineKey(body.number)
+    if (!line || line.length !== 9) return bad("Raqamni töliq yozing (masalan 77 010 66 00)")
+    const target = body.target ? String(body.target) : null
+    const db = serviceClient()
+    if (target) {
+      if (target.startsWith(TEAM_PREFIX)) {
+        const plan = await loadSalesPlan()
+        if (!plan.rows.some((r) => r.id === target.slice(TEAM_PREFIX.length))) return bad('Jamoa topilmadi')
+      } else {
+        const { data: e } = await db.from('employees').select('id').eq('id', target).maybeSingle()
+        if (!e) return bad('Xodim topilmadi')
+      }
+    }
+    const { data } = await db.from('crm_settings').select('value').eq('key', 'integrations').maybeSingle()
+    const c = ((data as { value?: IntegrationConfig } | null)?.value) || {}
+    const lines = { ...(c.moizvonki_lines || {}) }
+    if (target) lines[line] = target; else delete lines[line]
+    c.moizvonki_lines = lines
+    const { error } = await db.from('crm_settings').upsert({ key: 'integrations', value: c, updated_at: new Date().toISOString(), updated_by: actor.employeeId })
+    if (error) return bad(error.message, 500)
+    const cid = requestCompanyId()
+    if (cid) forgetIntegrationConfig(cid)
+    // Shu raqamdagi mavjud qo'ng'iroqlar: jamoa yoki xodim qayta yoziladi (raw.team — jsonb ichida, shuning uchun bittalab)
+    const { data: rows } = await db.from('calls').select('id, raw, provider_user').eq('raw->>line', line).limit(5000)
+    const r = resolveLine(lines, line)
+    let moved = 0
+    for (const row of (rows || []) as { id: string; raw: any; provider_user: string | null }[]) {
+      const emp = r.team ? null : r.employeeId || (row.provider_user && c.moizvonki_users?.[row.provider_user]) || null
+      const { error: ue } = await db.from('calls').update({ employee_id: emp, raw: { ...(row.raw || {}), team: r.team } }).eq('id', row.id)
+      if (!ue) moved++
+    }
+    return NextResponse.json({ ok: true, lines, moved })
+  }
+
   const cr = await moizvonkiCreds()
   if (!cr) return bad('Moi zvonki manzili, email va API kaliti qöyilmagan')
 
@@ -55,7 +103,8 @@ export async function POST(req: NextRequest) {
       if (error) return bad(error.message, 500)
       const id = requestCompanyId()
       if (id) forgetIntegrationConfig(id)
-      await db.from('calls').update({ employee_id: emp }).eq('provider_user', user)
+      // Umumiy raqamga (jamoaga) yozilgan qo'ng'iroqlar jamoada qoladi
+      await db.from('calls').update({ employee_id: emp }).eq('provider_user', user).is('raw->>team', null)
       return NextResponse.json({ ok: true, map })
     }
 

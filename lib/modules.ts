@@ -16,6 +16,7 @@ import {
   BarChart3,
   LineChart,
   Headset,
+  AudioLines,
   ClipboardList,
   ShieldCheck,
   Warehouse,
@@ -94,6 +95,8 @@ export const NAV_ITEMS: NavItem[] = [
   // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
   // Analitika — savdo paneli: oylik reja, bitimlar, voronka, menejerlar reytingi (faqat admin, 2026-12-12)
+  // Qo'ng'iroqlar — Moi zvonki yozuvlari: kim, qaysi raqamdan, kim bilan gaplashgan (admin va call center rahbari, 2026-12-12)
+  { module: 'crm', label: 'Qöng‘iroqlar', href: '/leads/qongiroqlar', icon: AudioLines, roles: ['admin', 'cc_supervisor'] },
   { module: 'crm', label: 'Analitika', href: '/leads/analitika', icon: LineChart, roles: ['admin', 'cc_supervisor'] },
   // Rahbar paneli — call center: hozirgi holat, operatorlar, amallar (admin; rahbar-menejerga — Lidlar sahifasidagi tugma)
   { module: 'crm', label: 'Rahbar paneli', href: '/leads/rahbar', icon: Headset, roles: ['admin'] },

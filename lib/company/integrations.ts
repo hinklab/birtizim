@@ -46,6 +46,8 @@ export type IntegrationConfig = IntegrationKeys & {
   moizvonki_api_key?: string
   /** Moi zvonki xodimi (email) → saytdagi xodim id'si (Sozlamalar → Moi zvonki → «Kim gaplashadi») */
   moizvonki_users?: Record<string, string>
+  /** Umumiy raqamlar: raqam kaliti (oxirgi 9 raqam) → 'row:<jamoa qatori>' yoki xodim id (lib/telephony/lines.ts) */
+  moizvonki_lines?: Record<string, string>
 }
 
 /** Kompaniyaning hozir ishlaydigan xizmatlari (o'z sozlamasi, bo'lmasa — standart kompaniyada eski Vercel o'zgaruvchilari) */
