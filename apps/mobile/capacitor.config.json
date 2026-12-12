@@ -1,0 +1,31 @@
+{
+  "appId": "com.birtizim.app",
+  "appName": "birtizim",
+  "webDir": "www",
+  "appendUserAgent": "birtizim-app",
+  "backgroundColor": "#ffffff",
+  "server": {
+    "url": "https://www.1tzm.com",
+    "allowNavigation": ["1tzm.com", "www.1tzm.com"],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "always",
+    "scheme": "birtizim"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#ffffff",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_INSIDE"
+    }
+  }
+}

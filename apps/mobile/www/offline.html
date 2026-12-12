@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>birtizim — internet yo'q</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #ffffff; color: #373435;
+      padding: 24px;
+    }
+    main { max-width: 320px; text-align: center; }
+    h1 { font-size: 20px; margin: 20px 0 8px; }
+    p { font-size: 15px; line-height: 1.5; color: #6b6869; margin: 0 0 24px; }
+    button {
+      height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: #373435; color: #fff;
+      font-size: 16px; font-weight: 600; cursor: pointer;
+    }
+    button:active { background: #4a4748; }
+    button:focus-visible { outline: 2px solid #94a3b8; outline-offset: 2px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1f1d1e; color: #f2f1f1; }
+      p { color: #a8a5a6; }
+      button { background: #f2f1f1; color: #373435; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 8.8a15 15 0 0 1 20 0" /><path d="M5 12.5a10 10 0 0 1 14 0" /><path d="M8.5 16.1a5 5 0 0 1 7 0" />
+      <line x1="12" y1="20" x2="12.01" y2="20" /><line x1="3" y1="3" x2="21" y2="21" />
+    </svg>
+    <h1>Internet yo'q</h1>
+    <p>birtizim'ga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.</p>
+    <button type="button" onclick="location.href='https://www.1tzm.com'">Qayta urinish</button>
+  </main>
+  <script>
+    // Internet qaytsa — o'zi qayta ochiladi
+    addEventListener('online', function () { location.href = 'https://www.1tzm.com' })
+  </script>
+</body>
+</html>
