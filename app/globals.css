@@ -792,6 +792,10 @@ html.dark input:is([type="checkbox"], [type="radio"]):not(.tech-card *) { accent
   /* Telefonda sahifa hech qaçon yonga surilmaydi va kiçraymaydi: sığmagan narsa sahifani kengaytirmaydi (2026-12-12).
      İçki aylanadigan qutilar (jadval, taxta) o'z içida suriladi */
   .pf-content { overflow-x: clip; }
+  /* .pf-content dan qoçgan narsa (o'rni .pf-shell bo'yiça hisoblanadigan absolute element) ham sahifani kengaytirmasin:
+     sahifaning özi yonga surilmaydi, gamburger va sarlavha çapdan kesilmaydi (12-dek) */
+  html { overflow-x: hidden; }
+  body { overflow-x: clip; }
   .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) { padding-top: 1rem; }
   .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) > :first-child { padding-top: 0 !important; }
   .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) > :first-child > :first-child > :first-child {
