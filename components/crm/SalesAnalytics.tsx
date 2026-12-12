@@ -304,21 +304,21 @@ function History({ data }: { data: SalesAnalyticsData }) {
           {ticks.map((t) => (
             <div key={t} className="absolute inset-x-0 border-t border-slate-100" style={{ bottom: `${(t / scale) * 100}%` }} aria-hidden="true" />
           ))}
-          <div className="absolute inset-0 flex items-end justify-around gap-2">
+          <div className="absolute inset-0 flex items-end">
             {data.history.map((h) => {
               const t = h.plan > 0 ? tone(pct(h.fact, h.plan)) : null
               return (
-                <div key={h.month} className="flex items-end gap-1 h-full" title={`${monthName(h.month)}: reja ${mln(h.plan)}, fakt ${mln(h.fact)} mln söm`}>
-                  <div className="w-3 sm:w-5 rounded-t bg-slate-200" style={{ height: `${(h.plan / scale) * 100}%` }} />
-                  <div className={cn('w-3 sm:w-5 rounded-t', t === 'good' ? 'bg-emerald-500' : 'bg-amber-400')} style={{ height: `${(h.fact / scale) * 100}%` }} />
+                <div key={h.month} className="flex-1 min-w-0 flex items-end justify-center gap-[3px] h-full" title={`${monthName(h.month)}: reja ${mln(h.plan)}, fakt ${mln(h.fact)} mln söm`}>
+                  <div className="w-[30%] max-w-5 rounded-t bg-slate-200" style={{ height: `${(h.plan / scale) * 100}%` }} />
+                  <div className={cn('w-[30%] max-w-5 rounded-t', t === 'good' ? 'bg-emerald-500' : 'bg-amber-400')} style={{ height: `${(h.fact / scale) * 100}%` }} />
                 </div>
               )
             })}
           </div>
         </div>
         <span />
-        <div className="mt-1.5 flex justify-around text-xs text-slate-500">
-          {data.history.map((h) => <span key={h.month}>{SHORT[Number(h.month.slice(5)) - 1]}</span>)}
+        <div className="mt-1.5 flex text-xs text-slate-500">
+          {data.history.map((h) => <span key={h.month} className="flex-1 min-w-0 text-center">{SHORT[Number(h.month.slice(5)) - 1]}</span>)}
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">

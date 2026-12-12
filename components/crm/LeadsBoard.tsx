@@ -27,7 +27,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { createPortal } from 'react-dom'
 import { RequestForm } from '@/components/design/RequestForm'
 import { ChatPanel, chOf, type ChannelSpec, type ChatChannel, type ChatMsg } from '@/components/crm/ChatPanel'
-import { SplitWindow, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
+import { SplitWindow, SPLIT_HEAD_H, useSplitClose, useWide } from '@/components/crm/SplitWindow'
+import { MobileLeadShell } from '@/components/crm/MobileLeadSections'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { DndContext, DragOverlay, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
@@ -37,7 +38,7 @@ import { showToast, showUndoToast } from '@/components/ui/undo-toast'
 import { formatDayTime, formatNumber } from '@/lib/utils/format'
 import {
   AlertTriangle, Archive, CalendarClock, Loader2, MoreVertical, Phone, Plus, RefreshCw,
-  Search, UserRound, X, ChevronDown, Download, Upload, SlidersHorizontal, Users, } from 'lucide-react'
+  Search, UserRound, X, ChevronDown, Download, Upload, SlidersHorizontal, Users, MessagesSquare, ClipboardList, History, } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -1549,6 +1550,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   const [events, setEvents] = useState<LeadEvent[] | null>(null)
   // Yopiliş — avval siljib ketiş harakati, keyin oyna yopiladi; harakatni kamaytirish yoqilgan bo'lsa — darhol
   const { closing, close } = useSplitClose(onClose)
+  const wide = useWide()
   const [note, setNote] = useState('')
   // Kontakt tahriri (L7): telefon, Instagram username (egasi: ism örniga), Telegram
   const contactInit = { phone: l.phone || '', instagram: l.instagram || '', telegram: l.telegram || '' }
@@ -1597,17 +1599,13 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   const EVENT_LABEL: Record<string, string> = { created: 'Lid tuşdi', repeat: 'Qayta yozdi', call: 'Aloqa', note: 'Izoh', stage: 'Bosqiç', assign: 'Biriktirildi', order_link: 'Buyurtmaga boğlandi', won: 'Sotuv yopildi', reminder: 'Eslatma', violation: 'Qoidabuzarlik', penalty_cancel: 'Jarima bekor qilindi' }
   const st = COLUMN_STYLE[l.stage]
 
-  return (
-    <DialogShell width="max-w-3xl" onClose={close} closing={closing} title={leadTitle(l)} side={<LeadChat lead={l} onSent={onChanged} />}
-      subtitle={(
+  const subtitle = (
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={cn('inline-flex items-center gap-1.5 font-bold', st.head)}><span className={cn('w-2.5 h-2.5 rounded-full', st.dot)} aria-hidden="true" />{stageLabelOfLead(l)}</span>
           <span>{l.source}, {stamp(l.created_at)}</span>
         </span>
-      )}>
-      <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
-        {/* Çap: kontakt, buyurtma, sörov */}
-        <div className="space-y-4 min-w-0">
+  )
+  const contactRow = (
           <div className="flex flex-wrap gap-2">
             {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-11 px-5 inline-flex items-center gap-2 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold"><Phone className="w-5 h-5" />Qönğiroq qiliş</a>}
             {/* "Nusxalaş" örniga — Instagram (egasi, 2026-11-28). Username yöq bo'lsa — kulrang, Kontakt'da kiritiladi */}
@@ -1616,7 +1614,10 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
               : <button type="button" disabled title={hasFeature('crm_manychat') ? "Instagram username ham, ManyChat suhbati ham yo'q — pastda Kontakt'da username yozing" : "Instagram username yo'q — pastda Kontakt'da yozing"} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-slate-400 cursor-not-allowed')}><InstagramLogo className="w-5 h-5 opacity-50" />Instagram</button>}
             {a.tg && <a href={a.tg} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'telegram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-sky-700')}><TelegramLogo className="w-5 h-5" />Telegram</a>}
           </div>
-          {awaiting && !l.archived_at && <OutcomeRow big lead={l} onMove={(_, to) => onMove(to)} onDismiss={() => onDismissAwait(l.id, false)} />}
+  )
+  const outcome = awaiting && !l.archived_at ? <OutcomeRow big lead={l} onMove={(_, to) => onMove(to)} onDismiss={() => onDismissAwait(l.id, false)} /> : null
+  const leadPart = (
+    <>
           {/* Majburiyat (nazorat): nima va qaçongaça qilinişi kerak — ish vaqti bo'yiça */}
           {obls.length > 0 && (
             <div className="rounded-lg border border-slate-200 p-4">
@@ -1728,10 +1729,10 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
               <button type="button" disabled={saving || !reqDirty} onClick={() => void act({ action: 'update', request: req })} className={cn(btnPrimary, 'h-9 px-3 text-xs')}>Saqlaş</button>
             </div>
           </fieldset>
-        </div>
-
-        {/* Öng: aloqa tarixi (mijoz yozganlari — yondagi Instagram panelida, L22) */}
-        <div className="space-y-4 min-w-0">
+    </>
+  )
+  const historyPart = (
+    <>
           <LeadCalls leadId={l.id} />
           <div>
             <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Aloqa tarixi</p>
@@ -1780,6 +1781,35 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
               </ol>
             )}
           </div>
+    </>
+  )
+  const chat = <LeadChat lead={l} onSent={onChanged} />
+  // Telefon: 3 ta katta bölim (egasi, 2026-12-12) — components/crm/MobileLeadSections.tsx
+  if (!wide) {
+    const lastMsg = l.messages?.length ? l.messages[l.messages.length - 1]?.text : l.first_message
+    return (
+      <MobileLeadShell title={leadTitle(l)} subtitle={subtitle} onClose={onClose}
+        top={contactRow || outcome ? <div className="space-y-3">{contactRow}{outcome}</div> : null}
+        sections={[
+          { id: 'chat', label: 'Yozişma', icon: MessagesSquare, fill: true, hint: lastMsg ? `«${lastMsg}»` : 'Mijoz bilan suhbat', content: chat },
+          { id: 'lead', label: 'Lid', icon: ClipboardList, hint: obls.length ? `Majburiyat: ${obls.length} ta · kontakt, vazifalar, bosqiç` : 'Kontakt, vazifalar, bosqiç, sörov', content: <div className="space-y-4">{leadPart}</div> },
+          { id: 'history', label: 'Tarix', icon: History, hint: events?.length ? `${events.length} ta yozuv · qönğiroqlar, izohlar` : 'Qönğiroqlar va izohlar', content: <div className="space-y-4">{historyPart}</div> },
+        ]} />
+    )
+  }
+
+  return (
+    <DialogShell width="max-w-3xl" onClose={close} closing={closing} title={leadTitle(l)} side={chat} subtitle={subtitle}>
+      <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
+        {/* Çap: kontakt, buyurtma, sörov */}
+        <div className="space-y-4 min-w-0">
+          {contactRow}
+          {outcome}
+          {leadPart}
+        </div>
+        {/* Öng: aloqa tarixi (mijoz yozganlari — yondagi Instagram panelida, L22) */}
+        <div className="space-y-4 min-w-0">
+          {historyPart}
         </div>
       </div>
     </DialogShell>
