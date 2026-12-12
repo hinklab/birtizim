@@ -1,4 +1,4 @@
--- Kunlik gaplashish va sabab (2026-12-12). Faqat QO'SHADI — mavjud jadvallar o'zgarmaydi.
+-- Kunlik gaplashish va sabab (2026-12-12). Faqat QO'SHADI — mavjud jadvallar o'zgarmaydi. Jonli bazaga qo'yildi: 2026-12-12.
 --
 -- Har menejer kuniga 1,5 soat (sozlamada o'zgaradi) mijoz bilan gaplashishi kerak — vaqt Moi zvonki
 -- qo'ng'iroqlaridan (calls.duration) hisoblanadi. Yetmagan kuni menejer sabab yozadi ("Bugun bajara olmadim"):
