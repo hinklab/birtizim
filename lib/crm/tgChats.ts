@@ -9,7 +9,10 @@ import { loadChatReads, type ChatReads } from '@/lib/crm/chatReads'
 // chatning «Lidlar» bo'limida turadi; qolganlari shu yerda ikki turga bo'linadi:
 //   'client' — bazadagi mijozga mos keldi: kontakt nomi mijoz ID'si bilan boshlanadi ("#NosirjonEMU0285 …") yoki
 //              Telegram username mijoz kartasidagi bilan bir xil. Kimniki: mijozning mas'ul menejeri, yozilmagan
-//              bo'lsa — oxirgi buyurtmasini yozgan menejer. Menejer faqat o'zinikini ko'radi.
+//              bo'lsa — oxirgi buyurtmasini yozgan menejer. Menejer o'zinikini ko'radi.
+//              Mas'uli yo'q (biriktirilmagan) mijozlar BO'LINMAYDI (egasi, 2026-12-12): ular eski mijozlar bilan
+//              ishlaydigan jamoaning hammasiga birga ko'rinadi — Analitikadagi jamoa qatori a'zolari
+//              (crm_settings 'sales_plan' → rows, masalan «Alisher/Hafizullo»).
 //   'other'  — hech kimga mos kelmadi (yangi odam, shaxsiy yozishma) — faqat admin va call center rahbariga.
 // «Javob kutyapti» — oxirgi xabar mijozdan va u so'nggi 7 kunda yozilgan (o'qildi belgisi hali yo'q — 3-bosqich).
 
@@ -32,7 +35,12 @@ const handleOf = (v: unknown) => String(v || '').trim().replace(/^https?:\/\/t\.
 const firstToken = (v: unknown) => String(v || '').trim().split(/\s+/)[0].toLowerCase()
 
 type ClientRow = { id: string; client_code: string | null; first_name: string | null; last_name: string | null; company_name: string | null; telegram_username: string | null; assigned_manager_id: string | null }
-type Dir = { byHandle: Map<string, ClientRow>; byCode: Map<string, ClientRow>; lastManager: Map<string, string>; names: Map<string, string>; until: number }
+type Dir = {
+  byHandle: Map<string, ClientRow>; byCode: Map<string, ClientRow>; lastManager: Map<string, string>; names: Map<string, string>
+  /** Eski mijozlar jamoasi: biriktirilmagan mijoz suhbatlari shularning hammasiga ko'rinadi */
+  team: Set<string>
+  until: number
+}
 // Mijozlar va «kim oxirgi buyurtma yozgan» — sekin o'zgaradi: kompaniya bo'yicha 5 daqiqa xotirada (panel har 30 soniyada so'raydi)
 const dirCache = new Map<string, Dir>()
 
@@ -41,11 +49,17 @@ async function directory(): Promise<Dir> {
   const hit = dirCache.get(key)
   if (hit && hit.until > Date.now()) return hit
   const db = serviceClient()
-  const [{ data: clients, error }, { data: orders }, { data: emps }] = await Promise.all([
+  const [{ data: clients, error }, { data: orders }, { data: emps }, { data: planRow }] = await Promise.all([
     db.from('clients').select('id, client_code, first_name, last_name, company_name, telegram_username, assigned_manager_id').limit(10000),
     db.from('orders').select('client_id, manager_id').not('client_id', 'is', null).not('manager_id', 'is', null).order('created_at', { ascending: false }).limit(10000),
     db.from('employees').select('id, full_name').limit(1000),
+    db.from('crm_settings').select('value').eq('key', 'sales_plan').maybeSingle(),
   ])
+  const team = new Set<string>()
+  for (const row of (Array.isArray((planRow as any)?.value?.rows) ? (planRow as any).value.rows : []) as any[]) {
+    if (row?.test) continue
+    for (const id of (Array.isArray(row?.members) ? row.members : [])) team.add(String(id))
+  }
   if (error) throw new Error(`clients: ${error.message}`)
   const byHandle = new Map<string, ClientRow>(), byCode = new Map<string, ClientRow>()
   for (const c of (clients || []) as ClientRow[]) {
@@ -56,7 +70,7 @@ async function directory(): Promise<Dir> {
   }
   const lastManager = new Map<string, string>()
   for (const o of (orders || []) as { client_id: string; manager_id: string }[]) if (!lastManager.has(o.client_id)) lastManager.set(o.client_id, o.manager_id)
-  const dir: Dir = { byHandle, byCode, lastManager, names: new Map(((emps || []) as { id: string; full_name: string }[]).map((e) => [e.id, e.full_name])), until: Date.now() + 5 * 60_000 }
+  const dir: Dir = { byHandle, byCode, lastManager, team, names: new Map(((emps || []) as { id: string; full_name: string }[]).map((e) => [e.id, e.full_name])), until: Date.now() + 5 * 60_000 }
   dirCache.set(key, dir)
   return dir
 }
@@ -105,9 +119,15 @@ export async function listTgChats(): Promise<TgChatItem[]> {
   return ((data || []) as unknown as ChatRow[]).filter((t) => !skip.has(String(t.chat_id))).map((t) => toItem(t, d, now, reads))
 }
 
-/** Kim nimani ko'radi: admin va rahbar — hammasini; menejer — faqat o'z mijozlarini */
-export function visibleTgChats(items: TgChatItem[], actor: FileActor, all: boolean): TgChatItem[] {
-  return all ? items : items.filter((i) => i.kind === 'client' && i.owner?.id === actor.employeeId)
+/** Menejerga ko'rinadimi: o'z mijozi, yoki biriktirilmagan mijoz va menejer eski mijozlar jamoasida */
+const mine = (i: TgChatItem, me: string | null, d: Dir) =>
+  i.kind === 'client' && Boolean(me) && (i.owner ? i.owner.id === me : d.team.has(me!))
+
+/** Kim nimani ko'radi: admin va rahbar — hammasini; menejer — o'z mijozlarini va (jamoada bo'lsa) biriktirilmaganlarni */
+export async function visibleTgChats(items: TgChatItem[], actor: FileActor, all: boolean): Promise<TgChatItem[]> {
+  if (all) return items
+  const d = await directory()
+  return items.filter((i) => mine(i, actor.employeeId, d))
 }
 
 export type TgChatFull = TgChatItem & { bc_id: string | null; messages: unknown[]; lead_id: string | null }
@@ -123,13 +143,13 @@ export async function openTgChat(chatId: number, actor: FileActor, all: boolean)
   const row = data as any
   const msgs = Array.isArray(row.messages) ? row.messages : []
   const item = toItem({ ...row, last: msgs[msgs.length - 1] }, d, Date.now(), reads)
-  if (!all && !(item.kind === 'client' && item.owner?.id === actor.employeeId)) return null
+  if (!all && !mine(item, actor.employeeId, d)) return null
   return { ...item, bc_id: row.bc_id ?? null, messages: msgs, lead_id: row.lead_id ?? null }
 }
 
 /**
- * Lidsiz suhbatda mijoz yozdi — mas'ul menejerga bildirişnoma (saytda va, ulangan bo'lsa, Telegram'da).
- * Faqat bazadagi mijozga mos va mas'uli bor suhbat uchun; ketma-ket xabarlarda har 2 daqiqada bir marta.
+ * Lidsiz suhbatda mijoz yozdi — bildirişnoma (saytda va, ulangan bo'lsa, Telegram'da): mas'ul menejerga, mas'uli
+ * yo'q bo'lsa — eski mijozlar jamoasiga. Faqat bazadagi mijozga mos suhbat uchun; ketma-ket xabarlarda 2 daqiqada bir marta.
  */
 export async function notifyClientChat(chatId: number, text: string) {
   const [d, { data }] = await Promise.all([
@@ -139,11 +159,13 @@ export async function notifyClientChat(chatId: number, text: string) {
   if (!data) return
   const row = data as any
   const item = toItem({ ...row, last: null }, d, Date.now())
-  if (item.kind !== 'client' || !item.owner) return
+  // Mas'uli bor — o'ziga; biriktirilmagan mijoz — eski mijozlar jamoasining hammasiga
+  const to = item.kind !== 'client' ? [] : item.owner ? [item.owner.id] : Array.from(d.team)
+  if (!to.length) return
   const prev = row.prev && typeof row.prev === 'object' ? row.prev : null
   if (prev && (prev.from ?? 'client') === 'client' && Date.now() - Date.parse(String(prev.at || 0)) < 2 * 60_000) return
-  await insertStaffNotifications([{
-    recipient_id: item.owner.id, order_id: null, kind: 'lead', track: `tg:${chatId}`, urgency: 'urgent',
+  await insertStaffNotifications(to.map((id) => ({
+    recipient_id: id, order_id: null, kind: 'lead', track: `tg:${chatId}`, urgency: 'urgent',
     title: "Mijoz Telegram'da yozdi", body: [item.title, text].filter(Boolean).join('\n').slice(0, 500),
-  }])
+  })))
 }

@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       ? await serviceClient().from('employees').select('id, full_name').eq('role', 'manager').eq('is_active', true).order('full_name')
       : { data: null }
     return NextResponse.json({
-      items: visibleTgChats(await listTgChats(), w.actor, w.all), all: w.all, me: w.actor.employeeId,
+      items: await visibleTgChats(await listTgChats(), w.actor, w.all), all: w.all, me: w.actor.employeeId,
       managers: ((staff || []) as { id: string; full_name: string }[]).map((s) => ({ id: s.id, name: s.full_name })),
     })
   } catch (e: any) {

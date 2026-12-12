@@ -33,7 +33,7 @@ export async function GET() {
   let clientWaiting = 0
   if (!uv) {
     // Tugmadagi songa faqat bazadagi mijozlar kiradi; «Boshqalar» (noma'lum yozishmalar) soni panel ichida ko'rinadi
-    try { clientWaiting = visibleTgChats(await listTgChats(), actor, all).filter((i) => i.waiting && i.kind === 'client').length } catch (e: any) { console.error('tg chats count:', e?.message || e) }
+    try { clientWaiting = (await visibleTgChats(await listTgChats(), actor, all)).filter((i) => i.waiting && i.kind === 'client').length } catch (e: any) { console.error('tg chats count:', e?.message || e) }
   }
   return NextResponse.json({ chats, waiting: waiting + clientWaiting, leadWaiting: waiting, clientWaiting, all, reads: leadReads, readsReady: reads !== null })
 }

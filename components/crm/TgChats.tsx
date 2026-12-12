@@ -68,9 +68,11 @@ export function TgRow({ item: i, active, showOwner, now, onOpen }: { item: TgIte
             <TelegramLogo className="w-3.5 h-3.5" />
             <span className="truncate">{i.handle ? `@${i.handle}` : i.tg_name || 'username yöq'}</span>
             {i.waiting && <span className="sr-only">, javob kutyapti</span>}
+            {/* Menejerga: biriktirilmagan mijoz — jamoaning umumiy suhbati (hamma menejer ko'radi) */}
+            {!showOwner && i.kind === 'client' && !i.owner && <span className="ml-auto shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">Umumiy</span>}
             {showOwner && i.kind === 'client' && (
               <span className={cn('ml-auto shrink-0 rounded-md px-1.5 py-0.5 font-medium', i.owner ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-800')}>
-                {i.owner?.name || 'Biriktirilmagan'}
+                {i.owner?.name || 'Umumiy'}
               </span>
             )}
           </span>
@@ -148,7 +150,7 @@ export function TgChatView({ item, canManage, managers = [], onBack, onChanged, 
           <p className="truncate text-lg font-bold tracking-tight text-slate-900">{cur.title}</p>
           <p className="truncate text-sm text-slate-500">
             {cur.kind === 'client'
-              ? [cur.client?.code, cur.owner?.name || 'biriktirilmagan'].filter(Boolean).join(' · ')
+              ? [cur.client?.code, cur.owner?.name || 'umumiy — hamma menejerga körinadi'].filter(Boolean).join(' · ')
               : 'Bazadagi mijozga boğlanmagan'}
           </p>
         </div>
@@ -161,7 +163,7 @@ export function TgChatView({ item, canManage, managers = [], onBack, onChanged, 
         {/* Mijozning mas'ul menejeri: suhbat o'sha menejerga ko'rinadi (admin va rahbar belgilaydi) */}
         {canManage && cur.kind === 'client' && managers.length > 0 && (
           <SelectMenu value={cur.owner?.id || ''} onChange={(v) => void assign(v)} ariaLabel="Mas'ul menejer" className="min-w-[11rem] shrink-0"
-            options={[{ value: '', label: "Mas'ul yöq" }, ...managers.map((m) => ({ value: m.id, label: m.name })),
+            options={[{ value: '', label: 'Umumiy (hammaga)' }, ...managers.map((m) => ({ value: m.id, label: m.name })),
               ...(cur.owner && !managers.some((m) => m.id === cur.owner!.id) ? [{ value: cur.owner.id, label: cur.owner.name }] : [])]} />
         )}
         {canManage && cur.kind === 'other' && (

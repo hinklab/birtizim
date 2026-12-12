@@ -208,7 +208,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {me?.all && section !== 'other' && (
                 <SelectMenu value={manager} onChange={setManager} ariaLabel="Menejer" className="min-w-[11rem]"
-                  options={[{ value: '', label: 'Menejerlar' }, ...(inLeads ? managers : tgManagers), { value: 'none', label: 'Biriktirilmagan' }]} />
+                  options={[{ value: '', label: 'Menejerlar' }, ...(inLeads ? managers : tgManagers), { value: 'none', label: inLeads ? 'Biriktirilmagan' : 'Umumiy' }]} />
               )}
               {inLeads && (
                 <SelectMenu value={channel} onChange={setChannel} ariaLabel="Tarmoq" className="min-w-[9rem]"
@@ -232,7 +232,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
               <li className="px-5 py-10 text-[15px] text-slate-600">
                 {tgScoped.length === 0
                   ? section === 'clients'
-                    ? `${me?.all ? 'Bazadagi mijozlar' : 'Sizga biriktirilgan mijozlar'} bilan Telegram suhbati yöq. Suhbat mijozga Telegram username yoki kontakt nomidagi mijoz ID'si orqali boğlanadi.`
+                    ? `${me?.all ? 'Bazadagi mijozlar' : 'Sizga körinadigan mijozlar'} bilan Telegram suhbati yöq. Suhbat mijozga Telegram username yoki kontakt nomidagi mijoz ID'si orqali boğlanadi.`
                     : 'Bazadagi mijozga mos kelmagan suhbat yöq.'
                   : onlyWaiting && !q ? 'Javob kutayotgan suhbat yöq.' : 'Mos suhbat topilmadi.'}
               </li>
