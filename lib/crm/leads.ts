@@ -93,7 +93,10 @@ export async function nextAssignee(line: LeadLine = 'main'): Promise<string | nu
   const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
   const { data: offRows } = await db.from('employee_days_off').select('employee_id').lte('from_date', today).gte('to_date', today)
   const off = new Set(((offRows || []) as { employee_id: string }[]).map((r) => r.employee_id))
-  const ids = ((mgrs || []) as { id: string }[]).map((m) => m.id).filter((id) => !off.has(id))
+  // Call center rahbari (crm_settings 'crm_team') lid olmaydi — u nazorat qiladi (2026-12-12)
+  const { data: teamRow } = await db.from('crm_settings').select('value').eq('key', 'crm_team').maybeSingle()
+  const sups = new Set<string>(Array.isArray((teamRow as any)?.value?.supervisors) ? (teamRow as any).value.supervisors.map(String) : [])
+  const ids = ((mgrs || []) as { id: string }[]).map((m) => m.id).filter((id) => !off.has(id) && !sups.has(id))
   if (ids.length <= 1) return ids[0] ?? null
   const { data: last } = await db.from('leads').select('assigned_to, created_at').in('assigned_to', ids)
     .order('created_at', { ascending: false }).limit(50)

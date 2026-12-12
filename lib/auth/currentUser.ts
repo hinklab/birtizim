@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { peekJwt } from '@/lib/storage/access'
 import { isDemo, DEMO_USER } from '@/lib/dev/demo'
+import { isSupervisorId, SUPERVISOR_ROLE } from '@/lib/crm/team'
 
 /**
  * Joriy foydalanuvchi va uning xodim yozuvi — BITTA so'rov davomida bir marta olinadi (React cache).
@@ -49,5 +50,8 @@ export const getCurrentUser = cache(async () => {
   // Lavozim nomi (masalan "Direktor") — ruxsati admin bo'lsa ham, ayrim bo'limlar (Moliya) lavozimga qarab yopiladi
   const positionName: string = ((employee as any)?.position?.name || '').trim()
   const isDirector = positionName.toLowerCase() === 'direktor'
-  return { user, employee, role, positionName, isDirector }
+  // Call center rahbari (crm_settings 'crm_team'): bazadagi roli 'manager' qoladi, menyu va bo'limlar esa alohida
+  // profil bo'yicha (navRole = 'cc_supervisor' — faqat CRM: Rahbar paneli, Lidlar, Mijozlar, Vazifalar)
+  const supervisor = role === 'manager' ? await isSupervisorId(employee.id).catch(() => false) : false
+  return { user, employee, role, positionName, isDirector, supervisor, navRole: supervisor ? SUPERVISOR_ROLE : role }
 })

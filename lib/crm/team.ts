@@ -6,7 +6,7 @@
 // Gaplashish: Moi zvonki qo'ng'iroqlari (calls, javob berilgan, duration soniya) — xodim + Toshkent kuni bo'yicha.
 // Maqsaddan kam kun uchun menejer sabab yozadi (crm_day_notes, 10_crm_day_notes.sql).
 
-import { serviceClient, type FileActor } from '@/lib/storage/access'
+import { getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
 import { seesAllLeads } from '@/lib/crm/leads'
 import { crmWork, tashkentDateOf } from '@/lib/crm/obligations'
 
@@ -115,3 +115,22 @@ export const TALK_REASONS = [
   'Işda emas edim / keç keldim',
   TALK_OTHER,
 ] as const
+
+/** Rahbar profilining interfeysdagi roli: menyu va yo'naltirishlar shunga qaraydi (bazadagi rol — 'manager' qoladi) */
+export const SUPERVISOR_ROLE = 'cc_supervisor'
+
+/** Xodim call center rahbarimi (crm_settings 'crm_team') */
+export async function isSupervisorId(employeeId: string | null | undefined): Promise<boolean> {
+  if (!employeeId) return false
+  return (await loadCrmTeam()).supervisors.includes(employeeId)
+}
+
+/**
+ * Moliya API'lari uchun: call center rahbari bazada 'manager', lekin moliyaga kirmaydi — unga rol 'cc_supervisor'
+ * bo'lib qaytadi va moliya yo'llaridagi rol ro'yxatlari uni rad etadi
+ */
+export async function getFinanceActor(): Promise<FileActor | null> {
+  const a = await getFileActor()
+  if (!a || String(a.role || '').toLowerCase() !== 'manager') return a
+  return (await isSupervisorId(a.employeeId)) ? { ...a, role: SUPERVISOR_ROLE } : a
+}

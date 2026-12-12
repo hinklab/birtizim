@@ -1,3 +1,4 @@
+import { getFinanceActor } from '@/lib/crm/team'
 import { NextResponse } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { loadOpeningBalances } from '@/lib/finance/openingBalances'
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic'
 const ROLES = ['admin', 'manager', 'accountant']
 
 export async function GET() {
-  const actor = await getFileActor()
+  const actor = await getFinanceActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!ROLES.includes((actor.role || '').toLowerCase())) return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
 

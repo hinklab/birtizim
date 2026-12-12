@@ -17,7 +17,9 @@ export default async function DashboardLayout({
     // Middleware login qilmaganlarni oldinroq to'xtatadi — bu yerga faqat xodim yozuvi yöq/bloklangan akkaunt keladi
     redirect('/login?e=noaccess')
   }
-  const { user, employee, role, positionName } = me
+  const { user, employee, positionName } = me
+  // Menyu roli (call center rahbari — 'cc_supervisor'); server tekshiruvlari bazadagi rol bilan qoladi
+  const role = (me as any).navRole || me.role
   // Kompaniya sozlamasi: yoqilgan bo'limlar, menyu bandlari va qo'shimchalar
   const companyPromise = getCompanyConfig()
   // ManyChat sahifasi (suhbat havolalari) — kompaniyaning Tashqi ulanishlaridan; maxfiy kalitlar brauzerga chiqmaydi

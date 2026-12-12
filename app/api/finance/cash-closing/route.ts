@@ -1,3 +1,4 @@
+import { getFinanceActor } from '@/lib/crm/team'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
@@ -18,7 +19,7 @@ const missingTable = (msg: string) => /cash_day_closings|schema cache/.test(msg)
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' })
 
 async function guard() {
-  const actor = await getFileActor()
+  const actor = await getFinanceActor()
   if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   if (!['admin', 'accountant'].includes((actor.role || '').toLowerCase())) return { error: NextResponse.json({ error: 'Kunni yopiş faqat admin va hisobçi uçun' }, { status: 403 }) }
   return { actor }

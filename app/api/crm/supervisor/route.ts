@@ -148,7 +148,11 @@ export async function GET(req: NextRequest) {
       access, today, workDay: isWorkDay(today), talkTarget: team.talk_min, talkReady: notes !== null, team,
       live: { waiting: waiting.slice(0, 50), waitingCount: waiting.length, late: waiting.filter((w) => w.min > WAIT_LIMIT_MIN).length, limit: WAIT_LIMIT_MIN, overdue, unassigned },
       totals: todayTotals,
-      operators: Array.from(ops.values()).sort((a, b) => Number(a.off) - Number(b.off) || b.open - a.open || a.name.localeCompare(b.name)),
+      // Rahbar lid olmaydi — ochiq lidi bo'lmasa operatorlar jadvalida ko'rinmaydi
+      operators: Array.from(ops.values()).filter((o) => !(o.supervisor && o.open === 0))
+        .sort((a, b) => Number(a.off) - Number(b.off) || b.open - a.open || a.name.localeCompare(b.name)),
+      // Sozlamadagi «Call center rahbari» tanlovi uchun: barcha faol menejerlar
+      staff: ((staff || []) as { id: string; full_name: string }[]).map((s) => ({ id: s.id, name: s.full_name })),
       funnel,
     })
   } catch (e: any) {

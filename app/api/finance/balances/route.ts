@@ -1,3 +1,4 @@
+import { getFinanceActor } from '@/lib/crm/team'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
@@ -16,7 +17,7 @@ type Sums = { card: number; cash: number }
 type Bal = Sums & { usd: number }
 
 async function guard() {
-  const actor = await getFileActor()
+  const actor = await getFinanceActor()
   if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   if (!ROLES.includes((actor.role || '').toLowerCase())) return { error: NextResponse.json({ error: 'Faqat Asoschi, admin va hisobçi uçun' }, { status: 403 }) }
   return { actor }

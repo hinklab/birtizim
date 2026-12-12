@@ -1,3 +1,4 @@
+import { getFinanceActor } from '@/lib/crm/team'
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { factsFromExpense, logFinance } from '@/lib/activity/finance'
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic'
 // Kirim (to'lov) — mijozga va uning buyurtmalariga bog'lanadi. Moliya: admin (Asoschi ham) va menejer.
 
 async function adminOnly() {
-  const actor = await getFileActor()
+  const actor = await getFinanceActor()
   if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   if (!['admin', 'manager', 'accountant'].includes((actor.role || '').toLowerCase())) return { error: NextResponse.json({ error: 'Moliya faqat admin, menejer va hisobçi uçun' }, { status: 403 }) }
   return { actor }

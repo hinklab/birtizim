@@ -678,14 +678,8 @@ export function LeadsBoard() {
             </button>
           )}
           {/* Menejer: öz jarimalari va e'tiroz (Nazorat sahifasi o'rniga, 2026-12-12) */}
-          {/* Call center rahbari (menejer rolida) — panelga ötiş; adminda menyuda bor */}
-          {me.sup && (
-            <Link href="/leads/rahbar" className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center">
-              Rahbar paneli
-            </Link>
-          )}
           {/* Menejer: bugungi gaplaşiş vaqti va «bajara olmadim» sababi (2026-12-12) */}
-          {me.id && (!me.all || me.sup) && !me.uv && !isUvUser && <TalkTime />}
+          {me.id && !me.all && !me.uv && !isUvUser && <TalkTime />}
           {me.id && !me.all && !me.uv && !isUvUser && <MyPenalties />}
           <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
             title="Arxiv" className={cn('h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',

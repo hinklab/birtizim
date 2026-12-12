@@ -1,3 +1,4 @@
+import { getFinanceActor } from '@/lib/crm/team'
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { logFinance } from '@/lib/activity/finance'
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic'
 //  DELETE ?id=…                          → qarz o'chiriladi (kassadagi chiqimlar qoladi — pul haqiqatda to'langan)
 
 async function guard() {
-  const actor = await getFileActor()
+  const actor = await getFinanceActor()
   if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   if (!['admin', 'manager', 'accountant'].includes((actor.role || '').toLowerCase())) return { error: NextResponse.json({ error: 'Moliya faqat admin, menejer va hisobçi uçun' }, { status: 403 }) }
   return { actor }

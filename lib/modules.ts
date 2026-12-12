@@ -68,26 +68,29 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   // ── MES ──
   // /orders/new, /orders/[id]/design, /orders/[id]/tech-card — Kanban ichidagi ish, menyuda shu band belgilanadi
-  { module: 'mes', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, hiddenFor: ['accountant'], hotkey: 'D', match: ['/orders'] },
+  { module: 'mes', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, hiddenFor: ['accountant', 'cc_supervisor'], hotkey: 'D', match: ['/orders'] },
   // Dizayn — dizayn so'rovlari (buyurtmasiz) va dizayndagi buyurtmalar navbati (2026-12-02)
   { module: 'mes', label: 'Dizayn', href: '/design', icon: Palette, roles: ['admin', 'manager', 'sales', 'designer', 'uv'], hotkey: 'Z' },
   // Ishchilar (dizayner, bosmachi, bosmadan keyingi) — xodimlar paneli emas, faqat o'z braklari
   { module: 'mes', label: 'Braklarim', href: '/employees/me', icon: ShieldAlert, roles: ['designer', 'printer', 'worker'], hotkey: 'B' },
   // Reyting — seh xodimlari ballari; hammaga ochiq
-  { module: 'mes', label: 'Reyting', href: '/rating', icon: Trophy, hiddenFor: ['accountant', 'uv'], hotkey: 'R' },
+  { module: 'mes', label: 'Reyting', href: '/rating', icon: Trophy, hiddenFor: ['accountant', 'uv', 'cc_supervisor'], hotkey: 'R' },
   // Tarix — kim, qachon, qaysi buyurtmada nima qildi (Bajarildi va boshqa harakatlar). Faqat admin
   { module: 'mes', label: 'Tarix', href: '/activity', icon: History, roles: ['admin'], hotkey: 'T' },
 
   // ── CRM ──
   // Call center lidlari — menejerlar, asoşçi va Admin paneli.
   // UV xodim — faqat öz CRM i (UV Instagram profilidan kelgan lidlar), zavod lidlari körinmaydi (2026-12-07)
-  { module: 'crm', label: 'Lidlar', href: '/leads', icon: PhoneCall, roles: ['admin', 'manager', 'uv'], hotkey: 'L' },
+  // Call center rahbari ('cc_supervisor' — menyu roli, lib/auth/currentUser.ts): CRM'ga kirganda birinchi shu panel ochiladi.
+  // Unga faqat CRM ko'rinadi: Rahbar paneli, Lidlar, Mijozlar, Vazifalar (yozishmalar — o'ng pastdagi chat tugmasi)
+  { module: 'crm', label: 'Rahbar paneli', href: '/leads/rahbar', icon: Headset, roles: ['cc_supervisor'] },
+  { module: 'crm', label: 'Lidlar', href: '/leads', icon: PhoneCall, roles: ['admin', 'manager', 'uv', 'cc_supervisor'], hotkey: 'L' },
   // Mijozlar bazasi — admin, menejer, sotuvchi, hisobchi
-  { module: 'crm', label: 'Mijozlar', href: '/clients', icon: Users, roles: ['admin', 'manager', 'sales', 'accountant'], hotkey: 'M' },
+  { module: 'crm', label: 'Mijozlar', href: '/clients', icon: Users, roles: ['admin', 'manager', 'sales', 'accountant', 'cc_supervisor'], hotkey: 'M' },
   // Yozishmalar menyudan olindi (2026-12-12): endi saytning o'ng pastidagi chat tugmasi — components/crm/CrmChatDock.tsx.
   // /leads/yozishmalar sahifasi ishlayveradi (eski havolalar uchun)
   // Vazifalar — muddatli ishlar ro'yxati (lidga bog'langan yoki mustaqil)
-  { module: 'crm', label: 'Vazifalar', href: '/leads/vazifalar', icon: ClipboardList, roles: ['admin', 'manager'] },
+  { module: 'crm', label: 'Vazifalar', href: '/leads/vazifalar', icon: ClipboardList, roles: ['admin', 'manager', 'cc_supervisor'] },
   // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
   // Analitika — savdo paneli: oylik reja, bitimlar, voronka, menejerlar reytingi (faqat admin, 2026-12-12)
@@ -173,6 +176,8 @@ export function moduleOfPath(pathname: string): ModuleId | null {
  */
 export function blockedRedirect(pathname: string, role: string, cfg: CompanyConfig): string | null {
   const mod = moduleOfPath(pathname)
+  // Call center rahbari — faqat CRM (va o'z profili): boshqa bo'lim yoki Sozlamalar manzili ochilsa, o'z paneliga qaytadi
+  if (role === 'cc_supervisor' && ((mod && mod !== 'crm') || pathname === '/settings' || pathname.startsWith('/settings/'))) return '/leads/rahbar'
   if (!mod) return null
   if (!isModuleOn(cfg, mod)) return '/'
   // Manzilga eng aniq mos keladigan band (/leads/hisobot — "Hisobot", "Lidlar" emas)

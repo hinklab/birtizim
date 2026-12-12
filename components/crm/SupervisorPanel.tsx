@@ -35,6 +35,7 @@ type Data = {
   live: { waiting: { id: string; title: string; assignee: string | null; min: number }[]; waitingCount: number; late: number; limit: number; overdue: number; unassigned: number }
   totals: Op['today']
   operators: Op[]
+  staff?: { id: string; name: string }[]
   funnel: { leads: number; contacted: number; thinking: number; progress: number; won: number; lost: number }
 }
 type Period = 'today' | 'week' | 'month'
@@ -698,7 +699,7 @@ function TeamSettings({ data, saving, onSave }: { data: Data; saving: boolean; o
         <div className={cn('w-64', !admin && 'hidden')}>
           <p className="mb-1.5 text-sm font-medium text-slate-800">Call center rahbari</p>
           <SelectMenu value={sup} onChange={setSup} ariaLabel="Call center rahbari"
-            options={[{ value: '', label: 'Tanlanmagan' }, ...data.operators.map((o) => ({ value: o.id, label: o.name }))]} />
+            options={[{ value: '', label: 'Tanlanmagan' }, ...(data.staff || data.operators.map((o) => ({ id: o.id, name: o.name }))).map((o) => ({ value: o.id, label: o.name }))]} />
         </div>
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-slate-800">Kunlik gaplaşiş <span className="font-normal text-slate-400">daq</span></span>

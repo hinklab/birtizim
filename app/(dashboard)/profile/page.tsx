@@ -435,7 +435,7 @@ export default function ProfilePage() {
           {/* PIN kod — Sozlamalarga kira olmaydigan xodimlar (bosmaçi, işçi) ham shu yerda yoqadi */}
           <PinSettings />
           {/* CRM xabarlari Telegram'ga (Nazorat sahifasidan ko'chdi, 2026-12-12) — CRM'ga kiradigan xodimlarga */}
-          {['admin', 'manager', 'uv'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
+          {['admin', 'manager', 'uv', 'cc_supervisor'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
           <PerformancePanel />
         </div>
 

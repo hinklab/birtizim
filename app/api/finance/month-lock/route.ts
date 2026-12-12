@@ -1,3 +1,4 @@
+import { getFinanceActor } from '@/lib/crm/team'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
@@ -14,7 +15,7 @@ const NEEDS_MIGRATION = { error: 'Baza hali yangilanmagan (oy qulfi jadvali yöq
 const missingTable = (msg: string) => /finance_month_locks|schema cache/.test(msg)
 
 async function guard() {
-  const actor = await getFileActor()
+  const actor = await getFinanceActor()
   if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   const role = (actor.role || '').toLowerCase()
   if (!['admin', 'manager', 'accountant'].includes(role)) return { error: NextResponse.json({ error: 'Moliya faqat admin, menejer va hisobçi uçun' }, { status: 403 }) }

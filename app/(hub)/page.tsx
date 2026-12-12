@@ -42,13 +42,15 @@ export default async function HubPage({ searchParams }: { searchParams: { bolim?
   // Kompaniya sozlamasi: admin o'chirgan bo'limlar xodimga yopiq ko'rinadi (kartochkasi turadi, bosilmaydi)
   const [company, org, platformAdmin] = await Promise.all([getCompanyConfig(), currentCompany(), isPlatformAdmin()])
   const isAdmin = String(me.role || '').toLowerCase() === 'admin'
-  const allowed = modulesForRole(me.role, company)
+  // Menyu roli: call center rahbari uchun alohida profil (faqat CRM) — lib/auth/currentUser.ts
+  const navRole = (me as any).navRole || me.role
+  const allowed = modulesForRole(navRole, company)
   // Loginga bölim kartochkasidan kelgan (?bolim=crm) — öşa bölimga; ruxsati yöq bölsa bosh ekran qoladi
   const wanted = allowed.find((m) => m.id === searchParams?.bolim)
-  if (wanted) redirect(moduleHome(wanted.id, me.role, company) || '/')
+  if (wanted) redirect(moduleHome(wanted.id, navRole, company) || '/')
   // Bitta bo'limga ruxsati bor xodim (masalan seh xodimi) — tanlash ekransiz to'g'ri o'sha bo'limga.
   // Admin doim bosh ekranni ko'radi — "Sozlamalar" (bosh adminga "Tizimni sozlaş" ham) shu yerda
-  if (!isAdmin && allowed.length === 1) redirect(moduleHome(allowed[0].id, me.role, company) || '/dashboard')
+  if (!isAdmin && allowed.length === 1) redirect(moduleHome(allowed[0].id, navRole, company) || '/dashboard')
   if (!isAdmin && allowed.length === 0) redirect('/profile')
 
   const meta = me.user.user_metadata || {}
@@ -56,9 +58,9 @@ export default async function HubPage({ searchParams }: { searchParams: { bolim?
   const avatarUrl: string = meta.avatar_url || ''
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]?.toUpperCase()).join('') || '?'
   // Rol bo'yicha ko'rinadigan bo'limlar; sozlamada o'chirilgani — yopiq (locked)
-  const byRole = modulesForRole(me.role)
+  const byRole = modulesForRole(navRole)
   const cards = MODULES.filter((m) => byRole.some((a) => a.id === m.id))
-    .map((m) => ({ ...m, locked: !allowed.some((a) => a.id === m.id), href: moduleHome(m.id, me.role, company) || '/' }))
+    .map((m) => ({ ...m, locked: !allowed.some((a) => a.id === m.id), href: moduleHome(m.id, navRole, company) || '/' }))
 
   return (
     <div className="hub min-h-screen min-h-[100dvh] flex flex-col bg-[#E4E4E2] text-[#373435]">
