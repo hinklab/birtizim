@@ -224,11 +224,12 @@ export default function ProfilePage() {
           PIN va ko'rinish, orqa fon; noutbuk/o'rtacha ekranda 2 ustun (orqa fon pastda, butun kenglikda); telefonda bitta */}
       <div className="px-4 sm:px-6 lg:px-8 py-5 max-w-[1800px] mx-auto">
         {/* Sarlavha */}
-        <header className="flex items-center gap-4">
+        {/* Telefonda menyu tugmasi (fixed, chapda) rasm ustiga tuşmasin: sarlavha öngga suriladi (2026-12-12) */}
+        <header className="flex items-center gap-4 max-lg:pl-[3.75rem]">
           {/* Profil rasmi — sarlavha ikonkasi o'rnida: bosilsa yoki ustiga rasm tashlansa almashadi */}
           <button
             type="button"
-            className={`relative group w-16 h-16 shrink-0 rounded-full overflow-hidden bg-slate-900 cursor-pointer transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 ${
+            className={`relative group w-16 h-16 max-lg:w-11 max-lg:h-11 max-lg:!p-0 max-lg:!min-h-0 shrink-0 rounded-full overflow-hidden bg-slate-900 cursor-pointer transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 ${
               isDragging ? 'ring-2 ring-blue-500 ring-offset-2' : ''
             }`}
             onClick={() => fileInputRef.current?.click()}

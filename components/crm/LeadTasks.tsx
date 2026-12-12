@@ -25,8 +25,8 @@ function dueText(iso: string, now: Date) {
 const DUE_OPTIONS = [
   { key: 'today', label: 'Bugun' },
   { key: 'd1', label: 'Ertaga' },
-  { key: 'd3', label: '3 kundan keyin' },
-  { key: 'd7', label: 'Bir haftadan keyin' },
+  { key: 'd3', label: '3 kundan keyin', short: '3 kundan' },
+  { key: 'd7', label: 'Bir haftadan keyin', short: '1 haftadan' },
 ] as const
 type DueKey = (typeof DUE_OPTIONS)[number]['key']
 function dueDate(key: DueKey) {
@@ -127,12 +127,13 @@ export function LeadTasks({ leadId, onChanged }: { leadId: string; onChanged: ()
             {busy === 'new' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}Qöşiş
           </button>
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Muddat">
+        {/* Telefonda tört muddat bitta qatorda (egasi, 2026-12-12) — qisqa nomlar */}
+        <div className="mt-2 flex gap-1 sm:flex-wrap sm:gap-1.5" role="radiogroup" aria-label="Muddat">
           {DUE_OPTIONS.map((o) => (
             <button key={o.key} type="button" role="radio" aria-checked={due === o.key} onClick={() => setDue(o.key)}
-              className={cn('h-8 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+              className={cn('h-8 rounded-lg border px-1.5 sm:px-2.5 text-xs font-medium whitespace-nowrap transition-colors max-sm:flex-1 max-sm:min-w-0',
                 due === o.key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50')}>
-              {o.label}
+              {'short' in o ? <><span className="sm:hidden">{o.short}</span><span className="max-sm:hidden">{o.label}</span></> : o.label}
             </button>
           ))}
         </div>

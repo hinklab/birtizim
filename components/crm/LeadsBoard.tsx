@@ -628,7 +628,7 @@ export function LeadsBoard() {
 
   return (
     <MotionProvider>
-    <div ref={pageRootRef} className="p-4 sm:p-6 space-y-4">
+    <div ref={pageRootRef} className="p-4 sm:p-6 space-y-2 sm:space-y-4">
       {/* Sarlavha: nima kutilyapti — menejer birinçi navbatda şuni körsin */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
@@ -765,7 +765,7 @@ export function LeadsBoard() {
 
       {/* Bugun qayta bog'laniş kerak bo'lganlar — eng muhim ro'yxat, bitta bosişda lid oçiladi */}
       {!archived && tasks.length > 0 && (
-        <section aria-label="Bugungi ishlar" className="relative overflow-hidden rounded-xl border border-slate-200 bg-white pl-5 pr-3 py-3">
+        <section aria-label="Bugungi ishlar" className="relative overflow-hidden rounded-xl border border-slate-200 bg-white pl-5 pr-3 py-2 sm:py-3">
           <span className={cn('absolute inset-y-0 left-0 w-1', overdueIds.size ? 'bg-rose-500' : 'bg-amber-400')} aria-hidden="true" />
           <button type="button" onClick={() => setTasksOpen((v) => !v)} aria-expanded={tasksOpen} aria-controls="leads-today"
             title={tasksOpen ? 'Yopiş' : 'Oçiş'}

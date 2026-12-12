@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search } from 'lucide-react'
+import { Loader2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
 import { SelectMenu } from '@/components/ui/select-menu'
 import type { Call } from '@/components/crm/LeadCalls'
@@ -14,7 +14,16 @@ import { formatPhone } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 import { VoiceNote } from '@/components/crm/VoiceNote'
 
-type Row = Call & { lead_id?: string | null }
+type Row = Call & { lead_id?: string | null; lead_stage?: string | null }
+
+/** Qator foni — mijoz holati (egasi, 2026-12-12): lidda yöq raqam — to'q sariq, jarayon/buyurtma — yaşil, bekor — qizil */
+function rowTone(c: Row): { cls: string; label: string } | null {
+  if (!c.phone) return null
+  if (!c.lead_id) return { cls: 'bg-orange-50/80', label: 'Lidlarda yöq raqam' }
+  if (c.lead_stage === 'in_progress' || c.lead_stage === 'won') return { cls: 'bg-emerald-50/80', label: 'Lid muvaffaqiyatli' }
+  if (c.lead_stage === 'lost') return { cls: 'bg-rose-50/80', label: 'Lid bekor bölgan' }
+  return null
+}
 type Meta = { staff: { id: string; name: string }[]; teams: { id: string; name: string }[]; lines: { key: string; label: string }[] }
 
 const dur = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -68,9 +77,6 @@ export function CallsPage() {
     <div className="px-4 sm:px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link href="/leads" aria-label="Lidlar" className="h-9 w-9 rounded-lg border border-slate-200 bg-white inline-flex items-center justify-center text-slate-500 hover:text-slate-900">
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">Qöng‘iroqlar</h1>
             <p className="text-sm text-slate-500">Moi zvonki yozuvlari — kim, qaysi raqamdan, kim bilan gaplaşgan</p>
@@ -80,20 +86,23 @@ export function CallsPage() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
-        <label className="relative block min-w-[14rem] flex-1">
+        <label className="relative block w-full sm:w-auto sm:min-w-[14rem] flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
           <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Mijoz raqami yoki ismi" aria-label="Qöng‘iroqni qidiriş"
             className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none" />
         </label>
-        <SelectMenu value={who} onChange={setWho} ariaLabel="Kim gaplaşgan" className="h-10 min-w-[13rem]"
+        {/* Telefonda uçala filtr bitta qatorda (egasi, 2026-12-12) */}
+        <div className="flex w-full gap-2 sm:contents">
+        <SelectMenu value={who} onChange={setWho} ariaLabel="Kim gaplaşgan" className="h-10 flex-1 min-w-0 sm:flex-none sm:min-w-[13rem]"
           options={[{ value: '', label: 'Xodimlar' }, ...meta.teams.map((t) => ({ value: `row:${t.id}`, label: `Jamoa: ${t.name}` })),
             ...meta.staff.map((s) => ({ value: s.id, label: s.name })), { value: 'none', label: 'Biriktirilmagan' }]} />
-        <SelectMenu value={line} onChange={setLine} ariaLabel="Kompaniya raqami" className="h-10 min-w-[12rem]"
+        <SelectMenu value={line} onChange={setLine} ariaLabel="Kompaniya raqami" className="h-10 flex-1 min-w-0 sm:flex-none sm:min-w-[12rem]"
           options={[{ value: '', label: 'Raqamlar' }, ...meta.lines.map((l) => ({ value: l.key, label: l.label }))]} />
         <button type="button" onClick={() => setRec((v) => !v)} aria-pressed={rec}
-          className={cn('h-10 rounded-lg border px-3.5 text-sm font-semibold transition-colors', rec ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>
-          Faqat yozuvi bor
+          className={cn('h-10 shrink-0 rounded-lg border px-2.5 sm:px-3.5 text-sm font-semibold transition-colors', rec ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>
+          <span className="sm:hidden">Yozuvli</span><span className="max-sm:hidden">Faqat yozuvi bor</span>
         </button>
+        </div>
         {filtered && (
           <button type="button" onClick={() => { setWho(''); setLine(''); setRec(false); setText('') }}
             className="h-10 rounded-lg px-3 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900">Tozalaş</button>
@@ -129,8 +138,9 @@ export function CallsPage() {
                   const Icon = !c.answered ? PhoneMissed : c.direction === 'out' ? PhoneOutgoing : PhoneIncoming
                   const kind = `${c.direction === 'out' ? 'Çiquvçi' : 'Kiruvçi'}${c.answered ? '' : ', javobsiz'}`
                   const phone = c.phone ? (/^\+998\d{9}$/.test(c.phone) ? formatPhone(c.phone) : c.phone) : '—'
+                  const tone = rowTone(c)
                   return (
-                    <tr key={c.id} className="border-t border-slate-100 align-middle">
+                    <tr key={c.id} title={tone?.label} className={cn('border-t border-slate-100 align-middle', tone?.cls)}>
                       {/* Turi — faqat ikonka (yashil — gaplaşildi, qizil — javobsiz); nomi sichqoncha ostida va ekran o'quvçiga */}
                       <td className="py-2.5 pl-5 pr-2" title={kind}>
                         <Icon className={cn('w-4 h-4', c.answered ? 'text-emerald-600' : 'text-rose-600')} aria-label={kind} />
@@ -165,7 +175,13 @@ export function CallsPage() {
           </div>
         )}
       </div>
-      <p className="mt-3 text-xs text-slate-400">Yozuvlar Moi zvonki'dan saytga köçiriladi va şu yerda saqlanadi. Umumiy raqamdan gaplaşilgan qöng‘iroq jamoaga yoziladi. Mijoz raqami bosilsa — lid kartasi oçiladi. Ikonka: yaşil — gaplaşildi, qizil — javobsiz; ustiga sichqonçani olib borsangiz kiruvçi yoki çiquvçi ekani yoziladi.</p>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500" aria-label="Qator ranglari">
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-orange-100 ring-1 ring-orange-200" />lidlarda yöq raqam</span>
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-emerald-100 ring-1 ring-emerald-200" />jarayonda yoki buyurtma berdi</span>
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-rose-100 ring-1 ring-rose-200" />bekor bölgan</span>
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-white ring-1 ring-slate-200" />yangi, öylayapti va boşqa bosqiçlar</span>
+      </div>
+      <p className="mt-2 text-xs text-slate-400">Yozuvlar Moi zvonki'dan saytga köçiriladi va şu yerda saqlanadi. Umumiy raqamdan gaplaşilgan qöng‘iroq jamoaga yoziladi. Mijoz raqami bosilsa — lid kartasi oçiladi. Ikonka: yaşil — gaplaşildi, qizil — javobsiz; ustiga sichqonçani olib borsangiz kiruvçi yoki çiquvçi ekani yoziladi.</p>
     </div>
   )
 }

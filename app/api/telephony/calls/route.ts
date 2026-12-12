@@ -63,6 +63,22 @@ export async function GET(req: NextRequest) {
     const { data, error } = await q.order('started_at', { ascending: false }).limit(101)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     const rows = (data || []) as any[]
+    // Qator rangi (egasi, 2026-12-12): lid bosqiçi — lidga boğlangan yoki şu raqamdagi lid (eng yangisi).
+    // Lid yöq — notanish raqam (to'q sariq), jarayon/buyurtma — yaşil, bekor — qizil
+    {
+      const ids = Array.from(new Set(rows.map((c) => c.lead_id).filter(Boolean))) as string[]
+      const phones = Array.from(new Set(rows.filter((c) => !c.lead_id && c.phone).map((c) => c.phone))) as string[]
+      const found: { id: string; phone: string | null; stage: string }[] = []
+      if (ids.length) found.push(...(((await db.from('leads').select('id, phone, stage').in('id', ids)).data || []) as any[]))
+      if (phones.length) found.push(...(((await db.from('leads').select('id, phone, stage').in('phone', phones).order('created_at', { ascending: true })).data || []) as any[]))
+      const byId = new Map(found.map((l) => [l.id, l]))
+      const byPhone = new Map(found.filter((l) => l.phone).map((l) => [l.phone as string, l]))
+      for (const c of rows) {
+        const l = (c.lead_id && byId.get(c.lead_id)) || (c.phone && byPhone.get(c.phone)) || null
+        c.lead_id = l?.id ?? c.lead_id ?? null
+        c.lead_stage = l?.stage ?? null
+      }
+    }
     const [{ data: staff }, { data: seen }] = await Promise.all([
       db.from('employees').select('id, full_name').eq('is_active', true).in('role', ['manager', 'admin', 'uv']).order('full_name'),
       db.from('calls').select('line:raw->>line').order('started_at', { ascending: false }).limit(500),
