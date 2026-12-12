@@ -126,7 +126,7 @@ const EMPTY_HINT: Record<LeadStage, string> = {
 
 type Period = 'all' | 'today' | 'week' | 'month' | 'custom'
 const PERIODS: { value: Period; label: string }[] = [
-  { value: 'all', label: 'Hamma vaqt' },
+  { value: 'all', label: 'Vaqt' },
   { value: 'today', label: 'Bugun' },
   { value: 'week', label: 'Oxirgi 7 kun' },
   { value: 'month', label: 'Oxirgi 30 kun' },
@@ -734,12 +734,12 @@ export function LeadsBoard() {
         </button>
         {isAdminCrm && (
           <SelectMenu value={fManager} onChange={setFManager} ariaLabel="Menejer" className="h-10 min-w-[170px]"
-            options={[{ value: '', label: 'Hamma menejerlar' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
+            options={[{ value: '', label: 'Menejerlar' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
         )}
         <SelectMenu value={fSource} onChange={setFSource} ariaLabel="Manba" className="h-10 min-w-[150px]"
-          options={[{ value: '', label: 'Hamma manbalar' }, ...sources.map((s) => ({ value: s, label: s }))]} />
+          options={[{ value: '', label: 'Manbalar' }, ...sources.map((s) => ({ value: s, label: s }))]} />
         <SelectMenu value={fReason} onChange={setFReason} ariaLabel="Sabab" className="h-10 min-w-[170px]"
-          options={[{ value: '', label: 'Hamma sabablar' }, ...reasons.map((r) => ({ value: r.id, label: `${r.kind === 'lost' ? 'Bekor' : 'Öylab'}: ${r.label}` }))]} />
+          options={[{ value: '', label: 'Sabablar' }, ...reasons.map((r) => ({ value: r.id, label: `${r.kind === 'lost' ? 'Bekor' : 'Öylab'}: ${r.label}` }))]} />
         <SelectMenu value={period} onChange={setPeriod} ariaLabel="Davr" className="h-10 min-w-[150px]" options={PERIODS} />
         {period === 'custom' && <DateRangePicker from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />}
         <button type="button" onClick={() => setOnlyOverdue((v) => !v)} aria-pressed={onlyOverdue}
