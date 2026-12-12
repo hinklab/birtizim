@@ -2178,7 +2178,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
   return (
     <MotionProvider>
     <div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto">
-      <header className="flex items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
             <Users className="w-5 h-5" />
@@ -2239,7 +2239,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
             className="min-w-[150px]"
           />
           </div>
-          <label className="relative">
+          <label className="relative min-w-0 flex-1 sm:flex-none">
             <span className="sr-only">Mijozni qidiriş</span>
             <Search className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
             <input
@@ -2247,7 +2247,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
               placeholder="Ism, ID, telefon"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="search-underline h-8 w-56 pl-6 pr-1 bg-transparent text-sm text-slate-900"
+              className="search-underline h-8 w-full sm:w-56 pl-6 pr-1 bg-transparent text-sm text-slate-900"
             />
           </label>
           <button

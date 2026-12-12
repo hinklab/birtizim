@@ -22,6 +22,8 @@ const PUBLIC_ROUTES = [
   '/api/crm/tick',
   // Instagram eslatmasi: pg_cron `ig-followup` — o'sha kalit (crm_tick_secret); GET (sinov) — ichida admin tekshiriladi
   '/api/crm/ig-followup',
+  // App manifesti — brauzer va app qobig'i uni cookie'siz so'raydi (ichida maxfiy narsa yo'q)
+  '/manifest.webmanifest',
 ]
 
 /**

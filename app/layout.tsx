@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import "./globals.css";
 import "./theme-dark.css";
@@ -16,6 +16,20 @@ const onest = Onest({
 export const metadata: Metadata = {
   title: "birtizim",
   description: "birtizim — biznesni boshqarish tizimi",
+  applicationName: "birtizim",
+  // iPhone'da "Uy ekraniga qo'shish" — app kabi ochiladi (brauzer satrisiz)
+  appleWebApp: { capable: true, title: "birtizim", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+};
+
+// Brauzer/app yuqori satri rangi: yorug' rejimda oq, qorong'ida sidebar rangi
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#373435" },
+  ],
 };
 
 export default function RootLayout({
