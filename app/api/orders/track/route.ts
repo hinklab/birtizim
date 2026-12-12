@@ -9,6 +9,7 @@ import { notifyNewWork } from '@/lib/notify/notify'
 import { BONUS_TRACK, awardReadyBonus, notifyPoints, trackLabel } from '@/lib/kpi/award'
 import { notifyClient } from '@/lib/clientBot/notify'
 import { afterResponse } from '@/lib/server/afterResponse'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
 import type { User } from '@supabase/supabase-js'
 import {
   boardPostpress,
@@ -36,7 +37,9 @@ type Action = (typeof ACTIONS)[number]
  *   print → cutting (kitob) yoki ready;  cutting → ready.
  */
 export async function POST(req: NextRequest) {
-  const actor = await getFileActor()
+  // Kompaniya qo'shimchalari (mes_books) — nextStageFor/isSimpleFlow shunga qaraydi. Usiz kitobli kompaniyada
+  // ham "oddiy oqim" deb hisoblanib, bosma tugagach buyurtma keyingi bosqichga o'tmay qolardi (12-dek, db5c6e5)
+  const [actor] = await Promise.all([getFileActor(), syncCompanyFeatures()])
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => null)
@@ -355,7 +358,7 @@ export async function POST(req: NextRequest) {
         if (res.success) stage = target
         // Tayyor — buyurtmada ishlagan har bir xodimga +1 ball (fonda)
         if (res.success && target === 'ready') background.push(() => awardReadyBonus(orderId))
-        else if (!res.success) console.warn('auto-advance failed:', res.error)
+        else if (!res.success) console.error('auto-advance failed:', orderId, fromStage, '→', target, res.error)
       }
     }
   }
