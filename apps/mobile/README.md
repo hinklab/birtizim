@@ -22,6 +22,16 @@ npm install
 
 ## Android
 
+**Android Studio'siz (shu kompyuterda shunday yig'iladi):** JDK 21 va Android SDK `D:\android-tools` papkasida turadi (Capacitor 9 JDK 21 ni talab qiladi).
+
+```powershell
+$env:JAVA_HOME = 'D:\android-tools\jdk\jdk-21.0.13.1+2'; $env:ANDROID_HOME = 'D:\android-tools\sdk'
+.\android\gradlew.bat -p android assembleDebug   # → android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Sinov APK'sini telefonga Play Market'siz o'rnatish mumkin: faylni telefonga yuborib, "Noma'lum manbalardan o'rnatish"ga ruxsat beriladi.
+
+**Android Studio bilan:**
 1. [Android Studio](https://developer.android.com/studio) o'rnatiladi. U Android SDK'ni ham o'rnatadi.
 2. `npx cap sync android`, so'ng `npx cap open android`.
 3. Sinov uchun telefonni ulab Run ▶ bosiladi.
@@ -29,7 +39,12 @@ npm install
    Imzo kaliti (`.jks`) va uning paroli **faqat egasida** saqlanadi va git'ga qo'shilmaydi.
    Kalit yo'qolsa, app'ni yangilab bo'lmaydi.
 
-## iOS (faqat Mac'da)
+## iOS
+
+Mac yo'q: iOS loyihasi har push'da GitHub Actions'ning bepul Mac'ida yig'ilib tekshiriladi (`.github/workflows/ios.yml`, hozircha imzosiz).
+App Store uchun imzoli yig'ish Apple Developer hisobi ochilgach shu workflow'ga qo'shiladi (sertifikat GitHub Secrets'ga, egasi kiritadi).
+
+Mac bo'lsa:
 
 1. Xcode o'rnatiladi.
 2. `npx cap sync ios`, so'ng `npx cap open ios`.
