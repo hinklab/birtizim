@@ -1376,6 +1376,7 @@ export function LeadChat({ lead: l, onSent, compact }: { lead: Lead; onSent: () 
   return (
     <ChatPanel messages={all} channels={channels} onSent={onSent} compact={compact} forward={{ clientId: l.client?.id ?? null, orderId: l.order_id ?? null }}
       onSend={(ch, text) => api({ action: 'send_message', id: l.id, channel: ch, text })}
+      onSendFile={(ch, media, caption) => api({ action: 'send_message', id: l.id, channel: ch, text: caption, media })}
       emptyText={(label) => (plain ? 'Bu lid bilan yozişma yöq' : `Bu lid bilan ${label}'da yozişma yöq`)} />
   )
 }

@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server'
-import { getFileActor, serviceClient } from '@/lib/storage/access'
+import { NextResponse, type NextRequest } from 'next/server'
+import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { canUseLeads, isUvActor, seesAllLeads } from '@/lib/crm/leads'
 import { supervisorAccess } from '@/lib/crm/team'
 import { chatWaits, isChat, type ChatLeadLite } from '@/lib/crm/chatList'
-import { listTgChats, visibleTgChats } from '@/lib/crm/tgChats'
+import { listTgChats, openTgChat, visibleTgChats } from '@/lib/crm/tgChats'
+import { loadChatReads, markChatRead } from '@/lib/crm/chatReads'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,16 +21,43 @@ export async function GET() {
   let q = serviceClient().from('leads').select('id, assigned_to, stage, result, messages').is('archived_at', null).limit(1000)
   q = uv ? q.eq('line', 'uv') : q.neq('line', 'uv')
   if (!all) q = q.eq('assigned_to', actor.employeeId)
-  const { data, error } = await q
+  const [{ data, error }, reads] = await Promise.all([q, loadChatReads()])
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const rows = ((data || []) as ChatLeadLite[]).filter(isChat)
+  const rows = ((data || []) as (ChatLeadLite & { id: string })[]).filter(isChat)
   const chats = rows.length
-  const waiting = rows.filter(chatWaits).length
+  const waiting = rows.filter((l) => chatWaits(l, reads?.get(`lead:${l.id}`))).length
+  // «Javob shart emas» belgilari — panel ro'yxati ham shulardan hisoblaydi (faqat ko'rinadigan lidlarniki)
+  const leadReads: Record<string, string> = {}
+  for (const l of rows) { const at = reads?.get(`lead:${l.id}`); if (at) leadReads[l.id] = at }
   // Lidsiz Telegram suhbatlari (eski mijozlar; admin va rahbarga — boshqalar ham): so'nggi 7 kunda javob kutayotganlari
   let clientWaiting = 0
   if (!uv) {
     // Tugmadagi songa faqat bazadagi mijozlar kiradi; «Boshqalar» (noma'lum yozishmalar) soni panel ichida ko'rinadi
     try { clientWaiting = visibleTgChats(await listTgChats(), actor, all).filter((i) => i.waiting && i.kind === 'client').length } catch (e: any) { console.error('tg chats count:', e?.message || e) }
   }
-  return NextResponse.json({ chats, waiting: waiting + clientWaiting, leadWaiting: waiting, clientWaiting, all })
+  return NextResponse.json({ chats, waiting: waiting + clientWaiting, leadWaiting: waiting, clientWaiting, all, reads: leadReads, readsReady: reads !== null })
+}
+
+/** POST { kind: 'lead' | 'tg', id } — suhbatni «javob shart emas» deb belgilash (mijoz yana yozsa, yana kutadi) */
+export async function POST(req: NextRequest) {
+  const actor = await getFileActor()
+  if (!actor?.employeeId || !canUseLeads(actor)) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
+  const body = await req.json().catch(() => null)
+  const bad = (m: string, s = 400) => NextResponse.json({ error: m }, { status: s })
+  const all = seesAllLeads(actor) || isUvActor(actor) || Boolean((await supervisorAccess(actor))?.supervisor)
+  const id = String(body?.id || '')
+  let key: string
+  if (body?.kind === 'lead') {
+    if (!UUID_RE.test(id)) return bad('Lid notöğri')
+    const { data: lead } = await serviceClient().from('leads').select('id, assigned_to').eq('id', id).maybeSingle()
+    if (!lead || (!all && (lead as any).assigned_to !== actor.employeeId)) return bad('Suhbat topilmadi', 404)
+    key = `lead:${id}`
+  } else if (body?.kind === 'tg') {
+    const chat = await openTgChat(Number(id), actor, all)
+    if (!chat) return bad('Suhbat topilmadi', 404)
+    key = `tg:${chat.chat_id}`
+  } else return bad('Suhbat turi notöğri')
+  const err = await markChatRead(key, actor.employeeId)
+  if (err) return bad(err, 500)
+  return NextResponse.json({ ok: true })
 }

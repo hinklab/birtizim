@@ -5,7 +5,7 @@
 // Ro'yxat yengil (/api/crm/chats/tg — faqat oxirgi xabar), suhbat ochilganda xabarlari alohida yuklanadi.
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Link2, Loader2, UserPlus } from 'lucide-react'
+import { ArrowLeft, Check, Link2, Loader2, UserPlus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ChatPanel, type ChatMsg } from '@/components/crm/ChatPanel'
 import { TelegramLogo } from '@/components/crm/BrandIcons'
@@ -83,7 +83,9 @@ export function TgRow({ item: i, active, showOwner, now, onOpen }: { item: TgIte
 type Full = TgItem & { bc_id: string | null; messages: ChatMsg[]; lead_id: string | null }
 
 /** Ochilgan suhbat: sarlavha (orqaga, kim, amallar) + yozishma (Telegram, kompaniya akkaunti nomidan) */
-export function TgChatView({ item, canManage, managers = [], onBack, onChanged, onLead }: {
+export function TgChatView({ item, canManage, managers = [], onBack, onChanged, onLead, onNoReply }: {
+  /** Berilsa — «Javob shart emas» tugmasi */
+  onNoReply?: () => void
   item: TgItem
   /** Mas'ul tanlovi uchun menejerlar (admin va rahbarda) */
   managers?: { id: string; name: string }[]
@@ -150,6 +152,12 @@ export function TgChatView({ item, canManage, managers = [], onBack, onChanged, 
               : 'Bazadagi mijozga boğlanmagan'}
           </p>
         </div>
+        {onNoReply && (
+          <button type="button" onClick={onNoReply} title="Javob şart emas — suhbat «javob kutmoqda»dan çiqadi. Mijoz yana yozsa, qaytadi" aria-label="Javob şart emas"
+            className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 hover:text-emerald-700">
+            <Check className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
         {/* Mijozning mas'ul menejeri: suhbat o'sha menejerga ko'rinadi (admin va rahbar belgilaydi) */}
         {canManage && cur.kind === 'client' && managers.length > 0 && (
           <SelectMenu value={cur.owner?.id || ''} onChange={(v) => void assign(v)} ariaLabel="Mas'ul menejer" className="min-w-[11rem] shrink-0"
@@ -181,6 +189,11 @@ export function TgChatView({ item, canManage, managers = [], onBack, onChanged, 
           }]}
           onSend={async (_ch, text) => {
             const r = await fetch('/api/crm/chats/tg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: item.chat_id, text }) })
+            const j = await r.json().catch(() => ({}))
+            return r.ok ? null : (j?.error || 'Yuborilmadi')
+          }}
+          onSendFile={async (_ch, media, caption) => {
+            const r = await fetch('/api/crm/chats/tg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: item.chat_id, text: caption, media }) })
             const j = await r.json().catch(() => ({}))
             return r.ok ? null : (j?.error || 'Yuborilmadi')
           }}

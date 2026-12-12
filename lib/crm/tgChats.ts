@@ -1,5 +1,7 @@
 import 'server-only'
 import { requestCompanyId, serviceClient, type FileActor } from '@/lib/storage/access'
+import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
+import { loadChatReads, type ChatReads } from '@/lib/crm/chatReads'
 
 // Chat paneli, 2-bosqich (2026-12-12): lidga bog'lanmagan Telegram suhbatlari — eski mijozlar va boshqalar.
 //
@@ -65,7 +67,7 @@ const clientName = (c: ClientRow) => (c.company_name || [c.first_name, c.last_na
 
 type ChatRow = { chat_id: number | string; username: string | null; name: string | null; updated_at: string; last?: any }
 
-function toItem(t: ChatRow, d: Dir, now: number): TgChatItem {
+function toItem(t: ChatRow, d: Dir, now: number, reads?: ChatReads | null): TgChatItem {
   const handle = handleOf(t.username)
   const c = d.byCode.get(firstToken(t.name)) || (handle ? d.byHandle.get(handle) : undefined) || null
   const ownerId = c ? c.assigned_manager_id || d.lastManager.get(c.id) || null : null
@@ -77,7 +79,10 @@ function toItem(t: ChatRow, d: Dir, now: number): TgChatItem {
     title: c ? clientName(c) : (t.name || (handle ? `@${handle}` : 'Telegram suhbati')),
     handle, tg_name: t.name, client: c ? { id: c.id, code: c.client_code, name: clientName(c) } : null,
     owner: ownerId ? { id: ownerId, name: d.names.get(ownerId) || 'Xodim' } : null,
-    last, waiting: Boolean(last && last.from === 'client' && now - Date.parse(last.at) < TG_WAIT_DAYS * 86_400_000),
+    last,
+    // «Javob shart emas» belgilangan va undan keyin mijoz yozmagan bo'lsa — kutmayapti
+    waiting: Boolean(last && last.from === 'client' && now - Date.parse(last.at) < TG_WAIT_DAYS * 86_400_000
+      && !((reads?.get(`tg:${Number(t.chat_id)}`) || '') >= last.at)),
     updated_at: t.updated_at,
   }
 }
@@ -91,13 +96,13 @@ async function openLeadChatIds(): Promise<Set<string>> {
 /** Kompaniyaning lidsiz Telegram suhbatlari (yengil: faqat oxirgi xabar), eng yangisi tepada */
 export async function listTgChats(): Promise<TgChatItem[]> {
   const db = serviceClient()
-  const [d, skip, { data, error }] = await Promise.all([
-    directory(), openLeadChatIds(),
+  const [d, skip, reads, { data, error }] = await Promise.all([
+    directory(), openLeadChatIds(), loadChatReads(),
     db.from('tg_business_chats').select('chat_id, username, name, updated_at, last:messages->-1').order('updated_at', { ascending: false }).limit(3000),
   ])
   if (error) throw new Error(`tg_business_chats: ${error.message}`)
   const now = Date.now()
-  return ((data || []) as unknown as ChatRow[]).filter((t) => !skip.has(String(t.chat_id))).map((t) => toItem(t, d, now))
+  return ((data || []) as unknown as ChatRow[]).filter((t) => !skip.has(String(t.chat_id))).map((t) => toItem(t, d, now, reads))
 }
 
 /** Kim nimani ko'radi: admin va rahbar — hammasini; menejer — faqat o'z mijozlarini */
@@ -110,14 +115,35 @@ export type TgChatFull = TgChatItem & { bc_id: string | null; messages: unknown[
 /** Bitta suhbat (xabarlari bilan) — ruxsat tekshiruvi bilan; ko'rishga haqqi yo'q bo'lsa null */
 export async function openTgChat(chatId: number, actor: FileActor, all: boolean): Promise<TgChatFull | null> {
   if (!Number.isFinite(chatId)) return null
-  const [d, { data }] = await Promise.all([
-    directory(),
+  const [d, reads, { data }] = await Promise.all([
+    directory(), loadChatReads(),
     serviceClient().from('tg_business_chats').select('chat_id, username, name, updated_at, bc_id, lead_id, messages').eq('chat_id', chatId).maybeSingle(),
   ])
   if (!data) return null
   const row = data as any
   const msgs = Array.isArray(row.messages) ? row.messages : []
-  const item = toItem({ ...row, last: msgs[msgs.length - 1] }, d, Date.now())
+  const item = toItem({ ...row, last: msgs[msgs.length - 1] }, d, Date.now(), reads)
   if (!all && !(item.kind === 'client' && item.owner?.id === actor.employeeId)) return null
   return { ...item, bc_id: row.bc_id ?? null, messages: msgs, lead_id: row.lead_id ?? null }
+}
+
+/**
+ * Lidsiz suhbatda mijoz yozdi — mas'ul menejerga bildirişnoma (saytda va, ulangan bo'lsa, Telegram'da).
+ * Faqat bazadagi mijozga mos va mas'uli bor suhbat uchun; ketma-ket xabarlarda har 2 daqiqada bir marta.
+ */
+export async function notifyClientChat(chatId: number, text: string) {
+  const [d, { data }] = await Promise.all([
+    directory(),
+    serviceClient().from('tg_business_chats').select('chat_id, username, name, updated_at, prev:messages->-2').eq('chat_id', chatId).maybeSingle(),
+  ])
+  if (!data) return
+  const row = data as any
+  const item = toItem({ ...row, last: null }, d, Date.now())
+  if (item.kind !== 'client' || !item.owner) return
+  const prev = row.prev && typeof row.prev === 'object' ? row.prev : null
+  if (prev && (prev.from ?? 'client') === 'client' && Date.now() - Date.parse(String(prev.at || 0)) < 2 * 60_000) return
+  await insertStaffNotifications([{
+    recipient_id: item.owner.id, order_id: null, kind: 'lead', track: `tg:${chatId}`, urgency: 'urgent',
+    title: "Mijoz Telegram'da yozdi", body: [item.title, text].filter(Boolean).join('\n').slice(0, 500),
+  }])
 }

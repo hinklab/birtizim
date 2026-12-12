@@ -2,6 +2,8 @@ import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import { botCall, clientBotToken } from '@/lib/clientBot/telegram'
 import { saveChatMedia, transcribeBlob, type ChatMedia } from '@/lib/crm/media'
+import { presignGet } from '@/lib/storage/r2'
+import { notifyClientChat } from '@/lib/crm/tgChats'
 import { likeExact, notifyLead, shouldNotifyInbound } from '@/lib/crm/leads'
 
 // CRM ↔ Telegram Business (HOLAT.md 6.3, L23). Kompaniya akkaunti (Telegram Premium) Sozlamalar → Telegram Business →
@@ -138,7 +140,11 @@ export async function handleBusinessMessage(m: any) {
     // Yangi bog'landi — shu paytgacha bo'lgan butun chat lidga ko'chadi
     if (lead) { await linkTelegramChat(lead.id, username); return }
   }
-  if (!lead) return
+  if (!lead) {
+    // Lidsiz suhbat (eski mijoz): mas'ul menejerga bildirişnoma — chat panelida «Mijozlar» bo'limida ochiladi
+    if (!outgoing) await notifyClientChat(chatId, msg.text).catch((e) => console.error('notifyClientChat:', e?.message || e))
+    return
+  }
 
   await appendMessage(lead.id, msg)
   await db.from('leads').update({ telegram_bc_id: conn.id, ...(outgoing ? {} : { last_inbound_at: at }) }).eq('id', lead.id)
@@ -180,6 +186,43 @@ export async function sendBusinessToChat(chatId: number | null, bcId: string | n
   const msg: ChatMessage = {
     text, at: new Date((Number(r?.date) || Date.now() / 1000) * 1000).toISOString(), from: 'manager', channel: 'telegram',
     ext: `tg:${chatId}:${r?.message_id}`, by,
+  }
+  const { error } = await serviceClient().rpc('append_tg_message', { p_chat: chatId, p_username: null, p_name: null, p_bc: conn.id, p_msg: msg })
+  if (error) console.error('append_tg_message:', error.message)
+  return { error: null, msg }
+}
+
+/** Saytdan yuboriladigan fayl kaliti (brauzer R2 ga o'zi yuklaydi — /api/crm/chats/upload) */
+export const OUT_MEDIA_KEY_RE = /^crm\/media\/telegram\/\d{4}-\d{2}\/[0-9a-f-]{36}\.[a-z0-9]{1,6}$/
+export const OUT_MEDIA_MAX = 20 * 1024 * 1024
+
+/**
+ * Saytdan Telegram'ga fayl yoki rasm (2026-12-12, chat 3-bosqich): fayl R2 da turadi, Telegram uni vaqtinchalik imzolangan
+ * havoladan o'zi yuklab oladi (URL orqali: rasm 5 MB gacha, boshqa fayl 20 MB gacha). Xabar chat yozuviga media bilan qo'shiladi.
+ */
+export async function sendBusinessMediaToChat(
+  chatId: number | null, bcId: string | null, media: ChatMedia, caption: string, by: string | null,
+): Promise<{ error: string | null; msg?: ChatMessage }> {
+  if (!chatId || !bcId) return { error: "Bu mijoz bilan Telegram'da hali yozişilmagan — mijoz kompaniya akkauntiga birinçi yozişi kerak" }
+  if (!OUT_MEDIA_KEY_RE.test(media.key)) return { error: 'Fayl kaliti notöğri' }
+  if ((media.size || 0) > OUT_MEDIA_MAX) return { error: 'Fayl 20 MB dan katta — Telegram orqali yuborib bölmaydi' }
+  const conn = await getConnection(bcId)
+  if (!conn || !conn.is_enabled) return { error: "Telegram Business ulanişi öçirilgan. Akkauntda Telegram Business → Chatbotlar'ni tekşiring" }
+  if (!conn.can_reply) return { error: "Botga javob yoziş ruxsati berilmagan (Telegram Business → Chatbotlar → ruxsatlar)" }
+  const name = media.name || media.key.split('/').pop()!
+  const url = presignGet(media.key, name, false)
+  const photo = media.kind === 'image' && /^image\/(jpeg|png|webp)$/.test(media.type) && (media.size || 0) <= 5 * 1024 * 1024
+  const video = media.kind === 'video' && media.type === 'video/mp4'
+  const base = { business_connection_id: conn.id, chat_id: chatId, ...(caption ? { caption: caption.slice(0, 1024) } : {}) }
+  const res = photo ? await botCall('sendPhoto', { ...base, photo: url })
+    : video ? await botCall('sendVideo', { ...base, video: url })
+    : await botCall('sendDocument', { ...base, document: url })
+  if (!res?.ok) return { error: `Telegram yubormadi: ${res?.description || 'tarmoq xatosi'}` }
+  const r = res.result
+  const tag = photo ? '[Rasm]' : video ? '[Video]' : `[Fayl: ${name}]`
+  const msg: ChatMessage = {
+    text: [tag, caption].filter(Boolean).join(' '), at: new Date((Number(r?.date) || Date.now() / 1000) * 1000).toISOString(),
+    from: 'manager', channel: 'telegram', ext: `tg:${chatId}:${r?.message_id}`, by, media,
   }
   const { error } = await serviceClient().rpc('append_tg_message', { p_chat: chatId, p_username: null, p_name: null, p_bc: conn.id, p_msg: msg })
   if (error) console.error('append_tg_message:', error.message)

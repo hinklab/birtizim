@@ -6,7 +6,8 @@ import { getCrmWork } from '@/lib/crm/workConfig'
 import { cleanFieldValue, renameLegacyKeys } from '@/lib/crm/fields'
 import { UUID_RE, getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
 import { formatClientLabel } from '@/lib/orders/displayNumber'
-import { appendMessage, linkTelegramChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
+import { appendMessage, linkTelegramChat, OUT_MEDIA_KEY_RE, sendBusinessMediaToChat, sendBusinessText } from '@/lib/crm/telegramBusiness'
+import { mediaKindOf, type ChatMedia } from '@/lib/crm/media'
 import { BOT_PAUSE_HOURS, linkManychatManually, sendInstagramText } from '@/lib/crm/manychat'
 import {
   LEAD_STAGES, canAccessLeadLine, canUseLeads, findExistingLead, isUvActor, leadLineFor, withStageSince, withTaskInfo, leadEvent, matchClient, nextAssignee, normalizeHandle, notifyLead, normalizePhone, seesAllLeads, splitContact,
@@ -166,6 +167,14 @@ async function loadOwned(actor: FileActor, id: string, anyOwner = false) {
   return { lead: data as Record<string, any> }
 }
 
+/** Brauzerdan kelgan fayl tavsifi — faqat o'zimiz bergan kalit (crm/media/telegram/…) qabul qilinadi */
+function outMedia(m: any): ChatMedia | null {
+  const key = String(m?.key || '')
+  if (!OUT_MEDIA_KEY_RE.test(key)) return null
+  const type = String(m?.type || 'application/octet-stream').slice(0, 100)
+  return { kind: mediaKindOf(type), key, type, name: m?.name ? String(m.name).slice(0, 120) : null, size: Math.max(0, Math.floor(Number(m?.size) || 0)) }
+}
+
 const bad = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status })
 
 export async function POST(req: NextRequest) {
@@ -255,9 +264,19 @@ export async function POST(req: NextRequest) {
   // ── Suhbatga yozish (L23): Telegram — kompaniya akkaunti nomidan (Telegram Business). Instagram — hali yo'q
   if (action === 'send_message') {
     const text = String(body.text ?? '').trim().slice(0, 4000)
-    if (!text) return bad('Xabar böş')
+    // Fayl yoki rasm (faqat Telegram): brauzer avval R2 ga yuklaydi (/api/crm/chats/upload), bu yerga `media` keladi
+    const media = body.media && typeof body.media === 'object' && body.channel === 'telegram' ? outMedia(body.media) : null
+    if (body.media && !media) return bad('Fayl notöğri')
+    if (!text && !media) return bad('Xabar böş')
     const { data: emp } = me ? await db.from('employees').select('full_name').eq('id', me).maybeSingle() : { data: null }
     const by = (emp as { full_name?: string } | null)?.full_name ?? null
+    if (media) {
+      const { error: merr, msg } = await sendBusinessMediaToChat(lead.telegram_chat_id ?? null, lead.telegram_bc_id ?? null, media, text, by)
+      if (merr || !msg) return bad(merr || 'Yuborilmadi', 409)
+      await appendMessage(id, msg)
+      await db.from('leads').update({ first_contact_at: lead.first_contact_at ?? now, updated_at: now, ...claim }).eq('id', id)
+      return NextResponse.json({ ok: true })
+    }
     if (body.channel === 'instagram') {
       // ManyChat API orqali; yozilgandan keyin bot shu mijozga BOT_PAUSE_HOURS jim turadi (menejer suhbatni oldi)
       if (!lead.manychat_contact_id) return bad("Bu lid ManyChat suhbatiga hali boğlanmagan — mijoz Instagram'da yana yozgaç boğlanadi", 409)

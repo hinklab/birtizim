@@ -160,6 +160,16 @@ export function NotificationToaster({ employeeId, role }: { employeeId?: string 
   const dismiss = useCallback((id: string) => setNotes((prev) => prev.filter((n) => n.id !== id)), [])
   const open = useCallback((n: Note) => {
     dismiss(n.id)
+    // «Lid / mijoz yozdi» — lid kartasi emas, chat panelida shu suhbat ochiladi (panel bor sahifada). Qolgani — o'z sahifasiga
+    if (n.kind === 'lead' && n.track) {
+      const detail: { leadId?: string; tgId?: number; handled?: boolean } = n.track.startsWith('tg:')
+        ? { tgId: Number(n.track.slice(3)) }
+        : n.track.startsWith('lead:') && /yozdi/i.test(n.title) ? { leadId: n.track.slice(5) } : {}
+      if (detail.leadId || detail.tgId) {
+        window.dispatchEvent(new CustomEvent('crm-chat-open', { detail }))
+        if (detail.handled) return
+      }
+    }
     const href = notificationHref(n)
     if (href) router.push(href)
   }, [dismiss, router])

@@ -12,7 +12,7 @@ import { MessagesSquare } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { ENTER_T, EXIT_T, useSplitClose } from '@/components/crm/SplitWindow'
-import { Inbox } from '@/components/crm/Inbox'
+import { CHAT_OPEN_EVENT, Inbox, SAVE_KEY } from '@/components/crm/Inbox'
 
 // Bu sahifalarda tugma ko'rinmaydi: Yozişmalar sahifasining o'zi va dizayn sahifalari (o'ng pastda o'z chati bor)
 const HIDE = [/^\/leads\/yozishmalar/, /^\/design\//, /^\/orders\/[^/]+\/design/]
@@ -22,6 +22,8 @@ export function CrmChatDock() {
   const [open, setOpen] = useState(false)
   const [waiting, setWaiting] = useState<number | null>(null)
   const [denied, setDenied] = useState(false)
+  // Bildirişnomadan ochilganda panel qayta quriladi (saqlangan holatdan kerakli suhbatni ochadi)
+  const [nonce, setNonce] = useState(0)
 
   const load = useCallback(async () => {
     try {
@@ -32,11 +34,36 @@ export function CrmChatDock() {
   }, [])
   useEffect(() => {
     void load()
-    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60_000)
-    return () => window.clearInterval(i)
+    // Yangi xabar tezroq ko'rinsin: har 30 soniyada va oynaga qaytilganda
+    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30_000)
+    const onFocus = () => void load()
+    window.addEventListener('focus', onFocus)
+    return () => { window.clearInterval(i); window.removeEventListener('focus', onFocus) }
   }, [load])
 
-  if (denied || HIDE.some((r) => r.test(pathname))) return null
+  // «Lid / mijoz yozdi» bildirişnomasi bosildi — lid kartasi emas, shu suhbatning o'zi ochiladi
+  const hidden = denied || HIDE.some((r) => r.test(pathname))
+  useEffect(() => {
+    if (hidden) return
+    const onOpen = (e: Event) => {
+      const d = (e as CustomEvent).detail as { leadId?: string; tgId?: number; handled?: boolean } | undefined
+      if (!d || (!d.leadId && !d.tgId)) return
+      d.handled = true
+      try {
+        const cur = JSON.parse(sessionStorage.getItem(SAVE_KEY) || '{}')
+        sessionStorage.setItem(SAVE_KEY, JSON.stringify({
+          ...cur, q: '', onlyWaiting: false, manager: '', channel: '',
+          ...(d.leadId ? { section: 'leads', openId: d.leadId, tgId: null } : { section: 'clients', tgId: d.tgId, openId: null }),
+        }))
+      } catch { /* saqlanmasa — panel ro'yxat bilan ochiladi */ }
+      setNonce((n) => n + 1)
+      setOpen(true)
+    }
+    window.addEventListener(CHAT_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(CHAT_OPEN_EVENT, onOpen)
+  }, [hidden])
+
+  if (hidden) return null
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
@@ -49,12 +76,12 @@ export function CrmChatDock() {
           </span>
         ) : null}
       </button>
-      {open && <ChatDrawer onClose={() => { setOpen(false); void load() }} />}
+      {open && <ChatDrawer nonce={nonce} onClose={() => { setOpen(false); void load() }} />}
     </>
   )
 }
 
-function ChatDrawer({ onClose }: { onClose: () => void }) {
+function ChatDrawer({ nonce, onClose }: { nonce: number; onClose: () => void }) {
   const { closing, close } = useSplitClose(onClose)
   return (
     <MotionProvider>
@@ -62,7 +89,7 @@ function ChatDrawer({ onClose }: { onClose: () => void }) {
         contentClassName="fixed inset-y-0 right-0 w-[min(100vw,max(30rem,34vw))] max-w-none max-h-none h-full rounded-none shadow-none bg-transparent overflow-visible !animate-none">
         <m.div className="h-full bg-white border-l border-slate-200"
           initial={{ x: '100%' }} animate={{ x: closing ? '100%' : '0%' }} transition={closing ? EXIT_T : ENTER_T}>
-          <Inbox dock onClose={close} />
+          <Inbox key={nonce} dock onClose={close} />
         </m.div>
       </Modal>
     </MotionProvider>

@@ -24,13 +24,14 @@ type Msg = { text: string; at: string; from?: 'client' | 'bot' | 'manager'; chan
 
 // Qoidalar (nima suhbat, kim javob kutyapti) — lib/crm/chatList.ts: tugmadagi son ham shulardan hisoblanadi
 const lastMsg = (l: Lead) => lastChatMsg(l) as Msg | null
-const waits = (l: Lead) => chatWaits(l)
 const lastAt = (l: Lead) => chatLastAt(l)
 
 /** Panel holati (qidiruv, filtrlar, ochiq suhbat) — panel yopib ochilganda saqlanadi (shu brauzer oynasi davomida) */
 type Section = 'leads' | 'clients' | 'other'
 type Saved = { q: string; onlyWaiting: boolean; manager: string; channel: string; openId: string | null; section: Section; tgId: number | null }
-const SAVE_KEY = 'crm-chat-dock'
+export const SAVE_KEY = 'crm-chat-dock'
+/** Bildirişnoma bosilganda chat paneli shu hodisa bilan ochiladi: detail { leadId } yoki { tgId }; panel `handled = true` qo'yadi */
+export const CHAT_OPEN_EVENT = 'crm-chat-open'
 function loadSaved(): Partial<Saved> {
   try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || '{}') } catch { return {} }
 }
@@ -45,6 +46,10 @@ const BACK_MS = 170
 export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () => void }) {
   const [me, setMe] = useState<{ id: string | null; all: boolean } | null>(null)
   const [leads, setLeads] = useState<Lead[] | null>(null)
+  // «Javob shart emas» belgilari (lid id → vaqt) — /api/crm/chats; jadval bazaga qo'yilmagan bo'lsa readsReady false
+  const [reads, setReads] = useState<Record<string, string>>({})
+  const [readsReady, setReadsReady] = useState(false)
+  const waits = useCallback((l: Lead) => chatWaits(l, reads[l.id]), [reads])
   const [err, setErr] = useState('')
   const saved = useMemo(() => (dock ? loadSaved() : {}), [dock])
   const [openId, setOpenId] = useState<string | null>(saved.openId ?? null)
@@ -74,10 +79,14 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch('/api/leads', { cache: 'no-store' })
+      const [r, c] = await Promise.all([
+        fetch('/api/leads', { cache: 'no-store' }),
+        fetch('/api/crm/chats', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null),
+      ])
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       applyStageConfig(j.stages)
+      if (c) { setReads(c.reads || {}); setReadsReady(Boolean(c.readsReady)) }
       setLeads(j.leads as Lead[])
       setMe(j.me || null)
       setErr('')
@@ -102,7 +111,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
     const a = (l as any).assigned_to as string | null
     return (!manager || (manager === 'none' ? !a : a === manager)) && (!channel || chatChannel(l) === channel)
   }), [chats, manager, channel])
-  const waitingCount = useMemo(() => scoped.filter(waits).length, [scoped])
+  const waitingCount = useMemo(() => scoped.filter(waits).length, [scoped, waits])
   const managers = useMemo(() => {
     const m = new Map<string, string>()
     for (const l of chats) if (l.assignee?.full_name && (l as any).assigned_to) m.set((l as any).assigned_to, l.assignee.full_name)
@@ -112,7 +121,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
     const s = q.trim().toLowerCase().replace(/\s/g, '')
     return scoped.filter((l) => (!onlyWaiting || waits(l))
       && (!s || [leadName(l), l.phone, l.instagram, l.telegram, l.contact_raw, lastMsg(l)?.text].some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))))
-  }, [scoped, q, onlyWaiting])
+  }, [scoped, q, onlyWaiting, waits])
   const open = useMemo(() => (section === 'leads' ? (leads || []).find((l) => l.id === openId) || null : null), [leads, openId, section])
   // Lidsiz Telegram suhbatlari: bo'lim, menejer (mas'ul), qidiruv va «javob kutmoqda» bo'yicha
   const tgAll = tg.items || []
@@ -284,13 +293,15 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
         <motion.section aria-label="Yozişma" className="absolute inset-0 z-10 flex min-h-0 flex-col bg-white"
           initial={{ x: '100%' }} animate={{ x: backing ? '100%' : '0%' }} transition={backing ? EXIT_T : ENTER_T}>
           <TgChatView key={tgOpen.chat_id} item={tgOpen} canManage={Boolean(me?.all)} managers={tg.managers} onBack={back} onChanged={() => void tg.load()}
+            onNoReply={readsReady && tgOpen.waiting ? async () => { await markRead('tg', String(tgOpen.chat_id)); await tg.load() } : undefined}
             onLead={(leadId) => { setTgId(null); setSection('leads'); setOpenId(leadId); void load() }} />
         </motion.section>
       )}
       {dock ? open && (
         <motion.section aria-label="Yozişma" className="absolute inset-0 z-10 flex min-h-0 flex-col bg-white"
           initial={{ x: '100%' }} animate={{ x: backing ? '100%' : '0%' }} transition={backing ? EXIT_T : ENTER_T}>
-          <ChatView lead={open} dock onBack={back} onNavigate={onClose} onSent={() => void load()} />
+          <ChatView lead={open} dock onBack={back} onNavigate={onClose} onSent={() => void load()}
+            onNoReply={readsReady && waits(open) ? async () => { await markRead('lead', open.id); await load() } : undefined} />
         </motion.section>
       ) : (
         <section aria-label="Yozişma" className={cn('min-h-0 min-w-0 flex-1 flex-col bg-white', open ? 'flex' : 'hidden lg:flex')}>
@@ -304,6 +315,20 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
       )}
     </div>
   )
+}
+
+export function NoReplyButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} title="Javob şart emas — suhbat «javob kutmoqda»dan çiqadi. Mijoz yana yozsa, qaytadi" aria-label="Javob şart emas"
+      className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 hover:text-emerald-700">
+      <Check className="w-4 h-4" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** «Javob shart emas»: suhbat «javob kutmoqda»dan chiqadi; mijoz yana yozsa — yana kutadi */
+async function markRead(kind: 'lead' | 'tg', id: string) {
+  await fetch('/api/crm/chats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }) }).catch(() => null)
 }
 
 /** Telefon raqami: bosilsa nusxalanadi (kompyuterda qöng‘iroq ilovasi yöq); telefonda — yonida qöng‘iroq tugmasi */
@@ -329,7 +354,11 @@ function PhoneCopy({ phone }: { phone: string }) {
 }
 
 /** Suhbat: sarlavha (orqaga, ism, telefon, lidni oçiş) + yozişma paneli (Instagram / Telegram — LeadChat) */
-function ChatView({ lead, dock = false, onBack, onNavigate, onSent }: { lead: Lead; dock?: boolean; onBack: () => void; onNavigate?: () => void; onSent: () => void }) {
+function ChatView({ lead, dock = false, onBack, onNavigate, onSent, onNoReply }: {
+  lead: Lead; dock?: boolean; onBack: () => void; onNavigate?: () => void; onSent: () => void
+  /** Berilsa — «Javob shart emas» tugmasi (suhbat javob kutayotgan bo'lsa) */
+  onNoReply?: () => void
+}) {
   return (
     <>
       <div className={cn('flex shrink-0 items-center gap-2 border-b border-slate-200 px-3', dock ? 'h-16' : 'py-2')}>
@@ -344,6 +373,7 @@ function ChatView({ lead, dock = false, onBack, onNavigate, onSent }: { lead: Le
             {dock ? [stageLabelOfLead(lead), lead.assignee?.full_name || 'biriktirilmagan'].join(' · ') : leadName(lead) ? leadTitle(lead) : ''}
           </p>
         </div>
+        {onNoReply && <NoReplyButton onClick={onNoReply} />}
         {lead.phone && <PhoneCopy phone={lead.phone} />}
         {/* Lid kartasi ochilganda chat paneli yopiladi (aks holda karta ustida ochiq qolardi) */}
         <Link href={`/leads?lead=${lead.id}`} onClick={onNavigate}

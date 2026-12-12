@@ -12,6 +12,7 @@ import { MediaPlayer } from '@/components/media/MediaPlayer'
 import { isPdfFile, usePdfViewer } from '@/components/media/usePdfViewer'
 import { VoiceNote } from '@/components/crm/VoiceNote'
 import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
+import { TemplatesButton } from '@/components/crm/ChatTemplates'
 import { SPLIT_FOOT_MIN_H, SPLIT_HEAD_H } from '@/components/crm/SplitWindow'
 import { formatDayTime } from '@/lib/utils/format'
 import Lightbox from 'yet-another-react-lightbox'
@@ -101,7 +102,12 @@ type DesignOrder = { id: string; number: string | null; name: string; stage: str
 const STAGE_SHORT: Record<string, string> = { reception: 'PDF buyurtma', design: 'Dizayn TB', design_ready: 'Dizayn TY', print: 'Bosma', cutting: 'Bosmadan keyin', ready: 'Tayyor' }
 const MEDIA_TAG = /^\[(Rasm|Ovozli xabar|Video|Video xabar|Audio|Fayl[^\]]*)\]\s*/
 
-export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyText, forward, compact = false }: {
+export function ChatPanel({ messages, channels, onSend, onSendFile, onSent, loading, emptyText, forward, compact = false }: {
+  /**
+   * Fayl yoki rasm yuborish (faqat Telegram). Berilsa — yozish maydoni yonida biriktirish tugmasi chiqadi: fayl avval
+   * R2 ga yuklanadi (/api/crm/chats/upload), so'ng shu funksiya `media` bilan chaqiriladi. Xato bo'lsa — matn
+   */
+  onSendFile?: (ch: ChatChannel, media: ChatMedia, caption: string) => Promise<string | null>
   /** Ixcham sarlavha (chat paneli): mijoz ismi ustidagi sarlavhada bor — bu yerda faqat kanal va @username, bir qator */
   compact?: boolean
   /** Berilsa — sarlavhada "Dizaynerga" tugmasi (mijozning buyurtmalaridan biriga yuboriladi) */
@@ -120,6 +126,8 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
   const [sending, setSending] = useState(false)
   const [sendErr, setSendErr] = useState('')
   const [pending, setPending] = useState<ChatMsg[]>([])
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
   const ids = channels.map((c) => c.id)
   const latest = messages.length ? chOf(messages[messages.length - 1]) : ids[0]
   const [chosen, setChosen] = useState<ChatChannel | null>(null)
@@ -194,6 +202,31 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
     setSending(false)
     if (err) { setSendErr(err); setPending((p) => p.filter((x) => x !== mine)); setDraft(text); return }
     onSent?.()
+  }
+
+  /** Fayl tanlandi: R2 ga yuklaymiz, keyin Telegram'ga yuboramiz. Yozilgan matn — fayl izohi (caption) bo'lib ketadi */
+  async function sendFile(file: File) {
+    if (!onSendFile || uploading) return
+    setSendErr('')
+    if (file.size > 20 * 1024 * 1024) { setSendErr('Fayl 20 MB dan katta — Telegram orqali yuborib bölmaydi'); return }
+    setUploading(true)
+    try {
+      const r = await fetch('/api/crm/chats/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: file.name, type: file.type, size: file.size }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || 'Fayl yuklanmadi')
+      const put = await fetch(j.url, { method: 'PUT', body: file, headers: { 'content-type': j.media.type } })
+      if (!put.ok) throw new Error(`Fayl yuklanmadi (${put.status})`)
+      const caption = draft.trim()
+      const err = await onSendFile(ch, j.media as ChatMedia, caption)
+      if (err) throw new Error(err)
+      setDraft('')
+      onSent?.()
+    } catch (e: any) {
+      setSendErr(e?.message || 'Fayl yuborilmadi')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
   }
 
   return (
@@ -300,6 +333,19 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
         <form className={cn(SPLIT_FOOT_MIN_H, 'shrink-0 border-t border-slate-100 p-2.5')} onSubmit={(e) => { e.preventDefault(); void send() }}>
           {sendErr && <p role="alert" className="px-1 pb-2 text-xs font-medium text-rose-600">{sendErr}</p>}
           <div className="flex items-end gap-2">
+            {/* Tayyor javoblar — matn yozish maydoniga qo'yiladi (yuborilmaydi) */}
+            <TemplatesButton onPick={(t) => setDraft((d) => (d.trim() ? `${d.trimEnd()}\n${t}` : t))} />
+            {onSendFile && spec.canWrite && ch === 'telegram' && (
+              <>
+                <input ref={fileRef} type="file" className="sr-only" tabIndex={-1} aria-hidden="true"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void sendFile(f) }} />
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || sending}
+                  aria-label="Fayl yoki rasm yuboriş" title="Fayl yoki rasm yuboriş (20 MB gaça). Yozilgan matn — fayl izohi böladi"
+                  className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                  {uploading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Paperclip className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </>
+            )}
             <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={1} placeholder="Xabar yozing…" aria-label="Xabar"
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }}
               className="flex-1 min-h-10 max-h-32 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none [field-sizing:content]" />

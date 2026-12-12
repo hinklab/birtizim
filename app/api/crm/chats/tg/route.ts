@@ -3,7 +3,8 @@ import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { canUseLeads, isUvActor, seesAllLeads } from '@/lib/crm/leads'
 import { supervisorAccess } from '@/lib/crm/team'
 import { listTgChats, openTgChat, resetTgDirectory, visibleTgChats } from '@/lib/crm/tgChats'
-import { appendMessage, sendBusinessToChat } from '@/lib/crm/telegramBusiness'
+import { appendMessage, OUT_MEDIA_KEY_RE, sendBusinessMediaToChat, sendBusinessToChat } from '@/lib/crm/telegramBusiness'
+import { mediaKindOf, type ChatMedia } from '@/lib/crm/media'
 
 export const dynamic = 'force-dynamic'
 
@@ -87,9 +88,20 @@ export async function POST(req: NextRequest) {
   }
 
   const text = String(body?.text ?? '').trim().slice(0, 4000)
-  if (!text) return bad('Xabar böş')
+  // Fayl yoki rasm: brauzer avval R2 ga yuklaydi (/api/crm/chats/upload), bu yerga `media` keladi
+  let media: ChatMedia | null = null
+  if (body?.media) {
+    const key = String(body.media.key || '')
+    if (!OUT_MEDIA_KEY_RE.test(key)) return bad('Fayl notöğri')
+    const type = String(body.media.type || 'application/octet-stream').slice(0, 100)
+    media = { kind: mediaKindOf(type), key, type, name: body.media.name ? String(body.media.name).slice(0, 120) : null, size: Math.max(0, Math.floor(Number(body.media.size) || 0)) }
+  }
+  if (!text && !media) return bad('Xabar böş')
   const { data: emp } = await db.from('employees').select('full_name').eq('id', w.actor.employeeId!).maybeSingle()
-  const { error, msg } = await sendBusinessToChat(full.chat_id, full.bc_id, text, (emp as { full_name?: string } | null)?.full_name ?? null)
+  const by = (emp as { full_name?: string } | null)?.full_name ?? null
+  const { error, msg } = media
+    ? await sendBusinessMediaToChat(full.chat_id, full.bc_id, media, text, by)
+    : await sendBusinessToChat(full.chat_id, full.bc_id, text, by)
   if (error || !msg) return bad(error || 'Yuborilmadi', 409)
   // Shu chatga bog'langan (arxivdagi) lid bo'lsa — uning suhbatiga ham, mijoz oynasidagi kabi
   const { data: lead } = await db.from('leads').select('id').eq('telegram_chat_id', full.chat_id).order('created_at', { ascending: false }).limit(1).maybeSingle()
