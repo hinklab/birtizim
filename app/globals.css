@@ -763,6 +763,8 @@ html.dark .hub-card:hover, html.dark .hub-card:focus-visible { background: #ecea
 html.dark .hub-card:hover :is(span, svg), html.dark .hub-card:focus-visible :is(span, svg) { color: inherit; }
 html.dark .hub-card:hover span span + span, html.dark .hub-card:focus-visible span span + span { color: #6b6866; }
 /* Yopiq bo'lim (kompaniya sozlamasida o'chirilgan) */
+html.dark .hub-skel-card { background: #1b1a1a !important; }
+html.dark .hub-skel { background: #2a2827 !important; }
 html.dark .hub-locked { background: #201f1f !important; color: #4a4745 !important; }
 
 /* Qorong'i rejim: logo rangida qo'lda yozilgan tugmalar (bg-[#373435]) panel fonida (#2a2828) ko'rinmay qolardi —

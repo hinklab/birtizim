@@ -1,5 +1,6 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
+import { getStageConfig } from '@/lib/crm/stageConfig'
 
 // CRM → Analitika (savdo paneli, 2026-12-12). Faqat CRM lidlaridan: bitim — "Buyurtma berdi" bosqichiga o'tgan
 // yoki buyurtmaga bog'langan lid; fakt — o'sha buyurtma summasi (bekor qilingan buyurtma sanalmaydi),
@@ -18,7 +19,12 @@ export interface ManagerStat {
   leads: number
   offers: number
   deals: number
+  /** Birinchi natijagacha vaqt, daqiqa (mediana) — shu oyda kelgan lidlar */
+  replyMin: number | null
+  /** Shu oydagi qo'ng'iroqlar (Moi zvonki) */
+  calls: number
 }
+export interface SourceStat { name: string; leads: number; offers: number; deals: number; fact: number }
 export interface SalesAnalyticsData {
   month: string
   plan: number
@@ -30,6 +36,13 @@ export interface SalesAnalyticsData {
   offers: number
   history: { month: string; plan: number; fact: number }[]
   managers: ManagerStat[]
+  /** Manbalar (Hisobotdan ko'chdi, 2026-12-12): shu oyda kelgan lidlar manba bo'yicha */
+  sources: SourceStat[]
+  /** Bekor bo'lish sabablari — shu oyda kelib "Bekor" bo'lgan lidlar */
+  lostReasons: { label: string; count: number }[]
+  /** Hozir ochiq lidlar (oyga qaramay): bosqich bo'yicha soni va lidda yozilgan summa */
+  openStages: { key: string; label: string; count: number; sum: number }[]
+  openSum: number
 }
 
 const TZ = 5 * 3600_000 // Toshkent
@@ -80,6 +93,13 @@ const planOf = (p: PlanMonth | undefined) => {
 interface LeadRow {
   id: string; created_at: string; updated_at: string | null; stage: string; result: string | null
   assigned_to: string | null; order_id: string | null; request: { amount?: number | string } | null
+  source?: string | null; reason_id?: string | null; first_contact_at?: string | null
+}
+const median = (xs: number[]) => {
+  if (!xs.length) return null
+  const s = [...xs].sort((a, b) => a - b)
+  const i = Math.floor(s.length / 2)
+  return s.length % 2 ? s[i] : Math.round((s[i - 1] + s[i]) / 2)
 }
 
 export async function salesAnalytics(month: string): Promise<SalesAnalyticsData> {
@@ -88,13 +108,19 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   const to = monthStart(shiftMonth(month, 1)).toISOString()
 
   // Bitimlar: oyidan qat'i nazar hamma yutilgan / buyurtmaga bog'langan lidlar (keyin bitim oyi bo'yicha saralanadi)
-  const [dealRes, monthRes, empRes, plan] = await Promise.all([
+  const from = monthStart(month).toISOString()
+  const [dealRes, monthRes, empRes, plan, openRes, reasonRes, callRes, stageCfg] = await Promise.all([
     db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request')
       .neq('line', 'uv').or('result.eq.won,stage.eq.won,order_id.not.is.null').limit(5000),
-    db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request')
-      .neq('line', 'uv').gte('created_at', monthStart(month).toISOString()).lt('created_at', to).limit(5000),
+    db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request, source, reason_id, first_contact_at')
+      .neq('line', 'uv').gte('created_at', from).lt('created_at', to).limit(5000),
     db.from('employees').select('id, full_name, role, is_active'),
     loadSalesPlan(),
+    // Hozir ochiq lidlar: natijasiz, arxivda emas, "Bekor"/"Buyurtma berdi" emas
+    db.from('leads').select('stage, request').neq('line', 'uv').is('result', null).is('archived_at', null).not('stage', 'in', '(won,lost)').limit(5000),
+    db.from('lead_reasons').select('id, label'),
+    db.from('calls').select('employee_id').gte('started_at', from).lt('started_at', to).limit(20000),
+    getStageConfig(),
   ])
   if (dealRes.error) throw new Error(dealRes.error.message)
   if (monthRes.error) throw new Error(monthRes.error.message)
@@ -152,6 +178,10 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   for (const d of monthDeals) if (d.lead.assigned_to) ids.add(d.lead.assigned_to)
   for (const id of Object.keys(p?.managers || {})) ids.add(id)
   const nameOf = new Map(emps.map((e) => [e.id, e.full_name]))
+  const replyOf = (ls: LeadRow[]) => median(ls.filter((l) => l.first_contact_at)
+    .map((l) => Math.max(0, Math.round((new Date(l.first_contact_at!).getTime() - new Date(l.created_at).getTime()) / 60_000))))
+  const callsBy = new Map<string | null, number>()
+  for (const c of (callRes.data || []) as { employee_id: string | null }[]) callsBy.set(c.employee_id, (callsBy.get(c.employee_id) || 0) + 1)
   const rows: ManagerStat[] = Array.from(ids).filter((id) => nameOf.has(id)).map((id) => {
     const own = monthDeals.filter((d) => d.lead.assigned_to === id)
     const leads = monthLeads.filter((l) => l.assigned_to === id)
@@ -159,6 +189,7 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
       id, name: nameOf.get(id)!, plan: p?.managers?.[id] || 0,
       fact: own.reduce((s, d) => s + d.amount, 0),
       leads: leads.length, offers: leads.filter((l) => offered.has(l.id)).length, deals: own.length,
+      replyMin: replyOf(leads), calls: callsBy.get(id) || 0,
     }
   })
   // Biriktirilmagan lidlar ham ko'rinsin (aks holda jami bilan qatorlar yig'indisi mos kelmaydi)
@@ -168,6 +199,7 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     rows.push({
       id: null, name: 'Biriktirilmagan', plan: 0, fact: unDeals.reduce((s, d) => s + d.amount, 0),
       leads: unLeads.length, offers: unLeads.filter((l) => offered.has(l.id)).length, deals: unDeals.length,
+      replyMin: replyOf(unLeads), calls: callsBy.get(null) || 0,
     })
   }
   rows.sort((a, b) => (a.id === null ? 1 : b.id === null ? -1 : b.fact - a.fact || b.leads - a.leads || a.name.localeCompare(b.name)))
@@ -178,8 +210,41 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
     fact: deals.filter((d) => d.month === m).reduce((s, d) => s + d.amount, 0),
   }))
 
+  // Manbalar: lid va taklif — shu oyda kelganlar; bitim va fakt — shu oy bitimlari, lid manbasi bo'yicha
+  const srcName = (l: LeadRow) => (l.source || '').trim() || "Ko'rsatilmagan"
+  const srcMap = new Map<string, SourceStat>()
+  const src = (n: string) => { let x = srcMap.get(n); if (!x) { x = { name: n, leads: 0, offers: 0, deals: 0, fact: 0 }; srcMap.set(n, x) } return x }
+  for (const l of monthLeads) { const x = src(srcName(l)); x.leads++; if (offered.has(l.id)) x.offers++ }
+  if (monthDeals.length) {
+    const ids = monthDeals.map((d) => d.lead.id)
+    const srcOf = new Map<string, string | null>()
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data } = await db.from('leads').select('id, source').in('id', ids.slice(i, i + 200))
+      for (const r of (data || []) as { id: string; source: string | null }[]) srcOf.set(r.id, r.source)
+    }
+    for (const d of monthDeals) { const x = src(srcName({ ...d.lead, source: srcOf.get(d.lead.id) ?? null })); x.deals++; x.fact += d.amount }
+  }
+  const sources = Array.from(srcMap.values()).sort((a, b) => b.leads - a.leads || b.fact - a.fact)
+
+  const reasonLabel = new Map(((reasonRes.data || []) as { id: string; label: string }[]).map((r) => [r.id, r.label]))
+  const lostMap = new Map<string, number>()
+  for (const l of monthLeads) {
+    if (l.stage !== 'lost' || l.result === 'won') continue
+    const label = (l.reason_id && reasonLabel.get(l.reason_id)) || "Sabab ko'rsatilmagan"
+    lostMap.set(label, (lostMap.get(label) || 0) + 1)
+  }
+  const lostReasons = Array.from(lostMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count)
+
+  const openRows = (openRes.data || []) as { stage: string; request: { amount?: number | string } | null }[]
+  const openStages = stageCfg.order.filter((k) => k !== 'won' && k !== 'lost').map((key) => {
+    const items = openRows.filter((l) => l.stage === key)
+    return { key, label: stageCfg.labels[key], count: items.length, sum: items.reduce((s, l) => s + (Number(l.request?.amount) || 0), 0) }
+  })
+
   return {
     month,
+    sources, lostReasons, openStages,
+    openSum: openStages.reduce((s, x) => s + x.sum, 0),
     plan: planSum,
     planIsTotal: isTotal,
     fact: monthDeals.reduce((s, d) => s + d.amount, 0),

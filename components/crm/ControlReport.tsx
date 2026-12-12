@@ -10,11 +10,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, RefreshCw, Settings } fr
 import { formatNumber } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 
-type Row = {
+export type ControlRow = {
   employee_id: string; name: string; open: number; overdue: number; reminders: number; escalations: number
   violations: number; amount: number; test_amount: number; cancelled: number; leads: number; reply_median_min: number | null
 }
-type Penalty = {
+export type Penalty = {
   id: number; lead_id: string | null; employee_id: string; kind: string; label: string | null; lead_title: string | null
   due: string; day: string; day_no: number; amount: number; test: boolean; status: 'active' | 'cancelled'
   cancel_reason: string | null; cancelled_at: string | null; appeal: string | null
@@ -52,7 +52,7 @@ async function post(body: Record<string, unknown>) {
 
 export function ControlReport() {
   const [month, setMonth] = useState(thisMonth)
-  const [data, setData] = useState<{ rows: Row[]; penalties: Penalty[]; me: { id: string | null; all: boolean } } | null>(null)
+  const [data, setData] = useState<{ rows: ControlRow[]; penalties: Penalty[]; me: { id: string | null; all: boolean } } | null>(null)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
   const [fEmp, setFEmp] = useState('')
@@ -197,7 +197,7 @@ export function ControlReport() {
  * Telegram'ni ulaş (5-bosqiç): CRM xabarlari (yangi lid, mijoz yozdi, eslatma, kechikiş, jarima) @BFxabarchi_bot orqali
  * telefonga ham keladi. "Ulaş" — bot havolasi yangi oynada (bir martalik, 30 daqiqa), "Start" bosilgaç ulanadi
  */
-function TelegramCard({ onLinked }: { onLinked: (s: Set<string>) => void }) {
+export function TelegramCard({ onLinked }: { onLinked?: (s: Set<string>) => void }) {
   const [me, setMe] = useState<{ tg_username: string | null; tg_name: string | null; linked_at: string } | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -207,7 +207,7 @@ function TelegramCard({ onLinked }: { onLinked: (s: Set<string>) => void }) {
       const r = await fetch('/api/crm/telegram', { cache: 'no-store' })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
-      setMe(j.me); onLinked(new Set(j.linked || []))
+      setMe(j.me); onLinked?.(new Set(j.linked || []))
       return Boolean(j.me)
     } catch (e: any) {
       setMe(null); setMsg(e?.message || 'Yuklanmadi')
@@ -277,7 +277,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: 'ros
 }
 
 /** Bitta jarima: admin — bekor qiliş (sabab bilan) / qaytariş; menejer — e'tiroz */
-function PenaltyItem({ p, admin, mine, onChanged }: { p: Penalty; admin: boolean; mine: boolean; onChanged: () => void }) {
+export function PenaltyItem({ p, admin, mine, onChanged }: { p: Penalty; admin: boolean; mine: boolean; onChanged: () => void }) {
   const [mode, setMode] = useState<'' | 'cancel' | 'appeal'>('')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)

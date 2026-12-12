@@ -20,6 +20,7 @@ import { PerformancePanel } from '@/components/perf/PerformancePanel'
 import { sectionItem, sectionParent } from '@/lib/motion/variants'
 import { BackgroundPicker } from '@/components/profile/BackgroundPicker'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
+import { TelegramCard } from '@/components/crm/ControlReport'
 
 interface ProfileData {
   id: string
@@ -433,6 +434,8 @@ export default function ProfilePage() {
         <div className="space-y-5">
           {/* PIN kod — Sozlamalarga kira olmaydigan xodimlar (bosmaçi, işçi) ham shu yerda yoqadi */}
           <PinSettings />
+          {/* CRM xabarlari Telegram'ga (Nazorat sahifasidan ko'chdi, 2026-12-12) — CRM'ga kiradigan xodimlarga */}
+          {['admin', 'manager', 'uv'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
           <PerformancePanel />
         </div>
 

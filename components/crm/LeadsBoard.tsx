@@ -16,6 +16,7 @@ import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
 import { LeadCalls } from '@/components/crm/LeadCalls'
+import { MyPenalties } from '@/components/crm/MyPenalties'
 import { applyLeadForm, leadForm, visibleFields } from '@/lib/crm/fields'
 import { hasFeature, manychatPage } from '@/lib/company/features'
 import { useCompanyConfig } from '@/lib/company/context'
@@ -675,6 +676,8 @@ export function LeadsBoard() {
               <Download className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Eksport</span>
             </button>
           )}
+          {/* Menejer: öz jarimalari va e'tiroz (Nazorat sahifasi o'rniga, 2026-12-12) */}
+          {me.id && !me.all && !me.uv && !isUvUser && <MyPenalties />}
           <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
             title="Arxiv" className={cn('h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',
               archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>

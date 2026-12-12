@@ -87,7 +87,9 @@ export async function middleware(request: NextRequest) {
     return pass(request, null)
   }
 
+  const t0 = Date.now()
   const { response, user } = await updateSession(request)
+  const authMs = Date.now() - t0
 
   if (!user) {
     // Bosh sahifa kirmagan odamga ham oçiq: bölimlar kartochkasi va "Kiriş" (app/page.tsx — GuestHub)
@@ -105,12 +107,16 @@ export async function middleware(request: NextRequest) {
 
   // Kompaniya to'xtatilgan (bosh admin, /kompaniyalar) — xodimlar ishlay olmaydi, ma'lumot o'chmaydi. Chiqish ochiq qoladi
   const companyId = companyOfUser(user)
+  const t1 = Date.now()
   if (pathname !== '/api/auth/logout' && await companyPaused(companyId)) {
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: "Tizim vaqtinça töxtatilgan" }, { status: 423 })
     return NextResponse.redirect(new URL('/toxtatilgan', request.url))
   }
 
-  return pass(request, companyId, response)
+  const res = pass(request, companyId, response)
+  // Tezlikni jonli saytda o'lchash (2026-12-12): brauzer DevTools → Network → Timing'da ko'rinadi
+  res.headers.set('Server-Timing', `mw-auth;dur=${authMs}, mw-company;dur=${Date.now() - t1}`)
+  return res
 }
 
 export const config = {
