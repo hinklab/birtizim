@@ -3,6 +3,8 @@ import { serviceClient } from '@/lib/storage/access'
 import { allowedWorkers, SHOP_FLOOR_ROLES } from '@/lib/kpi/workers'
 import { formatClientLabel } from '@/lib/orders/displayNumber'
 import { getOrderUrgency } from '@/lib/utils/capacity'
+import { hasFeature } from '@/lib/company/features'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
 import {
   POSTPRESS_LABELS, PRINT_TRACK_LABELS, boardPostpress, isPostpressOp, pendingPrintTracks, postpressReady,
   type WorkflowOrder,
@@ -75,7 +77,7 @@ async function recipientsFor(work: string, order: { manager_id?: string | null }
 function titleOf(work: string) {
   if (work === 'design') return 'Yangi dizayn işi'
   if (work === 'uv') return 'Yangi iş: UV pechat'
-  if (work === 'ready') return 'Kitob tayyor — mijozga topshiriş'
+  if (work === 'ready') return `${hasFeature('mes_books') ? 'Kitob' : 'Buyurtma'} tayyor — mijozga topshiriş`
   if (work === 'tashqi') return 'Qattiq muqova: sehdagi iş tugadi — tashqi sehga beriş mumkin'
   const label = (PRINT_TRACK_LABELS as Record<string, string>)[work] || (isPostpressOp(work) ? POSTPRESS_LABELS[work] : work)
   return `Yangi iş: ${label}`
@@ -119,7 +121,7 @@ export async function notifyNewWork(
 ) {
   try {
     const db = serviceClient()
-    const { data } = await db.from('orders').select(ORDER_SELECT).eq('id', orderId).maybeSingle()
+    const [{ data }] = await Promise.all([db.from('orders').select(ORDER_SELECT).eq('id', orderId).maybeSingle(), syncCompanyFeatures()])
     if (!data) return
     const order = data as any
     const prev = availableWork(before && 'onlyStage' in before ? { ...order, stage: before.stage } : before)

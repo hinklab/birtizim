@@ -22,6 +22,7 @@ import { MotionProvider } from '@/components/motion/MotionProvider'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { createClient } from '@/lib/supabase/client'
+import { hasFeature } from '@/lib/company/features'
 
 type TickerOrder = {
   id: string
@@ -168,7 +169,7 @@ function buildItems(orders: TickerOrder[]): Item[] {
   if (issues) items.push({ key: 'issues', tone: 'amber', icon: TriangleAlert, count: issues, text: 'ta buyurtmada muammo bor' })
   if (dueTomorrow) items.push({ key: 'tomorrow', tone: 'amber', icon: CalendarDays, count: dueTomorrow, text: 'ta buyurtmaning muddati ertaga' })
   if (printing) items.push({ key: 'printing', tone: 'blue', icon: Printer, count: printing, text: 'ta iş hozir bajarilmoqda' })
-  if (ready) items.push({ key: 'ready', tone: 'green', icon: PackageCheck, count: ready, text: 'ta kitob tayyor, mijozga topşiriş kutilmoqda' })
+  if (ready) items.push({ key: 'ready', tone: 'green', icon: PackageCheck, count: ready, text: `ta ${hasFeature('mes_books') ? 'kitob' : 'buyurtma'} tayyor, mijozga topşiriş kutilmoqda` })
   if (active) items.push({ key: 'active', tone: 'slate', icon: Layers, count: active, text: 'ta buyurtma jarayonda' })
   return items
 }
@@ -559,7 +560,7 @@ function AddForm({ onClose, onSubmit }: { onClose: () => void; onSubmit: (count:
             value={text}
             maxLength={TICKER_TEXT_MAX}
             onChange={(e) => setText(e.target.value.slice(0, TICKER_TEXT_MAX))}
-            placeholder="ta kitob ertaga jönatiladi"
+            placeholder={hasFeature('mes_books') ? 'ta kitob ertaga jönatiladi' : 'ta buyurtma ertaga jönatiladi'}
             className="tk-pop-input mt-1 h-10 w-full rounded-lg px-2.5 text-sm outline-none"
           />
         </label>
