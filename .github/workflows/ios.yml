@@ -55,3 +55,37 @@ jobs:
             build | tail -40
           test -d build/Build/Products/Release-iphoneos/App.app
           echo "App.app yig'ildi"
+
+      # Sinov uchun fayllar (Actions → shu yig'ish → Artifacts):
+      #  - 1tizim-imzosiz.ipa — Sideloadly kabi dastur bilan oddiy Apple ID orqali iPhone'ga (7 kun ishlaydi)
+      #  - 1tizim-simulator.zip — Appetize.io kabi bulutdagi iPhone simulyatoriga yuklash uchun
+      - name: IPA (imzosiz)
+        working-directory: apps/mobile/ios/App
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app out/Payload/
+          (cd out && zip -qr 1tizim-imzosiz.ipa Payload)
+          ls -la out
+
+      - name: Simulyator uchun yig'ish
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -15
+          (cd build-sim/Build/Products/Debug-iphonesimulator && zip -qr ../../../../out/1tizim-simulator.zip App.app)
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 1tizim-ios
+          path: |
+            apps/mobile/ios/App/out/1tizim-imzosiz.ipa
+            apps/mobile/ios/App/out/1tizim-simulator.zip
+          retention-days: 14
