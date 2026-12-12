@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { seesAllLeads, leadEvent } from '@/lib/crm/leads'
+import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
 import { computeKpi, lostReasonsByMonth, type KpiPeriod } from '@/lib/crm/kpi'
 import { currentMonth, salesAnalytics } from '@/lib/crm/salesAnalytics'
@@ -167,9 +168,47 @@ export async function POST(req: NextRequest) {
 
   if (body?.action === 'save_team') {
     if (!seesAllLeads(actor)) return bad('Faqat admin', 403)
-    const value = normalizeCrmTeam({ supervisors: body.supervisors, talk_min: body.talk_min, kpi: body.kpi })
+    const cur = await loadCrmTeam()
+    const value = normalizeCrmTeam({ supervisors: body.supervisors, talk_min: body.talk_min, kpi: body.kpi, proposal: cur.proposal })
     const { error } = await db.from('crm_settings').upsert({ key: 'crm_team', value, updated_at: nowIso, updated_by: actor.employeeId })
     if (error) return bad(error.message, 500)
+    return NextResponse.json({ ok: true, team: value })
+  }
+
+  // ── Maqsad taklifi: rahbar yozadi (kuchga kirmaydi), admin tasdiqlaydi yoki rad etadi
+  if (body?.action === 'propose') {
+    if (!access.supervisor) return bad('Taklifni call center rahbari yozadi', 403)
+    const cur = await loadCrmTeam()
+    const { data: emp } = await db.from('employees').select('full_name').eq('id', actor.employeeId).maybeSingle()
+    const value = normalizeCrmTeam({
+      ...cur,
+      proposal: { kpi: body.kpi, talk_min: body.talk_min, note: String(body.note ?? '').trim() || null, by: actor.employeeId, by_name: (emp as any)?.full_name ?? null, at: nowIso },
+    })
+    const p = value.proposal
+    if (!p) return bad('Taklif notöğri')
+    if (p.talk_min === cur.talk_min && (Object.keys(cur.kpi) as (keyof typeof cur.kpi)[]).every((k) => p.kpi[k] === cur.kpi[k])) return bad('Taklif hozirgi maqsadlar bilan bir xil')
+    const { error } = await db.from('crm_settings').upsert({ key: 'crm_team', value, updated_at: nowIso, updated_by: actor.employeeId })
+    if (error) return bad(error.message, 500)
+    const { data: admins } = await db.from('employees').select('id').eq('role', 'admin').eq('is_active', true)
+    await insertStaffNotifications(((admins || []) as { id: string }[]).map((a) => ({
+      recipient_id: a.id, order_id: null, kind: 'lead', track: 'lead', urgency: 'normal',
+      title: 'Rahbar maqsad taklif qildi', body: `${p.by_name || 'Call center rahbari'}: KPI maqsadlarini özgartiriş taklifi${p.note ? `\n${p.note}` : ''}\nCRM → Rahbar paneli → Sozlama`,
+    })))
+    return NextResponse.json({ ok: true })
+  }
+  if (body?.action === 'proposal_accept' || body?.action === 'proposal_reject') {
+    if (!seesAllLeads(actor)) return bad('Faqat admin', 403)
+    const cur = await loadCrmTeam()
+    const p = cur.proposal
+    if (!p) return bad('Taklif yöq')
+    const ok = body.action === 'proposal_accept'
+    const value = normalizeCrmTeam({ supervisors: cur.supervisors, talk_min: ok ? p.talk_min : cur.talk_min, kpi: ok ? p.kpi : cur.kpi, proposal: null })
+    const { error } = await db.from('crm_settings').upsert({ key: 'crm_team', value, updated_at: nowIso, updated_by: actor.employeeId })
+    if (error) return bad(error.message, 500)
+    await insertStaffNotifications([{
+      recipient_id: p.by, order_id: null, kind: 'lead', track: 'lead', urgency: 'normal',
+      title: ok ? 'Maqsad taklifingiz tasdiqlandi' : 'Maqsad taklifingiz rad etildi', body: ok ? 'Yangi maqsadlar kuçga kirdi.' : 'Maqsadlar özgarmadi.',
+    }])
     return NextResponse.json({ ok: true, team: value })
   }
 

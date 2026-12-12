@@ -157,12 +157,12 @@ async function withClientInfo(l: any) {
 }
 
 /** Menejer faqat o'z lidini (yoki biriktirilmaganini) o'zgartiradi */
-async function loadOwned(actor: FileActor, id: string) {
+async function loadOwned(actor: FileActor, id: string, anyOwner = false) {
   if (!UUID_RE.test(id)) return { err: 'id notöğri' }
   const { data } = await serviceClient().from('leads').select('*').eq('id', id).maybeSingle()
   if (!data) return { err: 'Lid topilmadi' }
   if (!canAccessLeadLine(actor, data.line ?? 'main')) return { err: 'Lid topilmadi' }
-  if (!seesAllLeads(actor) && !isUvActor(actor) && data.assigned_to && data.assigned_to !== actor.employeeId) return { err: "Bu lid boşqa menejerga biriktirilgan" }
+  if (!anyOwner && !seesAllLeads(actor) && !isUvActor(actor) && data.assigned_to && data.assigned_to !== actor.employeeId) return { err: "Bu lid boşqa menejerga biriktirilgan" }
   return { lead: data as Record<string, any> }
 }
 
@@ -218,9 +218,24 @@ export async function POST(req: NextRequest) {
   }
 
   const id = String(body.id || '')
-  const own = await loadOwned(actor!, id)
+  // Call center rahbari boshqa menejerning lidida ikki amal qila oladi: boshqaga o'tkazish va rahbar izohi
+  const supAct = ['assign', 'sup_note'].includes(action) && !seesAllLeads(actor!) && Boolean((await supervisorAccess(actor!))?.supervisor)
+  const own = await loadOwned(actor!, id, supAct)
   if (!own.lead) return bad(own.err!, own.err === 'Lid topilmadi' ? 404 : 403)
   const lead = own.lead
+
+  // ── Rahbar izohi (2026-12-12): lid tarixida alohida rangda; mas'ul operatorga bildirişnoma. Lid egasi o'zgarmaydi
+  if (action === 'sup_note') {
+    if (!seesAllLeads(actor!) && !supAct) return bad('Rahbar izohini faqat rahbar yoki admin yozadi', 403)
+    const note = String(body.note ?? '').trim().slice(0, 2000)
+    if (!note) return bad('Izoh böş')
+    await leadEvent({ leadId: id, actorId: me, type: 'note', note, details: { supervisor: true } })
+    if (lead.assigned_to && lead.assigned_to !== me) {
+      const who = lead.phone || (lead.instagram ? `@${lead.instagram}` : null) || (lead.telegram ? `@${lead.telegram}` : null) || 'Lid'
+      await notifyLead(lead.assigned_to, 'Rahbar izohi', `${who}\n${note}`, id)
+    }
+    return NextResponse.json({ ok: true })
+  }
   // Biriktirilmagan lid bilan ishlagan menejer — uni o'ziga oladi
   const claim = !lead.assigned_to && ['manager', 'uv'].includes(String(actor!.role).toLowerCase()) ? { assigned_to: me } : {}
 

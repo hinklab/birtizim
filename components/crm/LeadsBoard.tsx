@@ -105,7 +105,7 @@ export type Lead = {
   client_label: string | null
   client_orders: number
 }
-type LeadEvent = { id: string; created_at: string; type: string; from_stage: string | null; to_stage: string | null; note: string | null; actor: { full_name: string } | null }
+type LeadEvent = { id: string; created_at: string; type: string; from_stage: string | null; to_stage: string | null; note: string | null; details?: { supervisor?: boolean } | null; actor: { full_name: string } | null }
 
 /** Ustun rangi — buyurtmalar Kanbani bilan bir xil shisha uslubida */
 const COLUMN_STYLE: Record<LeadStage, { tint: string; head: string; dot: string }> = {
@@ -1743,6 +1743,14 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
             <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && await act({ action: 'note', note })) setNote('') }}>
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Izoh yozing" aria-label="Izoh" className={cn(inputCls, 'mt-0 h-9')} />
               <button type="submit" disabled={!note.trim() || saving} className={cn(btnPrimary, 'h-9 px-3 text-xs shrink-0')}>Qöşiş</button>
+              {/* Rahbar izohi: tarixda alohida rangda, mas'ul operatorga bildirişnoma boradi (admin va call center rahbari) */}
+              {canAssign && (
+                <button type="button" disabled={!note.trim() || saving} title="Rahbar izohi — tarixda ajratib körsatiladi, mas'ul operatorga bildirişnoma boradi"
+                  onClick={async () => { if (note.trim() && await act({ action: 'sup_note', note })) setNote('') }}
+                  className="h-9 shrink-0 rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-40">
+                  Rahbar izohi
+                </button>
+              )}
             </form>
             {eventsErr && (
               <p role="alert" className="mt-3 text-sm text-rose-700">
@@ -1754,7 +1762,16 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
               <div className="py-6 flex justify-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin" aria-label="Yuklanmoqda" /></div>
             ) : (
               <ol className="mt-3 space-y-2.5 border-l border-slate-200 ml-1">
-                {events.map((e) => (
+                {events.map((e) => e.type === 'note' && e.details?.supervisor ? (
+                  <li key={e.id} className="relative pl-4 text-sm">
+                    <span className="absolute -left-[4.5px] top-3 w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                      <p className="text-xs font-semibold text-amber-900">Rahbar izohi</p>
+                      <p className="mt-0.5 text-slate-900 whitespace-pre-wrap break-words">{e.note}</p>
+                      <p className="mt-0.5 text-xs text-slate-500 tabular-nums">{stamp(e.created_at)}{e.actor?.full_name ? `, ${e.actor.full_name}` : ''}</p>
+                    </div>
+                  </li>
+                ) : (
                   <li key={e.id} className="relative pl-4 text-sm">
                     <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-slate-300" aria-hidden="true" />
                     <p className="text-slate-800">

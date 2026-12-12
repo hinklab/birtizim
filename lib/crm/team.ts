@@ -16,19 +16,32 @@ import { crmWork, tashkentDateOf } from '@/lib/crm/obligations'
  */
 export type KpiTargets = { o1: number; o2: number; o3: number; o4: number; o5: number; o6: number; o7: number }
 export const DEFAULT_KPI: KpiTargets = { o1: 15, o2: 90, o3: 70, o4: 15, o5: 30, o6: 0, o7: 40 }
-export type CrmTeam = { supervisors: string[]; talk_min: number; kpi: KpiTargets }
+/** Rahbarning maqsad taklifi — admin tasdiqlagach kuchga kiradi */
+export type TargetProposal = { kpi: KpiTargets; talk_min: number; note: string | null; by: string; by_name: string | null; at: string }
+export type CrmTeam = { supervisors: string[]; talk_min: number; kpi: KpiTargets; proposal: TargetProposal | null }
 export const DEFAULT_TALK_MIN = 90
 const UUID = /^[0-9a-f-]{36}$/i
 
 export function normalizeCrmTeam(v: any): CrmTeam {
   const sup = Array.isArray(v?.supervisors) ? v.supervisors.map(String).filter((x: string) => UUID.test(x)) : []
-  const t = Math.floor(Number(v?.talk_min))
-  const kpi = { ...DEFAULT_KPI }
+  const talk = (x: unknown, def: number) => { const n = Math.floor(Number(x)); return x !== '' && x != null && Number.isFinite(n) && n >= 0 && n <= 600 ? n : def }
+  const talk_min = talk(v?.talk_min, DEFAULT_TALK_MIN)
+  const kpi = normalizeKpi(v?.kpi, DEFAULT_KPI)
+  const p = v?.proposal
+  const proposal: TargetProposal | null = p && UUID.test(String(p.by || '')) ? {
+    kpi: normalizeKpi(p.kpi, kpi), talk_min: talk(p.talk_min, talk_min), note: p.note ? String(p.note).slice(0, 500) : null,
+    by: String(p.by), by_name: p.by_name ? String(p.by_name).slice(0, 80) : null, at: String(p.at || new Date().toISOString()),
+  } : null
+  return { supervisors: Array.from(new Set(sup)).slice(0, 10) as string[], talk_min, kpi, proposal }
+}
+
+export function normalizeKpi(v: any, base: KpiTargets): KpiTargets {
+  const kpi = { ...base }
   for (const k of Object.keys(DEFAULT_KPI) as (keyof KpiTargets)[]) {
-    const n = Math.floor(Number(v?.kpi?.[k]))
-    if (Number.isFinite(n) && n >= 0 && n <= 1000 && v?.kpi?.[k] !== '' && v?.kpi?.[k] != null) kpi[k] = n
+    const n = Math.floor(Number(v?.[k]))
+    if (Number.isFinite(n) && n >= 0 && n <= 1000 && v?.[k] !== '' && v?.[k] != null) kpi[k] = n
   }
-  return { supervisors: Array.from(new Set(sup)).slice(0, 10) as string[], talk_min: Number.isFinite(t) && t >= 0 && t <= 600 ? t : DEFAULT_TALK_MIN, kpi }
+  return kpi
 }
 
 export async function loadCrmTeam(): Promise<CrmTeam> {

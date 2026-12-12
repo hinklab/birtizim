@@ -11,6 +11,13 @@ import { ArrowLeft, ArrowRightLeft, Download, Loader2 } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
 import { Modal } from '@/components/ui/modal'
 import { SelectMenu } from '@/components/ui/select-menu'
+import { m } from 'motion/react'
+import { X } from 'lucide-react'
+import { MotionProvider } from '@/components/motion/MotionProvider'
+import { ENTER_T, EXIT_T, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
+import { EmployeeCalls } from '@/components/crm/LeadCalls'
+import { ago, leadName, leadTitle, type Lead } from '@/components/crm/LeadsBoard'
+import { applyStageConfig, stageLabelOfLead } from '@/lib/crm/stages'
 import { hm } from '@/components/crm/TalkTime'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { cn } from '@/lib/utils'
@@ -24,7 +31,7 @@ type Op = {
 type Targets = { o1: number; o2: number; o3: number; o4: number; o5: number; o6: number; o7: number }
 type Data = {
   access: { admin: boolean; supervisor: boolean }; today: string; workDay: boolean; talkTarget: number; talkReady: boolean
-  team: { supervisors: string[]; talk_min: number; kpi: Targets }
+  team: { supervisors: string[]; talk_min: number; kpi: Targets; proposal: { kpi: Targets; talk_min: number; note: string | null; by: string; by_name: string | null; at: string } | null }
   live: { waiting: { id: string; title: string; assignee: string | null; min: number }[]; waitingCount: number; late: number; limit: number; overdue: number; unassigned: number }
   totals: Op['today']
   operators: Op[]
@@ -74,6 +81,7 @@ export function SupervisorPanel() {
   const [busy, setBusy] = useState<string | null>(null)
   const [actErr, setActErr] = useState<string | null>(null)
   const [move, setMove] = useState<Op | null>(null)
+  const [openOp, setOpenOp] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -220,7 +228,9 @@ export function SupervisorPanel() {
                     return (
                       <tr key={o.id} className={cn('border-t border-slate-100', o.off && 'text-slate-400')}>
                         <th scope="row" className="py-2.5 pl-5 pr-3 text-left font-medium text-slate-900 whitespace-nowrap">
-                          {o.name}{o.supervisor && <span className="ml-2 rounded bg-slate-100 px-1.5 py-px text-xs font-medium text-slate-600">rahbar</span>}
+                          <button type="button" onClick={() => setOpenOp(o.id)} aria-haspopup="dialog" title="Oçiq lidlari va qöng‘iroqlari"
+                            className="rounded-md text-left underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">{o.name}</button>
+                          {o.supervisor && <span className="ml-2 rounded bg-slate-100 px-1.5 py-px text-xs font-medium text-slate-600">rahbar</span>}
                         </th>
                         <td className="py-2.5 px-3">
                           <button type="button" disabled={busy === `off-${o.id}`} onClick={() => void act(`off-${o.id}`, { action: 'day_off', employeeId: o.id, off: !o.off })}
@@ -364,8 +374,20 @@ export function SupervisorPanel() {
           </section>
 
           {/* Admin: rahbar va maqsadlar */}
-          {data.access.admin && <TeamSettings data={data} saving={busy === 'team'} onSave={(v) => act('team', { action: 'save_team', ...v })} />}
+          {data.team.proposal && (
+            <ProposalCard data={data} busy={busy === 'proposal'}
+              onDecide={data.access.admin ? (ok) => void act('proposal', { action: ok ? 'proposal_accept' : 'proposal_reject' }) : undefined} />
+          )}
+          {(data.access.admin || data.access.supervisor) && (
+            <TeamSettings key={JSON.stringify(data.team)} data={data} saving={busy === 'team'}
+              onSave={(v) => act('team', data.access.admin ? { action: 'save_team', ...v } : { action: 'propose', kpi: v.kpi, talk_min: v.talk_min, note: v.note })} />
+          )}
         </div>
+      )}
+
+      {openOp && data && data.operators.some((o) => o.id === openOp) && (
+        <OperatorDrawer op={data.operators.find((o) => o.id === openOp)!} k={kpi?.ops.find((x) => x.id === openOp)} targets={kpi?.targets}
+          periodLabel={periodLabel} talkTarget={data.talkTarget} onClose={() => setOpenOp(null)} />
       )}
 
       {move && data && (
@@ -374,6 +396,104 @@ export function SupervisorPanel() {
           onMove={async (to) => { if (await act('move', { action: 'reassign', from: move.id, to })) setMove(null) }} />
       )}
     </div>
+  )
+}
+
+/**
+ * Operator paneli (o'ngdan, lid oynasi harakati bilan): davr KPI'si, ochiq lidlari (eng uzoq kutayotgani tepada) va
+ * qöng‘iroqlari (yozuvlar bilan). Lid bosilsa — Lidlar sahifasida ochiladi.
+ */
+function OperatorDrawer({ op, k, targets, periodLabel, talkTarget, onClose }: {
+  op: Op; k?: OpKpi; targets?: Targets; periodLabel: string; talkTarget: number; onClose: () => void
+}) {
+  const { closing, close } = useSplitClose(onClose)
+  const [tab, setTab] = useState<'leads' | 'calls'>('leads')
+  const [leads, setLeads] = useState<Lead[] | null>(null)
+  const [err, setErr] = useState(false)
+  const [now] = useState(() => Date.now())
+  useEffect(() => {
+    let live = true
+    fetch('/api/leads', { cache: 'no-store' })
+      .then(async (r) => { if (!r.ok) throw new Error(); const j = await r.json(); applyStageConfig(j.stages); if (live) setLeads(j.leads as Lead[]) })
+      .catch(() => { if (live) setErr(true) })
+    return () => { live = false }
+  }, [])
+  const ORDER = ['new', 'no_answer', 'thinking', 'in_progress']
+  const mine = (leads || []).filter((l) => (l as any).assigned_to === op.id && ORDER.includes(l.stage))
+    .sort((a, b) => ORDER.indexOf(a.stage) - ORDER.indexOf(b.stage) || String(a.created_at).localeCompare(String(b.created_at)))
+  const stats: { k: string; v: string; t: Tone }[] = [
+    { k: 'Oçiq lid', v: String(op.open), t: null },
+    { k: 'Kechikkan', v: String(op.overdue), t: op.overdue ? 'bad' : 'good' },
+    { k: `Javob · ${periodLabel.toLowerCase()}`, v: k?.o1 != null ? waitText(k.o1) : '—', t: targets ? tone(k?.o1 ?? null, targets.o1, true) : null },
+    { k: 'Boğlaniş', v: k?.o3 != null ? `${k.o3}%` : '—', t: targets ? tone(k?.o3 ?? null, targets.o3) : null },
+    { k: 'Lid → Jarayon', v: k?.o4 != null ? `${k.o4}%` : '—', t: targets ? tone(k?.o4 ?? null, targets.o4) : null },
+    { k: 'Bugun gaplaşdi', v: `${hm(op.talkMin)} / ${hm(talkTarget)}`, t: op.talkMin >= talkTarget ? 'good' : null },
+  ]
+  const TONE: Record<string, string> = { good: 'text-emerald-700', mid: 'text-amber-700', bad: 'text-rose-700' }
+  return (
+    <MotionProvider>
+      <Modal isOpen onClose={close}
+        contentClassName="fixed inset-y-0 right-0 w-[min(100vw,max(46rem,50vw))] max-w-none max-h-none h-full rounded-none shadow-none bg-transparent overflow-visible !animate-none">
+        <m.section aria-label={op.name} className="h-full bg-white border-l border-slate-200 flex flex-col"
+          initial={{ x: '100%' }} animate={{ x: closing ? '100%' : '0%' }} transition={closing ? EXIT_T : ENTER_T}>
+          <div className={cn(SPLIT_HEAD_H, 'shrink-0 flex items-center justify-between gap-6 px-8 border-b border-slate-100')}>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900 truncate">{op.name}</h2>
+              <p className="mt-0.5 text-sm text-slate-500">{op.off ? 'Bugun yöq' : 'Işda'}{op.supervisor ? ' · rahbar' : ''}</p>
+            </div>
+            <button type="button" onClick={close} aria-label="Yopiş"
+              className="h-10 w-10 shrink-0 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="shrink-0 px-8 pt-5 pb-4 border-b border-slate-100">
+            <dl className="grid grid-cols-3 gap-x-6 gap-y-4">
+              {stats.map((x) => (
+                <div key={x.k} className="min-w-0">
+                  <dd className={cn('text-xl font-semibold tracking-tight tabular-nums', (x.t && TONE[x.t]) || 'text-slate-900')}>{x.v}</dd>
+                  <dt className="mt-0.5 text-sm text-slate-500">{x.k}</dt>
+                </div>
+              ))}
+            </dl>
+            {op.talkNote && <p className="mt-3 text-sm text-slate-600">Bugungi sabab: <span className="font-medium text-slate-900">{op.talkNote.reason}</span>{op.talkNote.note ? ` — ${op.talkNote.note}` : ''}</p>}
+            <div role="tablist" aria-label={op.name} className="mt-5 inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              {([['leads', `Oçiq lidlar · ${leads ? mine.length : op.open}`], ['calls', 'Qöng‘iroqlar']] as const).map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                  className={cn('h-9 px-4 rounded-md text-sm font-medium transition-colors', tab === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto px-8 py-5">
+            {tab === 'calls' ? <EmployeeCalls ids={[op.id]} /> : err ? (
+              <p role="alert" className="text-sm text-rose-700">Lidlar yuklanmadi.</p>
+            ) : leads === null ? (
+              <p className="text-sm text-slate-500">Yuklanmoqda…</p>
+            ) : mine.length === 0 ? (
+              <p className="text-sm text-slate-500">Oçiq lidi yöq.</p>
+            ) : (
+              <ul className="-mx-3 divide-y divide-slate-100">
+                {mine.map((l) => (
+                  <li key={l.id}>
+                    <Link href={`/leads?lead=${l.id}`} className="flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-50">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium tabular-nums text-slate-900">{leadName(l) || leadTitle(l)}</span>
+                        <span className="block truncate text-xs text-slate-500">{leadName(l) ? `${leadTitle(l)} · ` : ''}{l.source || ''}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className={cn('block text-xs font-semibold', l.stage === 'new' ? 'text-rose-700' : 'text-slate-700')}>{stageLabelOfLead(l)}</span>
+                        <span className="block text-xs tabular-nums text-slate-400">{l.created_at ? ago(l.created_at, now) : ''}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </m.section>
+      </Modal>
+    </MotionProvider>
   )
 }
 
@@ -524,7 +644,42 @@ const KPI_FIELDS: { k: keyof Targets; label: string; unit: string }[] = [
   { k: 'o7', label: 'Kunlik faollik', unit: 'ta, kamida' },
 ]
 
-function TeamSettings({ data, saving, onSave }: { data: Data; saving: boolean; onSave: (v: { supervisors: string[]; talk_min: number; kpi: Targets }) => void }) {
+/** Rahbarning maqsad taklifi: nima o'zgaradi (hozirgi → taklif). Admin tasdiqlaydi yoki rad etadi; rahbar faqat ko'radi */
+function ProposalCard({ data, busy, onDecide }: { data: Data; busy: boolean; onDecide?: (ok: boolean) => void }) {
+  const p = data.team.proposal!
+  const rows = [
+    ...(p.talk_min !== data.team.talk_min ? [{ label: 'Kunlik gaplaşiş, daq', from: data.team.talk_min, to: p.talk_min }] : []),
+    ...KPI_FIELDS.filter((f) => p.kpi[f.k] !== data.team.kpi[f.k]).map((f) => ({ label: `${f.label}, ${f.unit.split(',')[0]}`, from: data.team.kpi[f.k], to: p.kpi[f.k] })),
+  ]
+  return (
+    <section className={cn(CARD, 'xl:col-span-4 border-amber-300 bg-amber-50')} aria-label="Maqsad taklifi">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-slate-900">Maqsad taklifi <span className="font-normal text-slate-600">· {p.by_name || 'rahbar'}, {p.at.slice(8, 10)}.{p.at.slice(5, 7)}</span></h2>
+          {p.note && <p className="mt-1 text-sm text-slate-700">{p.note}</p>}
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-slate-800">
+            {rows.map((r) => (
+              <li key={r.label}>{r.label}: <span className="tabular-nums text-slate-500 line-through">{r.from}</span> → <b className="tabular-nums">{r.to}</b></li>
+            ))}
+            {rows.length === 0 && <li className="text-slate-600">Taklif hozirgi maqsadlar bilan bir xil.</li>}
+          </ul>
+        </div>
+        {onDecide ? (
+          <div className="flex shrink-0 gap-2">
+            <button type="button" disabled={busy} onClick={() => onDecide(false)} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Rad etiş</button>
+            <button type="button" disabled={busy} onClick={() => onDecide(true)} className="h-10 px-4 rounded-lg bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-2">
+              {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}Tasdiqlaş
+            </button>
+          </div>
+        ) : <p className="shrink-0 text-sm font-medium text-amber-900">Admin tasdig‘ini kutmoqda</p>}
+      </div>
+    </section>
+  )
+}
+
+function TeamSettings({ data, saving, onSave }: { data: Data; saving: boolean; onSave: (v: { supervisors: string[]; talk_min: number; kpi: Targets; note: string }) => void }) {
+  const admin = data.access.admin
+  const [note, setNote] = useState('')
   const [sup, setSup] = useState(data.team.supervisors[0] || '')
   const [talk, setTalk] = useState(String(data.team.talk_min))
   const [kpi, setKpi] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(data.team.kpi).map(([k, v]) => [k, String(v)])))
@@ -536,9 +691,11 @@ function TeamSettings({ data, saving, onSave }: { data: Data; saving: boolean; o
   const INPUT = 'h-10 w-24 rounded-lg border bg-white px-3 text-sm tabular-nums'
   return (
     <section className={cn(CARD, 'xl:col-span-4')} aria-label="Jamoa sozlamasi">
-      <h2 className="text-base font-semibold text-slate-900">Sozlama <span className="font-normal text-slate-500">· faqat admin köradi</span></h2>
+      <h2 className="text-base font-semibold text-slate-900">
+        {admin ? 'Sozlama' : 'Maqsad taklifi'} <span className="font-normal text-slate-500">· {admin ? 'faqat admin özgartiradi' : 'siz taklif qilasiz, admin tasdiqlaydi'}</span>
+      </h2>
       <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-4">
-        <div className="w-64">
+        <div className={cn('w-64', !admin && 'hidden')}>
           <p className="mb-1.5 text-sm font-medium text-slate-800">Call center rahbari</p>
           <SelectMenu value={sup} onChange={setSup} ariaLabel="Call center rahbari"
             options={[{ value: '', label: 'Tanlanmagan' }, ...data.operators.map((o) => ({ value: o.id, label: o.name }))]} />
@@ -555,13 +712,24 @@ function TeamSettings({ data, saving, onSave }: { data: Data; saving: boolean; o
               className={cn(INPUT, Number.isNaN(vals[f.k]) ? 'border-rose-400' : 'border-slate-200')} />
           </label>
         ))}
+        {!admin && (
+          <label className="block grow basis-72">
+            <span className="mb-1.5 block text-sm font-medium text-slate-800">Izoh <span className="font-normal text-slate-400">nega özgartiriş kerak</span></span>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Masalan: lidlar köpaydi, 15 daqiqaga ulgurmayapmiz"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" />
+          </label>
+        )}
         <button type="button" disabled={!dirty || !ok || saving}
-          onClick={() => onSave({ supervisors: sup ? [sup] : [], talk_min: n, kpi: { ...data.team.kpi, ...vals } })}
+          onClick={() => onSave({ supervisors: sup ? [sup] : [], talk_min: n, kpi: { ...data.team.kpi, ...vals }, note })}
           className="h-10 px-4 rounded-lg bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-2">
-          {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}Saqlaş
+          {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}{admin ? 'Saqlaş' : 'Taklif yuboriş'}
         </button>
       </div>
-      <p className="mt-3 text-xs text-slate-400">Rahbar öz rolida qoladi; unga şu panel oçiladi, hamma lidlar va yozişmalar körinadi, lidni boşqa operatorga ötkaza oladi. Maqsadlar jadvaldagi ranglarni belgilaydi. Moliya va reja sozlamalari rahbarga oçilmaydi.</p>
+      <p className="mt-3 text-xs text-slate-400">
+        {admin
+          ? 'Rahbar öz rolida qoladi; unga şu panel oçiladi, hamma lidlar va yozişmalar körinadi, lidni boşqa operatorga ötkaza oladi. Maqsadlar jadvaldagi ranglarni belgilaydi. Moliya va reja sozlamalari rahbarga oçilmaydi.'
+          : 'Raqamlarni özgartirib «Taklif yuboriş»ni bosing — admin tasdiqlagaç kuçga kiradi. Ungaça jadval hozirgi maqsadlar böyiça ranglanadi.'}
+      </p>
     </section>
   )
 }

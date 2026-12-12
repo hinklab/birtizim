@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { canUseLeads, seesAllLeads } from '@/lib/crm/leads'
+import { supervisorAccess } from '@/lib/crm/team'
 import { presignInlineStable } from '@/lib/storage/r2'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
   // Analitika → xodim ustiga bosilganda: uning oxirgi qo'ng'iroqlari (faqat admin). employee=none — xodimga bog'lanmaganlar
   const emp = sp.get('employee')
   if (emp) {
-    if (!seesAllLeads(actor)) return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
+    if (!(await supervisorAccess(actor))) return NextResponse.json({ error: 'Faqat admin yoki rahbar' }, { status: 403 })
     // Bir nechta xodim (jamoa qatori): employee=<id>,<id>
     const ids = emp === 'none' ? [] : emp.split(',').slice(0, 20)
     if (emp !== 'none' && (!ids.length || !ids.every((x) => UUID_RE.test(x)))) return NextResponse.json({ error: 'xodim notöğri' }, { status: 400 })
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
   if (!UUID_RE.test(leadId)) return NextResponse.json({ error: 'lid notöğri' }, { status: 400 })
   const { data: lead } = await db.from('leads').select('id, phone, assigned_to').eq('id', leadId).maybeSingle()
   if (!lead) return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 })
-  if (!seesAllLeads(actor) && (lead as any).assigned_to !== actor.employeeId) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
+  if (!seesAllLeads(actor) && (lead as any).assigned_to !== actor.employeeId && !(await supervisorAccess(actor))) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
 
   let q = db.from('calls').select(SELECT)
   const phone = (lead as any).phone as string | null
