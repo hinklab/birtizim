@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 
 type Note = { day: string; reason: string; note: string | null }
 type Data = {
-  active: boolean; ready: boolean; target: number; reasons: string[]
+  active: boolean; ready: boolean; target: number; reasons: string[]; other: string
   today: { day: string; work: boolean; min: number; note: Note | null }
   pending: { day: string; min: number }[]
 }
@@ -135,7 +135,7 @@ function TalkDialog({ data, onClose, onSaved }: { data: Data; onClose: () => voi
               </div>
             </fieldset>
             <label className="mt-4 block text-sm font-medium text-slate-800" htmlFor="talk-note">
-              Izoh {reason === 'Boshqa sabab' ? '' : <span className="font-normal text-slate-400">(ixtiyoriy)</span>}
+              Izoh {reason === data.other ? '' : <span className="font-normal text-slate-400">(ixtiyoriy)</span>}
             </label>
             <textarea id="talk-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000}
               placeholder="Masalan: 14:00 dan keyin yangi lid tuşmadi"
@@ -143,7 +143,7 @@ function TalkDialog({ data, onClose, onSaved }: { data: Data; onClose: () => voi
             {err && <p role="alert" className="mt-2 text-sm text-rose-700">{err}</p>}
             <div className="mt-5 flex items-center justify-end gap-2">
               <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Keyinroq</button>
-              <button type="submit" disabled={busy || !reason || (reason === 'Boshqa sabab' && !note.trim())}
+              <button type="submit" disabled={busy || !reason || (reason === data.other && !note.trim())}
                 className="h-10 px-4 rounded-lg bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-2">
                 {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}Saqlaş
               </button>

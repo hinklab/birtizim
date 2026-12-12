@@ -3,7 +3,7 @@ import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
 import { employeesOffOn } from '@/lib/crm/control'
 import {
-  addDays, callsActive, dayNotes, isWorkDay, loadCrmTeam, supervisorAccess, talkMinutes, TALK_REASONS, todayTashkent,
+  addDays, callsActive, dayNotes, isWorkDay, loadCrmTeam, supervisorAccess, talkMinutes, TALK_OTHER, TALK_REASONS, todayTashkent,
 } from '@/lib/crm/team'
 
 export const dynamic = 'force-dynamic'
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
       }
     }
     return NextResponse.json({
-      active, ready: notes !== null, target: team.talk_min, reasons: TALK_REASONS,
+      active, ready: notes !== null, target: team.talk_min, reasons: TALK_REASONS, other: TALK_OTHER,
       today: { day: today, work: isWorkDay(today), min: mine.get(today) || 0, note: noted.get(today) || null },
       pending,
     })
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   const reason = String(body?.reason || '').trim().slice(0, 120)
   const note = String(body?.note ?? '').trim().slice(0, 1000) || null
   if (!reason) return bad('Sababni tanlang')
-  if (reason === 'Boshqa sabab' && !note) return bad('Sababni yozing')
+  if (reason === TALK_OTHER && !note) return bad('Sababni yozing')
   await syncCompanyFeatures()
   const team = await loadCrmTeam()
   const mins = await talkMinutes([actor.employeeId], day, day)

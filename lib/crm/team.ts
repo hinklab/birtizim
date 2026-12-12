@@ -82,11 +82,12 @@ export async function dayNotes(employeeIds: string[] | null, from: string, to: s
 }
 
 /** Tayyor sabablar (menejer bittasini tanlaydi, xohlasa izoh qo'shadi) */
+export const TALK_OTHER = 'Boşqa sabab'
 export const TALK_REASONS = [
   'Lid kam keldi',
-  "Mijozlar javob bermadi / telefonni ko'tarmadi",
-  'Boshqa ish bilan band edim',
+  'Mijozlar javob bermadi / telefonni kötarmadi',
+  'Boşqa iş bilan band edim',
   'Texnik muammo (telefon, internet, Moi zvonki)',
-  "Ishda emas edim / kech keldim",
-  'Boshqa sabab',
+  'Işda emas edim / keç keldim',
+  TALK_OTHER,
 ] as const

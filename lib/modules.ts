@@ -15,6 +15,7 @@ import {
   History,
   BarChart3,
   LineChart,
+  Headset,
   ClipboardList,
   ShieldCheck,
   Warehouse,
@@ -91,6 +92,8 @@ export const NAV_ITEMS: NavItem[] = [
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
   // Analitika — savdo paneli: oylik reja, bitimlar, voronka, menejerlar reytingi (faqat admin, 2026-12-12)
   { module: 'crm', label: 'Analitika', href: '/leads/analitika', icon: LineChart, roles: ['admin'] },
+  // Rahbar paneli — call center: hozirgi holat, operatorlar, amallar (admin; rahbar-menejerga — Lidlar sahifasidagi tugma)
+  { module: 'crm', label: 'Rahbar paneli', href: '/leads/rahbar', icon: Headset, roles: ['admin'] },
   // Nazorat: muddat, eslatma va jarimalar; menejerga — "Mening natijam"
   { module: 'crm', label: 'Nazorat', href: '/leads/nazorat', icon: ShieldCheck, roles: ['admin', 'manager'] },
 

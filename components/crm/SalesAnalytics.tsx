@@ -543,11 +543,12 @@ function Sources({ data, className }: { data: SalesAnalyticsData; className?: st
 function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onChanged }: {
   row: ManagerStat; data: SalesAnalyticsData; month: string; penalties: Penalty[]; penaltiesOn: boolean; onClose: () => void; onChanged: () => void
 }) {
-  type Tab = 'plan' | 'calls' | 'penalties'
+  type Tab = 'plan' | 'talk' | 'calls' | 'penalties'
   const [tab, setTab] = useState<Tab>('plan')
   const { closing, close } = useSplitClose(onClose)
   const tabs: { id: Tab; label: string }[] = [
     { id: 'plan', label: 'Kunlik reja' },
+    ...(row.members.length ? [{ id: 'talk' as Tab, label: 'Gaplaşiş' }] : []),
     { id: 'calls', label: 'Qöng‘iroqlar' },
     ...(penaltiesOn && row.members.length ? [{ id: 'penalties' as Tab, label: `Jarimalar · ${penalties.length}` }] : []),
   ]
@@ -594,6 +595,7 @@ function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onC
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto px-8 py-5">
             {tab === 'plan' && <DailyPlan row={row} data={data} />}
+            {tab === 'talk' && <TalkDays row={row} data={data} />}
             {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} />}
             {tab === 'penalties' && (penalties.length === 0
               ? <p className="text-sm text-slate-500">Bu oyda jarima yöq.</p>
@@ -602,6 +604,58 @@ function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onC
         </m.section>
       </Modal>
     </MotionProvider>
+  )
+}
+
+/** Gaplaşiş: har kun necha daqiqa gaplaşilgan (Moi zvonki) va maqsadga yetmagan kun sababi — /api/crm/talk */
+function TalkDays({ row, data }: { row: ManagerStat; data: SalesAnalyticsData }) {
+  type Note = { employee_id: string; day: string; reason: string; note: string | null }
+  const [res, setRes] = useState<{ target: number; days: Record<string, Record<string, number>>; notes: Note[]; ready: boolean } | null>(null)
+  const [err, setErr] = useState(false)
+  const ids = row.members.join(',')
+  useEffect(() => {
+    let live = true
+    fetch(`/api/crm/talk?month=${data.month}&ids=${ids}`, { cache: 'no-store' })
+      .then(async (r) => { if (!r.ok) throw new Error(); const j = await r.json(); if (live) setRes(j) })
+      .catch(() => { if (live) setErr(true) })
+    return () => { live = false }
+  }, [data.month, ids])
+  if (err) return <p role="alert" className="text-sm text-rose-700">Gaplaşiş vaqti yuklanmadi.</p>
+  if (!res) return <p className="text-sm text-slate-500">Yuklanmoqda…</p>
+  const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
+  const names = new Map(row.members.map((id, i) => [id, row.members.length > 1 ? (row.name.split('/')[i] || `${i + 1}-xodim`) : row.name]))
+  const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+  const lines = data.workDays.filter((d) => d <= today).reverse().flatMap((d) => row.members.map((id) => ({
+    d, id, min: res.days[id]?.[d] || 0, note: res.notes.find((n) => n.employee_id === id && n.day === d) || null,
+  })))
+  return (
+    <div>
+      <p className="text-sm text-slate-600">Maqsad — har xodim kuniga <b className="tabular-nums">{hm(res.target)}</b> soat gaplaşadi. Vaqt Moi zvonki qöng‘iroqlaridan olinadi; yetmagan kuni xodim sabab yozadi.</p>
+      {!res.ready && <p className="mt-2 text-sm text-amber-700">Sabablar jadvali hali bazaga qöyilmagan — sabablar saqlanmaydi.</p>}
+      <table className="mt-4 w-full text-sm">
+        <thead>
+          <tr className="text-slate-500">
+            <th scope="col" className="pb-2 font-medium text-left">Kun</th>
+            {row.members.length > 1 && <th scope="col" className="pb-2 font-medium text-left">Xodim</th>}
+            <th scope="col" className="pb-2 font-medium text-right">Gaplaşdi</th>
+            <th scope="col" className="pb-2 pl-6 font-medium text-left">Sabab</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((x) => (
+            <tr key={`${x.d}-${x.id}`} className="border-t border-slate-100 align-top">
+              <td className="py-1.5 tabular-nums whitespace-nowrap">{x.d.slice(8)}.{x.d.slice(5, 7)}</td>
+              {row.members.length > 1 && <td className="py-1.5 text-slate-700">{names.get(x.id)}</td>}
+              <td className={cn('py-1.5 text-right tabular-nums font-medium', x.min >= res.target ? 'text-emerald-700' : 'text-slate-900')}>{hm(x.min)}</td>
+              <td className="py-1.5 pl-6 text-slate-700">
+                {x.note ? <>{x.note.reason}{x.note.note ? <span className="text-slate-500"> — {x.note.note}</span> : null}</>
+                  : x.min >= res.target ? <span className="text-slate-400">bajarildi</span> : <span className="text-slate-400">yozilmagan</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
