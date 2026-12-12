@@ -145,7 +145,7 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
           isOpen ? 'lg:ml-64' : 'lg:ml-[72px]'
         )}
       >
-        <div className="pt-16 lg:pt-0">
+        <div className="pf-content pt-16 lg:pt-0">
           {blocked ? null : children}
         </div>
       </main>

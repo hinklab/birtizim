@@ -38,6 +38,10 @@
     scrollbar-gutter: stable;
     overflow-y: scroll;
   }
+  /* Telefonda 110% hammasini (matn, tugma, bo'shliq) kattalashtirib yuborardi — 100% (egasi, 12-dek) */
+  @media (max-width: 639px) {
+    html { font-size: 100%; }
+  }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-onest), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -658,6 +662,8 @@ html.dark [role="dialog"] .border-slate-900:not(.tech-card *) { border-color: #e
 
 /* Bosh ekran: kartochkalar butun ekranni to'ldiradi (sarlavha 4rem), qisqa nom ekran kengligiga qarab o'sadi */
 .hub-short { font-size: clamp(3.25rem, 7vw, 6.5rem); }
+/* Telefonda 2 ustun — qisqa nom ham kichikroq */
+@media (max-width: 639px) { .hub-short { font-size: 2.25rem; } }
 @media (min-width: 1024px) {
   .hub-grid { grid-auto-rows: calc((100vh - 4rem - 3px) / 2); }
 }
@@ -771,3 +777,15 @@ html.dark :is(.pf-shell, [role="dialog"]) .border-\[\#373435\]:not(#app-sidebar 
 /* Belgilash katakchalari va radio — brauzerning ko'k rangi o'rniga logo rangi (qorong'ida — och) */
 input:is([type="checkbox"], [type="radio"]) { accent-color: #373435; }
 html.dark input:is([type="checkbox"], [type="radio"]):not(.tech-card *) { accent-color: #eceae8; }
+
+/* Telefon va planshet: menyu tugmasi (sidebar, fixed top-4 left-4) alohida qator egallamaydi — sahifaning
+   birinçi qatori (sarlavha yoki "← orqaga") uning yonida turadi; sarlavha oldidagi bezak belgisi (max-lg:hidden) körinmaydi.
+   Buyurtmalar taxtasi (o'z usuli: max-lg:-mt-16) va Yozişmalar (ikki panelli, section) bundan mustasno. */
+@media (max-width: 1023px) {
+  .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) { padding-top: 1rem; }
+  .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) > :first-child { padding-top: 0 !important; }
+  .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) > :first-child > :first-child > :first-child {
+    padding-left: 3.75rem;
+    min-height: 2.625rem;
+  }
+}

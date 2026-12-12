@@ -131,7 +131,7 @@ export default function DesignQueuePage() {
     <div className="px-4 sm:px-8 py-6 max-w-[1700px] mx-auto space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
-          <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true"><Palette className="w-5 h-5" /></span>
+          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true"><Palette className="w-5 h-5" /></span>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Dizayn</h1>
             <p className="text-sm text-slate-500">{isUv ? 'Dizayndagi UV buyurtmalar' : 'Buyurtmasiz dizayn sörovlari va dizayndagi buyurtmalar'}</p>
@@ -147,8 +147,8 @@ export default function DesignQueuePage() {
             ))}
           </div>}
           {!isDesigner && !isUv && (
-            <button type="button" onClick={() => setCreating(true)} title="Tezkor tugma: +" aria-keyshortcuts="+" className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5">
-              <Plus className="w-4 h-4" /> Yangi dizayn sörovi
+            <button type="button" onClick={() => setCreating(true)} title="Tezkor tugma: +" aria-keyshortcuts="+" className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Plus className="w-4 h-4" /> Yangi<span className="max-sm:hidden"> dizayn sörovi</span>
             </button>
           )}
         </div>

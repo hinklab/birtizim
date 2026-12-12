@@ -664,23 +664,23 @@ export function LeadsBoard() {
           )}
           {isAdminCrm && !archived && (
             <button type="button" onClick={() => setImporting(true)} title="Lidlarni Excel (CSV) fayldan qöşiş"
-              className="h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
-              <Upload className="w-4 h-4" aria-hidden="true" /> Import
+              className="h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
+              <Upload className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Import</span>
             </button>
           )}
           {isAdminCrm && (
             <button type="button" onClick={exportLeads} disabled={!filtered.length} title="Körinib turgan lidlarni Excel uçun yuklab oliş"
-              className="h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
-              <Download className="w-4 h-4" aria-hidden="true" /> Eksport
+              className="h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+              <Download className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Eksport</span>
             </button>
           )}
           <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
-            className={cn('h-11 px-4 rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',
+            title="Arxiv" className={cn('h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',
               archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>
-            <Archive className="w-4 h-4" aria-hidden="true" /> Arxiv
+            <Archive className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Arxiv</span>
           </button>
           <button type="button" onClick={() => setAdding(true)} title="Lid qöşiş (+)" aria-keyshortcuts="+"
-            className="h-11 px-5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[15px] font-semibold inline-flex items-center gap-2 transition-colors">
+            className="h-10 sm:h-11 px-3.5 sm:px-5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[15px] font-semibold inline-flex items-center gap-2 transition-colors">
             <Plus className="w-5 h-5" aria-hidden="true" /> Lid qöşiş
           </button>
         </div>

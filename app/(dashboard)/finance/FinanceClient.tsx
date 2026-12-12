@@ -966,7 +966,7 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
       {/* Page header */}
       <m.header variants={sectionItem} className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
+          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
             <Wallet className="w-5 h-5" />
           </span>
           <div>
@@ -1012,7 +1012,7 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
                 }}
                 className={BTN_GHOST}
               >
-                Bugun ({MONTH_NAMES_UZ[new Date().getMonth()]})
+                Bugun<span className="max-sm:hidden"> ({MONTH_NAMES_UZ[new Date().getMonth()]})</span>
               </button>
             </div>
           )}
@@ -1023,7 +1023,7 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
                 <button type="button" className={BTN_SECONDARY} title="Tanlangan oy: xulosa, kunlik, kirim, çiqim, kategoriyalar, qarzdorlar"
                   onClick={async () => exportFinanceMonth(currentYear, currentMonth, transactions, debtItems, await fetchTransfers(monthKey).catch(() => []))}>
                   <FileSpreadsheet className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                  <span>Excel</span>
+                  <span className="max-sm:sr-only">Excel</span>
                 </button>
               )}
               <button

@@ -268,21 +268,23 @@ export function ActivityClient({ initial, financeOnly = false }: {
 
   return (
     <div className="px-4 sm:px-8 py-8 max-w-5xl mx-auto">
-      <header className="flex items-center gap-3.5">
-        <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
+      <header>
+        <div className="flex items-center gap-3.5">
+        <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
           <History className="w-5 h-5" />
         </span>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tarix</h1>
           <p className="mt-0.5 text-sm text-slate-500">{financeOnly ? 'Moliya: kim, qaçon, qaysi kirim yoki çiqimni qöşdi, özgartirdi yoki öçirdi' : 'Kim, qaçon va qaysi buyurtmada nima qildi'}</p>
         </div>
+        </div>
       </header>
 
       {/* Filtrlar: davr (saytning o'z kalendari — brauzerning standart sana maydoni emas), xodim, harakat, qidiruv */}
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <DateRangePicker from={from} to={to} onChange={(a, b) => { setFrom(a); setTo(b) }} />
-        <SelectMenu value={actor} options={actorOptions} onChange={setActor} ariaLabel="Xodim" className="h-10 min-w-[190px]" />
-        {!financeOnly && <SelectMenu value={kind} options={KINDS} onChange={setKind} ariaLabel="Harakat turi" className="h-10 min-w-[200px]" />}
+        <SelectMenu value={actor} options={actorOptions} onChange={setActor} ariaLabel="Xodim" className="h-10 min-w-[150px] flex-1 sm:flex-none sm:min-w-[190px]" />
+        {!financeOnly && <SelectMenu value={kind} options={KINDS} onChange={setKind} ariaLabel="Harakat turi" className="h-10 min-w-[150px] flex-1 sm:flex-none sm:min-w-[200px]" />}
         <label className="relative flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mijoz, buyurtma raqami yoki kitob"

@@ -132,7 +132,7 @@ export default function NotificationsPage() {
         {/* Sarlavha */}
         <header className="flex items-end justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3.5">
-            <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
+            <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
               <Bell className="w-5 h-5" />
             </span>
             <div>

@@ -39,21 +39,21 @@ export function HubGrid({ cards, guest = false }: { cards: Card[]; guest?: boole
   }, [router])
 
   return (
-    <ul className="hub-grid grid gap-px pt-px grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="hub-grid grid gap-px pt-px grid-cols-2 lg:grid-cols-3">
       {cards.map((c) => {
         const CardIcon = MODULE_ICONS[c.id]
         if (c.locked) {
           return (
             <li key={c.id} className="flex">
               <div aria-disabled="true" aria-label={`${c.name} — yopiq`}
-                className="hub-locked flex flex-1 cursor-not-allowed select-none flex-col justify-between gap-10 bg-[#F5F5F4] p-6 text-[#C2C0BE] sm:p-8 lg:p-10">
+                className="hub-locked flex flex-1 cursor-not-allowed select-none flex-col justify-between gap-6 sm:gap-10 bg-[#F5F5F4] p-4 text-[#C2C0BE] sm:p-8 lg:p-10">
                 <span className="flex items-start justify-between gap-4">
                   <span className="hub-short block font-semibold leading-none tracking-[-0.04em]">{c.short}</span>
-                  <Lock className="mt-1 h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+                  <Lock className="mt-1 h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <span className="block">
-                  <span className="block text-2xl font-bold tracking-tight">{c.name}</span>
-                  <span className="mt-1.5 block text-sm">Yopiq</span>
+                  <span className="block text-lg sm:text-2xl font-bold tracking-tight">{c.name}</span>
+                  <span className="mt-1 sm:mt-1.5 block text-xs sm:text-sm">Yopiq</span>
                 </span>
               </div>
             </li>
@@ -67,15 +67,15 @@ export function HubGrid({ cards, guest = false }: { cards: Card[]; guest?: boole
               // Kursor kelganda yoki barmoq tegganda sahifa oldindan yuklana boşlaydi
               onMouseEnter={guest ? undefined : () => router.prefetch(c.href)}
               onTouchStart={guest ? undefined : () => router.prefetch(c.href)}
-              className="hub-card group flex flex-1 flex-col justify-between gap-10 bg-white p-6 sm:p-8 lg:p-10 transition-colors duration-200 hover:bg-[#373435] hover:text-white focus-visible:bg-[#373435] focus-visible:text-white outline-none"
+              className="hub-card group flex flex-1 flex-col justify-between gap-6 sm:gap-10 bg-white p-4 sm:p-8 lg:p-10 transition-colors duration-200 hover:bg-[#373435] hover:text-white focus-visible:bg-[#373435] focus-visible:text-white outline-none"
             >
               <span className="flex items-start justify-between gap-4">
                 <span className="hub-short block font-semibold leading-none tracking-[-0.04em]">{c.short}</span>
-                {CardIcon && <CardIcon className="mt-1 h-7 w-7 text-[#8A8887] transition-colors group-hover:text-white/70 group-focus-visible:text-white/70" strokeWidth={1.75} aria-hidden="true" />}
+                {CardIcon && <CardIcon className="mt-1 h-5 w-5 sm:h-7 sm:w-7 text-[#8A8887] transition-colors group-hover:text-white/70 group-focus-visible:text-white/70" strokeWidth={1.75} aria-hidden="true" />}
               </span>
               <span className="block">
-                <span className="block text-2xl font-bold tracking-tight">{c.name}</span>
-                <span className="mt-1.5 block text-sm text-[#8A8887] transition-colors group-hover:text-white/65 group-focus-visible:text-white/65">
+                <span className="block text-lg sm:text-2xl font-bold tracking-tight">{c.name}</span>
+                <span className="mt-1 sm:mt-1.5 block text-xs sm:text-sm text-[#8A8887] transition-colors group-hover:text-white/65 group-focus-visible:text-white/65">
                   {c.empty ? 'Hali tayyor emas' : c.about}
                 </span>
               </span>

@@ -94,7 +94,7 @@ export function MonthLockControl({ month, locks, role, onChange }: {
   return (
     <button type="button" onClick={() => toggle(true)} disabled={busy} className={BTN} title="Oy hisobotini yakunlaş: keyin bu oy yozuvlarini faqat admin özgartiradi">
       {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Lock className="w-4 h-4 text-slate-400" aria-hidden="true" />}
-      Oyni yopiş
+      <span className="max-sm:sr-only">Oyni yopiş</span>
     </button>
   )
 }

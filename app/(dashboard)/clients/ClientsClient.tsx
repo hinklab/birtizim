@@ -2180,7 +2180,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
     <div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
+          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
             <Users className="w-5 h-5" />
           </span>
           <div>
