@@ -1,0 +1,57 @@
+# iPhone app'ini (apps/mobile) GitHub'ning bepul Mac'ida yig'ish.
+# Hozircha imzosiz: maqsad — loyiha xatosiz yig'ilishini tekshirish.
+# App Store uchun imzoli yig'ish keyin qo'shiladi (Apple sertifikati GitHub Secrets'ga, egasi kiritadi).
+name: iOS yig'ish
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Paketlar
+        run: npm ci
+
+      - name: Capacitor sync (iOS)
+        run: npx cap sync ios
+
+      - name: Sync nimani o'zgartirdi
+        run: git status --short . && git diff --stat .
+
+      - name: Xcode versiyasi
+        run: xcodebuild -version
+
+      - name: Yig'ish (imzosiz)
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -40
+          test -d build/Build/Products/Release-iphoneos/App.app
+          echo "App.app yig'ildi"
