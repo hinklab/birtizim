@@ -127,7 +127,7 @@ function RangePopover({ from, to, anchorRef, popRef, onClose, onPick }: {
       const p = popRef.current
       if (!a || !p) return
       const w = p.offsetWidth, h = p.offsetHeight, gap = 6, edge = 8
-      const left = Math.min(Math.max(edge, a.left), window.innerWidth - w - edge)
+      const left = Math.max(edge, Math.min(a.left, window.innerWidth - w - edge))
       const below = a.bottom + gap
       const up = below + h > window.innerHeight - edge && a.top - gap - h > edge
       setPos({ top: up ? a.top - gap - h : below, left, up })
@@ -212,7 +212,8 @@ function RangePopover({ from, to, anchorRef, popRef, onClose, onPick }: {
       className="fixed z-[9500] flex flex-col sm:flex-row rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
     >
       {/* Tez tanlovlar */}
-      <ul className="flex sm:flex-col gap-1 overflow-x-auto p-2 sm:w-[150px] border-b sm:border-b-0 sm:border-r border-slate-100 bg-slate-50/70">
+      {/* Telefonda tez tanlovlar kalendar enida suriladi — oyna ekranning chap chetidan chiqib ketardi */}
+      <ul className="flex sm:flex-col gap-1 overflow-x-auto p-2 max-sm:max-w-[292px] sm:w-[150px] border-b sm:border-b-0 sm:border-r border-slate-100 bg-slate-50/70">
         {presets().map((p) => (
           <li key={p.label}>
             <button

@@ -153,7 +153,8 @@ export function Modal({ isOpen, onClose, children, className, contentClassName }
         aria-modal="true"
         tabIndex={-1}
         className={cn(
-          'w-full max-h-[90vh] overflow-y-auto rounded-xl shadow-2xl focus:outline-none',
+          // dvh — iPhone'da manzil qatori/klaviatura çiqqanda ham oyna ekranga sig'adi (vh Safari'da undan katta)
+          'w-full max-h-[90dvh] overflow-y-auto rounded-xl shadow-2xl focus:outline-none',
           'animate-in fade-in zoom-in-95 duration-200',
           contentClassName
         )}

@@ -24,7 +24,7 @@ export function OrderBooksModal({ isOpen, onClose, order }: OrderBooksModalProps
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      contentClassName="max-w-xl w-full max-h-[88vh] flex flex-col bg-white border border-gray-200 p-0 overflow-hidden rounded-2xl shadow-2xl"
+      contentClassName="max-w-xl w-full max-h-[88dvh] flex flex-col bg-white border border-gray-200 p-0 overflow-hidden rounded-2xl shadow-2xl"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-6 sm:px-7 py-6 border-b border-gray-100 bg-gray-50/70 shrink-0">
@@ -59,7 +59,7 @@ export function OrderBooksModal({ isOpen, onClose, order }: OrderBooksModalProps
       </div>
 
       {/* Book list */}
-      <div className="p-6 flex-1 min-h-[420px] max-h-[72vh] overflow-y-auto space-y-3">
+      <div className="p-6 flex-1 min-h-[420px] max-h-[72dvh] overflow-y-auto space-y-3">
         {items.length === 0 ? (
           <div className="text-center py-8 text-gray-400 text-sm">
             Kitoblar röyxati topilmadi

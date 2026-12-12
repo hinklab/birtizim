@@ -119,7 +119,7 @@ export function NewEmployeeModal({ positions, onPositionAdded, onClose, onCreate
   }
 
   return (
-    <Modal isOpen onClose={saving ? () => {} : onClose} contentClassName="bg-white rounded-2xl w-full max-w-[520px] shadow-2xl max-h-[92vh] flex flex-col">
+    <Modal isOpen onClose={saving ? () => {} : onClose} contentClassName="bg-white rounded-2xl w-full max-w-[520px] shadow-2xl max-h-[92dvh] flex flex-col">
       <AnimatePresence mode="wait" initial={false}>
       {created ? (
         // ── Yaratildi ── (forma so'nib, shu ekran pastdan chiqadi; ✓ prujina bilan "otilib" chiqadi)

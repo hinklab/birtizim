@@ -60,8 +60,8 @@ export function SplitWindow({ left, right, onClose, closing = false, narrowWidth
   const panel = 'bg-white w-full flex flex-col overflow-hidden'
   if (!wide) {
     return (
-      <Modal isOpen onClose={onClose} contentClassName="w-full max-w-[1180px] max-h-[92vh] flex flex-col gap-3 overflow-y-auto">
-        <div className={cn(panel, 'rounded-2xl shadow-2xl max-h-[90vh] min-w-0 shrink-0', narrowWidth)}>{left}</div>
+      <Modal isOpen onClose={onClose} contentClassName="w-full max-w-[1180px] max-h-[92dvh] flex flex-col gap-3 overflow-y-auto">
+        <div className={cn(panel, 'rounded-2xl shadow-2xl max-h-[90dvh] min-w-0 shrink-0', narrowWidth)}>{left}</div>
         {right}
       </Modal>
     )

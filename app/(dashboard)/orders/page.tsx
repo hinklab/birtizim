@@ -4251,7 +4251,7 @@ function OrdersPageContent() {
         )}
 
         {activeTab === 'archive' && (
-          <div className="flex items-center gap-4 mb-1.5">
+          <div className="flex items-center gap-4 mb-1.5 max-sm:flex-wrap max-sm:gap-y-2">
             <div role="group" aria-label="Arxiv holati" className="flex items-center gap-1">
               {([
                 ['archived', `Yakunlangan ${archiveCounts.archived}`],
@@ -4268,7 +4268,7 @@ function OrdersPageContent() {
                 )
               })}
             </div>
-            <label className="relative">
+            <label className="relative max-sm:basis-full">
               <span className="sr-only">Arxivdan qidiriş</span>
               <Search className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
               <input
@@ -4276,7 +4276,7 @@ function OrdersPageContent() {
                 placeholder="Raqam yoki #hashtag"
                 value={archiveSearch}
                 onChange={(e) => setArchiveSearch(e.target.value)}
-                className="search-underline h-8 w-56 pl-6 pr-1 bg-transparent text-sm text-slate-900"
+                className="search-underline h-8 w-56 max-sm:w-full pl-6 pr-1 bg-transparent text-sm text-slate-900"
               />
             </label>
           </div>

@@ -95,8 +95,9 @@ export function NotificationBell({ expanded = true }: { expanded?: boolean }) {
       </button>
       {open && mounted && createPortal(
         <div ref={panelRef} role="dialog" aria-label="Bildirişnomalar"
-          style={{ left: (rect?.right ?? 240) + 8, bottom: Math.max(12, window.innerHeight - (rect?.bottom ?? 0)) }}
-          className="fixed z-[200] w-[min(380px,calc(100vw-24px))] max-h-[70vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden max-sm:left-3">
+          // Telefonda menyu butun ekranni egallaydi — oyna tugma yonida emas, ekran ichida (chap 12px) ochiladi
+          style={{ left: window.innerWidth < 640 ? 12 : (rect?.right ?? 240) + 8, bottom: Math.max(12, window.innerHeight - (rect?.bottom ?? 0)) }}
+          className="fixed z-[200] w-[min(380px,calc(100vw-24px))] max-h-[70dvh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden max-sm:left-3">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
             <p className="text-sm font-semibold text-slate-900">Bildirişnomalar</p>
             <button type="button" onClick={() => setOpen(false)} aria-label="Yopiş" className="p-1 rounded-md text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>

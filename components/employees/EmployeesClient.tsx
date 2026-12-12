@@ -133,7 +133,7 @@ export function EmployeesClient({ initialEmployees, initialPositions, canManage,
   return (
     <MotionProvider>
     <div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto">
-      <header className="flex items-end justify-between gap-4">
+      <header className="flex items-end justify-between gap-4 max-sm:flex-wrap max-sm:gap-y-3">
         <div className="flex items-center gap-3.5">
           <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
             <Users className="w-5 h-5" />
@@ -147,14 +147,14 @@ export function EmployeesClient({ initialEmployees, initialPositions, canManage,
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-5 max-sm:w-full max-sm:gap-3">
         {/* Qidiriş — tepada, sarlavha qatorida: lavozim tablari köpayganda ikkinçi qatorga tuşib qolardi (2026-12-07) */}
         {rows.length > 0 && (
-          <label className="relative">
+          <label className="relative max-sm:flex-1">
             <span className="sr-only">Xodimni qidiriş</span>
             <Search className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Qidiriş"
-              className="search-underline h-8 w-44 pl-6 pr-1 bg-transparent text-sm text-slate-900" />
+              className="search-underline h-8 w-44 max-sm:w-full pl-6 pr-1 bg-transparent text-sm text-slate-900" />
           </label>
         )}
         {canManage && (

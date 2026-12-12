@@ -66,7 +66,7 @@ export function VipPaymentModal({ clientId, clientName, clientCode, debt, onClos
     <Modal
       isOpen
       onClose={saving ? () => {} : onClose}
-      contentClassName="bg-white rounded-2xl w-full max-w-lg shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
+      contentClassName="bg-white rounded-2xl w-full max-w-lg shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden"
     >
       <form onSubmit={submit} noValidate className="flex flex-col min-h-0">
         <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-3">

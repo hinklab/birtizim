@@ -4,7 +4,7 @@
 // Klaviatura: Enter/Space/↓ — ochish, ↑↓ — yurish, Enter — tanlash, Esc — yopish. Ro'yxat jadval ichida
 // qirqilib qolmasligi uchun body'ga chiziladi (fixed, tugma ostida).
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -39,6 +39,14 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
     setOpen(false)
     btnRef.current?.focus()
   }
+
+  // Ro'yxat ekranning o'ng chetidan chiqib ketmasin (telefonda tugma o'ngda bo'lsa) — çizilgandan keyin o'lçab suriladi
+  useLayoutEffect(() => {
+    if (!open || !pos || !listRef.current) return
+    const w = listRef.current.offsetWidth
+    const maxLeft = window.innerWidth - w - 8
+    if (pos.left > maxLeft) setPos({ ...pos, left: Math.max(8, maxLeft) })
+  }, [open, pos])
 
   // Tashqarida bosilsa, aylantirilsa yoki oyna o'lchami o'zgarsa — yopiladi
   useEffect(() => {
@@ -99,7 +107,7 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
           id={`${id}-list`}
           role="listbox"
           aria-label={ariaLabel}
-          style={{ position: 'fixed', left: pos.left, top: pos.top, minWidth: pos.width }}
+          style={{ position: 'fixed', left: pos.left, top: pos.top, minWidth: Math.min(pos.width, window.innerWidth - 16), maxWidth: 'calc(100vw - 16px)' }}
           className="z-[150] p-1.5 rounded-xl border border-slate-200 bg-white shadow-xl animate-in fade-in zoom-in-95 duration-100"
         >
           {options.map((o, i) => {

@@ -94,15 +94,15 @@ export function ControlReport() {
         <div className="flex items-center gap-2">
           <div className="flex items-center rounded-xl border border-slate-200 bg-white">
             <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Oldingi oy" className="h-10 w-10 inline-flex items-center justify-center text-slate-600 hover:text-slate-900"><ChevronLeft className="w-4 h-4" /></button>
-            <span className="px-2 text-sm font-medium text-slate-900 tabular-nums min-w-[120px] text-center">{monthLabel(month)}</span>
+            <span className="px-2 text-sm font-medium text-slate-900 tabular-nums min-w-[104px] sm:min-w-[120px] text-center">{monthLabel(month)}</span>
             <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} disabled={current} aria-label="Keyingi oy" className="h-10 w-10 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
           </div>
           <button type="button" onClick={() => void load()} aria-label="Yangilaş" title="Yangilaş" className="h-10 w-10 rounded-xl border border-slate-200 bg-white inline-flex items-center justify-center text-slate-600 hover:text-slate-900">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           </button>
           {all && (
-            <Link href="/settings?tab=crm" className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
-              <Settings className="w-4 h-4" aria-hidden="true" />Qoidalar
+            <Link href="/settings?tab=crm" className="h-10 px-3.5 max-sm:w-10 max-sm:px-0 justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5" title="Qoidalar">
+              <Settings className="w-4 h-4" aria-hidden="true" /><span className="max-sm:sr-only">Qoidalar</span>
             </Link>
           )}
         </div>

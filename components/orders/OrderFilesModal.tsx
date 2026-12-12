@@ -140,7 +140,7 @@ export function OrderFilesModal({
         if (uploading) return
         onClose()
       }}
-      contentClassName="max-w-xl w-full max-h-[88vh] flex flex-col bg-white border border-gray-200 p-0 overflow-hidden rounded-2xl shadow-2xl"
+      contentClassName="max-w-xl w-full max-h-[88dvh] flex flex-col bg-white border border-gray-200 p-0 overflow-hidden rounded-2xl shadow-2xl"
     >
       <div {...dropProps} className="relative flex flex-col min-h-0 flex-1">
       {dragging && (

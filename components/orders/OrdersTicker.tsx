@@ -536,7 +536,7 @@ function AddForm({ onClose, onSubmit }: { onClose: () => void; onSubmit: (count:
       ref={boxRef}
       onSubmit={submit}
       aria-label="Panelga xabar qöşiş"
-      className="tk-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[340px] rounded-2xl p-3.5"
+      className="tk-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[340px] rounded-2xl p-3.5 max-sm:fixed max-sm:inset-x-3 max-sm:top-20 max-sm:w-auto"
     >
       <div className="flex gap-2">
         <label className="w-24 shrink-0">

@@ -109,7 +109,7 @@ export function ArchiveOrderDetailModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      contentClassName="bg-white rounded-2xl w-full max-w-3xl shadow-2xl border border-gray-100 flex flex-col max-h-[92vh] overflow-hidden"
+      contentClassName="bg-white rounded-2xl w-full max-w-3xl shadow-2xl border border-gray-100 flex flex-col max-h-[92dvh] overflow-hidden"
     >
       {/* Modal Header */}
       <div className="p-5 border-b border-gray-100 flex items-start justify-between gap-4 bg-gray-50/70 shrink-0">

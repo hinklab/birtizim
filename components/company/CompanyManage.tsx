@@ -114,7 +114,7 @@ export function CompanyManage({ companyId, onClose, onChanged, onConfigure }: {
         </button>
       </div>
 
-      <div className="max-h-[70vh] space-y-8 overflow-y-auto p-5">
+      <div className="max-h-[70dvh] space-y-8 overflow-y-auto p-5">
         {loadErr && <p role="alert" className="text-sm font-medium text-rose-700">{loadErr}</p>}
         {!company && !loadErr && <p className="flex items-center gap-2 text-sm text-[#8A8887]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Yuklanmoqda…</p>}
 

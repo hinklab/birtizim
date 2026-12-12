@@ -771,7 +771,7 @@ export function AddClientModal({ isOpen, onClose, onSuccess, existingClients, re
       onClose={loading ? () => {} : onClose}
       // z-[120]: lid oynasi (z-[101]) va undan oçilgan "Mijozga boğlaş" oynasi (z-[110]) ustida oçiladi
       className="z-[120]"
-      contentClassName="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
+      contentClassName="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden"
     >
       {savedClient ? (
         /* ── Saqlandi ── */
@@ -992,7 +992,7 @@ function ClientWindowShell({ split, isOpen, closing, onClose, chat, children }: 
   }
   return (
     <Modal isOpen={isOpen} onClose={onClose}
-      contentClassName="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      contentClassName="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden">
       {children}
     </Modal>
   )
