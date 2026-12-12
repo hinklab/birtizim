@@ -32,6 +32,7 @@ function useCalls(query: string) {
   useEffect(() => {
     let off = false
     setCalls(null); setErr(false)
+    if (!query) return
     fetch(`/api/telephony/calls?${query}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((j) => { if (!off) setCalls(j.calls || []) })
@@ -79,8 +80,33 @@ export function CallList({ calls, withContact }: { calls: Call[]; withContact?: 
   )
 }
 
-export function LeadCalls({ leadId }: { leadId: string }) {
-  const { calls } = useCalls(`lead=${leadId}`)
+/** Lid qöng‘iroqlari — lid oynasi bir marta yuklab, "Lid" bölimidagi röyxatga ham, "Tarix"dagi vaqt çizigiga ham beradi */
+export function useLeadCalls(leadId: string) {
+  return useCalls(`lead=${leadId}`).calls
+}
+
+/** Tarix (vaqt çizigi) içidagi bitta qöng‘iroq: turi, kim gaplaşgani va ostida yozuvi */
+export function CallEntry({ call: c }: { call: Call }) {
+  const Icon = !c.answered ? PhoneMissed : c.direction === 'out' ? PhoneOutgoing : PhoneIncoming
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-x-1.5 text-slate-800">
+        <Icon className={cn('w-4 h-4 shrink-0', c.answered ? 'text-emerald-600' : 'text-rose-600')} aria-hidden="true" />
+        <span className="font-medium">Qöng‘iroq:</span>
+        <span className="text-slate-600">{c.direction === 'out' ? 'çiquvçi' : 'kiruvçi'}{c.answered ? `, ${dur(c.duration)}` : ', javobsiz'}</span>
+      </p>
+      {c.audio
+        ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-full" /></div>
+        : c.recording_status === 'pending' ? <p className="mt-0.5 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
+        : c.recording_status === 'failed' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv köçmadi</p> : null}
+      <p className="mt-0.5 text-xs text-slate-400 tabular-nums">{when(c.started_at)}{c.employee ? `, ${c.employee}` : ''}{c.line ? ` · ${c.line}` : ''}</p>
+    </>
+  )
+}
+
+export function LeadCalls({ leadId, calls: given }: { leadId: string; calls?: Call[] | null }) {
+  const own = useCalls(given === undefined ? `lead=${leadId}` : '')
+  const calls = given === undefined ? own.calls : given
   if (!calls?.length) return null
   return (
     <div className="rounded-lg border border-slate-200 p-4">

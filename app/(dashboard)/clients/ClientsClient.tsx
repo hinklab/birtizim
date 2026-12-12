@@ -2193,7 +2193,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
           onClick={() => downloadCsv(`mijozlar-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(
             ['Kod', 'Ism', 'Taşkilot', 'Telefon', 'Qöşimça telefon', 'Telegram', 'Manzil', 'Turi', 'Holat', 'Izoh'],
             filteredClients.map((c) => [c.client_code || '', [c.first_name, c.last_name].filter(Boolean).join(' '), c.company_name || '', c.phone_primary || '', c.phone_secondary || '', c.telegram_username || '', c.address || '', c.customer_segment || '', c.status || '', c.notes || ''])))}
-          className="h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+          className="max-sm:hidden h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
           <Download className="w-4 h-4" aria-hidden="true" /> Eksport
         </button>
         <button

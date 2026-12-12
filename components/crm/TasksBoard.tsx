@@ -154,24 +154,27 @@ export function TasksBoard() {
         )}
         <div className="flex flex-wrap gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Nima qiliş kerak? Masalan: narx taklifini yuboriş"
-            aria-label="Vazifa" className={cn(input, 'min-w-[14rem] flex-1')} />
-          <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Muddat" className={cn(input, 'tabular-nums')} />
+            aria-label="Vazifa" className={cn(input, 'flex-1 max-sm:order-1 max-sm:min-w-0 max-sm:basis-[calc(100%-3.5rem)] sm:min-w-[14rem]')} />
+          <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Muddat" className={cn(input, 'tabular-nums max-sm:order-3 max-sm:min-w-0 max-sm:flex-1')} />
           {me.all && managers.length > 0 && (
-            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Masʼul" className={input}>
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Masʼul" className={cn(input, 'max-sm:order-4 max-sm:w-[6.5rem] max-sm:px-2')}>
               <option value="">Özimga</option>
               {managers.filter((m) => m.id !== me.id).map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
             </select>
           )}
           <button type="submit" disabled={!title.trim() || !due || busy === 'new'}
-            className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white inline-flex items-center gap-1.5 hover:bg-slate-800 disabled:opacity-40 transition-colors">
-            <Plus className="w-4 h-4" aria-hidden="true" /> Qöşiş
+            aria-label="Vazifa qöşiş"
+            className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white inline-flex items-center justify-center gap-1.5 hover:bg-slate-800 disabled:opacity-40 transition-colors max-sm:order-2 max-sm:w-11 max-sm:px-0">
+            <Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:hidden">Qöşiş</span>
           </button>
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
-          {[{ label: 'Bugun 18:00', make: () => { const d = new Date(); d.setHours(18, 0, 0, 0); return d } }, { label: 'Ertaga', make: () => dayAt10(1) }, { label: '3 kundan keyin', make: () => dayAt10(3) }, { label: 'Bir haftadan keyin', make: () => dayAt10(7) }].map((q) => (
+        {/* Telefonda tört muddat bitta qatorda (egasi, 2026-12-12) — qisqa nomlar, ikkinçi qatorga tuşmaydi */}
+        <div className="mt-2.5 flex gap-1 text-xs sm:flex-wrap sm:gap-1.5">
+          {[{ label: 'Bugun 18:00', short: 'Bugun', make: () => { const d = new Date(); d.setHours(18, 0, 0, 0); return d } }, { label: 'Ertaga', short: 'Ertaga', make: () => dayAt10(1) }, { label: '3 kundan keyin', short: '3 kundan', make: () => dayAt10(3) }, { label: 'Bir haftadan keyin', short: '1 haftadan', make: () => dayAt10(7) }].map((q) => (
             <button key={q.label} type="button" onClick={() => setDue(toLocalInput(q.make()))}
-              className="h-7 rounded-md border border-slate-200 px-2.5 font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
-              {q.label}
+              title={q.label}
+              className="h-8 sm:h-7 rounded-md border border-slate-200 px-1 sm:px-2.5 font-medium whitespace-nowrap text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors max-sm:flex-1 max-sm:min-w-0">
+              <span className="sm:hidden">{q.short}</span><span className="max-sm:hidden">{q.label}</span>
             </button>
           ))}
         </div>

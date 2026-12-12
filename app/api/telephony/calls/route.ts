@@ -32,7 +32,17 @@ function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
   }
 }
 
+// Kutilmagan xato bo'sh javob bo'lib qaytmasin (sahifada "Unexpected end of JSON input" çiqardi) — sababi matn bilan qaytadi
 export async function GET(req: NextRequest) {
+  try {
+    return await handle(req)
+  } catch (e: any) {
+    console.error('telephony/calls:', e?.message || e)
+    return NextResponse.json({ error: `Qöng‘iroqlar yuklanmadi: ${e?.message || e}` }, { status: 500 })
+  }
+}
+
+async function handle(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canUseLeads(actor)) return NextResponse.json({ error: 'CRM bölimiga ruxsat yöq' }, { status: 403 })
@@ -65,7 +75,7 @@ export async function GET(req: NextRequest) {
     const rows = (data || []) as any[]
     // Qator rangi (egasi, 2026-12-12): lid bosqiçi — lidga boğlangan yoki şu raqamdagi lid (eng yangisi).
     // Lid yöq — notanish raqam (to'q sariq), jarayon/buyurtma — yaşil, bekor — qizil
-    {
+    try {
       const ids = Array.from(new Set(rows.map((c) => c.lead_id).filter(Boolean))) as string[]
       const phones = Array.from(new Set(rows.filter((c) => !c.lead_id && c.phone).map((c) => c.phone))) as string[]
       const found: { id: string; phone: string | null; stage: string }[] = []
@@ -78,6 +88,9 @@ export async function GET(req: NextRequest) {
         c.lead_id = l?.id ?? c.lead_id ?? null
         c.lead_stage = l?.stage ?? null
       }
+    } catch (e: any) {
+      // Rang — qöşimça ma'lumot: topilmasa ham röyxat çiqaveradi
+      console.error('calls lead stage:', e?.message || e)
     }
     const [{ data: staff }, { data: seen }] = await Promise.all([
       db.from('employees').select('id, full_name').eq('is_active', true).in('role', ['manager', 'admin', 'uv']).order('full_name'),

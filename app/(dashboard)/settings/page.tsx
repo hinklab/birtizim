@@ -158,6 +158,8 @@ export default function SettingsPage() {
     if (!isModuleOn(company, mod)) return false
     return scope === 'all' || scope === mod
   })
+  // Telefonda yorliqlar bitta qatorga siğişi uçun qisqa nomlar (surilmaydi, ikkinçi qatorga tuşmaydi)
+  const TAB_SHORT: Record<string, string> = { agency: 'Kompaniya', pin: 'PIN kod', kpi: 'KPI', mapping: 'Mapping', leadtime: 'Muddat', crm: 'CRM nazorati' }
   const tabLabel = (t: { key: string; label: string }) => {
     const mod = TAB_MODULE[t.key]
     return scope === 'all' && mod ? `${MODULES.find((x) => x.id === mod)?.short}: ${t.label}` : t.label
@@ -189,7 +191,7 @@ export default function SettingsPage() {
 
       {/* Tabs */}
       <m.div variants={sectionItem} className="mt-3 border-b border-slate-200">
-        <div role="tablist" aria-label="Sozlamalar bölimlari" data-hotkey-tabs="" className="flex gap-x-4 -mb-px max-sm:overflow-x-auto max-sm:overflow-y-hidden max-sm:pb-px max-sm:[scrollbar-width:none] sm:flex-wrap sm:gap-x-6">
+        <div role="tablist" aria-label="Sozlamalar bölimlari" data-hotkey-tabs="" className="flex -mb-px max-sm:justify-between max-sm:gap-x-1 sm:flex-wrap sm:gap-x-6">
           {TABS.map(tab => {
             const Icon = tab.icon
             const on = activeTab === tab.key
@@ -201,15 +203,13 @@ export default function SettingsPage() {
                 aria-selected={on}
                 onClick={() => setActiveTab(tab.key as typeof activeTab)}
                 className={cn(
-                  'relative h-10 shrink-0 inline-flex items-center gap-1.5 sm:gap-2 text-sm whitespace-nowrap transition-colors outline-none focus-visible:text-slate-900',
+                  'relative h-10 min-w-0 inline-flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap transition-colors outline-none focus-visible:text-slate-900',
                   on ? 'text-slate-900 font-medium' : 'text-slate-500 hover:text-slate-800'
                 )}
               >
-                <Icon className="w-4 h-4" aria-hidden="true" />
+                <Icon className={cn('w-4 h-4', TABS.length > 3 && 'max-sm:hidden')} aria-hidden="true" />
                 {/* Telefonda bitta qatorda (egasi, 2026-12-12): "Kompaniya maʼlumotlari" — qisqa */}
-                {tab.key === 'agency' && tabLabel(tab) === tab.label
-                  ? <><span className="sm:hidden">Kompaniya</span><span className="max-sm:hidden">{tab.label}</span></>
-                  : tabLabel(tab)}
+                <span className="sm:hidden">{TAB_SHORT[tab.key] || tab.label}</span><span className="max-sm:hidden">{tabLabel(tab)}</span>
                 {on && <m.span layoutId="settings-tab-underline" className="absolute inset-x-0 -bottom-px h-0.5 bg-slate-900 rounded-full" />}
               </button>
             )

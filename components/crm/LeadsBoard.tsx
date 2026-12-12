@@ -15,7 +15,7 @@ import { moduleReady, takePreload } from '@/lib/moduleTransition'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { LeadImport } from '@/components/crm/LeadImport'
 import { LeadTasks } from '@/components/crm/LeadTasks'
-import { LeadCalls } from '@/components/crm/LeadCalls'
+import { CallEntry, LeadCalls, useLeadCalls } from '@/components/crm/LeadCalls'
 import { MyPenalties } from '@/components/crm/MyPenalties'
 import { TalkTime } from '@/components/crm/TalkTime'
 import { applyLeadForm, leadForm, visibleFields } from '@/lib/crm/fields'
@@ -668,13 +668,13 @@ export function LeadsBoard() {
           )}
           {isAdminCrm && !archived && (
             <button type="button" onClick={() => setImporting(true)} title="Lidlarni Excel (CSV) fayldan qöşiş"
-              className="h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
+              className="max-sm:hidden h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
               <Upload className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Import</span>
             </button>
           )}
           {isAdminCrm && (
             <button type="button" onClick={exportLeads} disabled={!filtered.length} title="Körinib turgan lidlarni Excel uçun yuklab oliş"
-              className="h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+              className="max-sm:hidden h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
               <Download className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Eksport</span>
             </button>
           )}
@@ -1551,6 +1551,8 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   // Yopiliş — avval siljib ketiş harakati, keyin oyna yopiladi; harakatni kamaytirish yoqilgan bo'lsa — darhol
   const { closing, close } = useSplitClose(onClose)
   const wide = useWide()
+  // Qöng‘iroqlar (Moi zvonki): "Lid" bölimida röyxat, "Tarix"da — vaqt çizigida, yozuvi bilan (egasi, 2026-12-12)
+  const calls = useLeadCalls(l.id)
   const [note, setNote] = useState('')
   // Kontakt tahriri (L7): telefon, Instagram username (egasi: ism örniga), Telegram
   const contactInit = { phone: l.phone || '', instagram: l.instagram || '', telegram: l.telegram || '' }
@@ -1596,6 +1598,14 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
     onChanged(); void loadEvents()
     return true
   }
+  // Tarix: lid hodisalari + qöng‘iroqlar, vaqt böyiça (yangisi tepada)
+  const timeline = useMemo(() => {
+    const items: { at: string; call?: NonNullable<typeof calls>[number]; e?: LeadEvent }[] = [
+      ...(events || []).map((e) => ({ at: e.created_at, e })),
+      ...(calls || []).map((call) => ({ at: call.started_at, call })),
+    ]
+    return items.sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
+  }, [events, calls])
   const EVENT_LABEL: Record<string, string> = { created: 'Lid tuşdi', repeat: 'Qayta yozdi', call: 'Aloqa', note: 'Izoh', stage: 'Bosqiç', assign: 'Biriktirildi', order_link: 'Buyurtmaga boğlandi', won: 'Sotuv yopildi', reminder: 'Eslatma', violation: 'Qoidabuzarlik', penalty_cancel: 'Jarima bekor qilindi' }
   const st = COLUMN_STYLE[l.stage]
 
@@ -1627,6 +1637,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
             </div>
           )}
           {!l.archived_at && l.stage !== 'lost' && l.stage !== 'won' && <LeadTasks leadId={l.id} onChanged={onChanged} />}
+          <LeadCalls leadId={l.id} calls={calls} />
 
           <fieldset className="min-w-0 rounded-lg border border-slate-200 p-4">
             <legend className="px-1.5 text-base font-bold tracking-tight text-slate-900">Kontakt</legend>
@@ -1734,7 +1745,6 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   )
   const historyPart = (
     <>
-          <LeadCalls leadId={l.id} />
           <div>
             <p className="text-base font-bold tracking-tight text-slate-900 mb-2">Aloqa tarixi</p>
             <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && await act({ action: 'note', note })) setNote('') }}>
@@ -1759,7 +1769,13 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
               <div className="py-6 flex justify-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin" aria-label="Yuklanmoqda" /></div>
             ) : (
               <ol className="mt-3 space-y-2.5 border-l border-slate-200 ml-1">
-                {events.map((e) => e.type === 'note' && e.details?.supervisor ? (
+                {/* Hodisalar va qöng‘iroqlar bitta vaqt çizigida (yangisi tepada); qöng‘iroq ostida — yozuvi */}
+                {timeline.map(({ call, e }) => call ? (
+                  <li key={`c-${call.id}`} className="relative pl-4 text-sm">
+                    <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-slate-300" aria-hidden="true" />
+                    <CallEntry call={call} />
+                  </li>
+                ) : !e ? null : e.type === 'note' && e.details?.supervisor ? (
                   <li key={e.id} className="relative pl-4 text-sm">
                     <span className="absolute -left-[4.5px] top-3 w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
                     <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
@@ -1794,7 +1810,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
         sections={[
           { id: 'chat', label: 'Yozişma', icon: MessagesSquare, fill: true, hint: lastMsg ? `«${lastMsg}»` : 'Mijoz bilan suhbat', content: chat },
           { id: 'lead', label: 'Lid', icon: ClipboardList, hint: obls.length ? `Majburiyat: ${obls.length} ta · kontakt, vazifalar, bosqiç` : 'Kontakt, vazifalar, bosqiç, sörov', content: <div className="space-y-4">{leadPart}</div> },
-          { id: 'history', label: 'Tarix', icon: History, hint: events?.length ? `${events.length} ta yozuv · qönğiroqlar, izohlar` : 'Qönğiroqlar va izohlar', content: <div className="space-y-4">{historyPart}</div> },
+          { id: 'history', label: 'Tarix', icon: History, hint: timeline.length ? `${timeline.length} ta yozuv${calls?.length ? ` · ${calls.length} ta qönğiroq` : ''}` : 'Qönğiroqlar va izohlar', content: <div className="space-y-4">{historyPart}</div> },
         ]} />
     )
   }

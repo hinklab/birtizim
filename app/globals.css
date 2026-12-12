@@ -789,6 +789,9 @@ html.dark input:is([type="checkbox"], [type="radio"]):not(.tech-card *) { accent
    birinçi qatori (sarlavha yoki "← orqaga") uning yonida turadi; sarlavha oldidagi bezak belgisi (max-lg:hidden) körinmaydi.
    Buyurtmalar taxtasi (o'z usuli: max-lg:-mt-16) va Yozişmalar (ikki panelli, section) bundan mustasno. */
 @media (max-width: 1023px) {
+  /* Telefonda sahifa hech qaçon yonga surilmaydi va kiçraymaydi: sığmagan narsa sahifani kengaytirmaydi (2026-12-12).
+     İçki aylanadigan qutilar (jadval, taxta) o'z içida suriladi */
+  .pf-content { overflow-x: clip; }
   .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) { padding-top: 1rem; }
   .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) > :first-child { padding-top: 0 !important; }
   .pf-content:not(:has(> .max-lg\:-mt-16)):not(:has(> :first-child > section:first-child)) > :first-child > :first-child > :first-child {
