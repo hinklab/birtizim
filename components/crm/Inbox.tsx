@@ -7,9 +7,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Phone, Search, X } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Phone, Search, X } from 'lucide-react'
 import { m as motion } from 'motion/react'
-import { ENTER_T } from '@/components/crm/SplitWindow'
+import { ENTER_T, EXIT_T } from '@/components/crm/SplitWindow'
+import { SelectMenu } from '@/components/ui/select-menu'
+import { chatChannel, chatLastAt, chatWaits, isChat, lastChatMsg } from '@/lib/crm/chatList'
+import { formatPhone } from '@/lib/utils/format'
 import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
 import { LeadChat, ago, leadName, leadTitle, type Lead } from '@/components/crm/LeadsBoard'
 import { LoadError } from '@/components/ui/load-error'
@@ -18,14 +21,19 @@ import { cn } from '@/lib/utils'
 
 type Msg = { text: string; at: string; from?: 'client' | 'bot' | 'manager'; channel?: 'telegram' | 'instagram' }
 
-const lastMsg = (l: Lead): Msg | null => {
-  const m = (l.messages || []) as Msg[]
-  if (m.length) return m[m.length - 1]
-  return l.first_message ? { text: l.first_message, at: l.created_at || '', from: 'client' } : null
+// Qoidalar (nima suhbat, kim javob kutyapti) — lib/crm/chatList.ts: tugmadagi son ham shulardan hisoblanadi
+const lastMsg = (l: Lead) => lastChatMsg(l) as Msg | null
+const waits = (l: Lead) => chatWaits(l)
+const lastAt = (l: Lead) => chatLastAt(l)
+
+/** Panel holati (qidiruv, filtrlar, ochiq suhbat) — panel yopib ochilganda saqlanadi (shu brauzer oynasi davomida) */
+type Saved = { q: string; onlyWaiting: boolean; manager: string; channel: string; openId: string | null }
+const SAVE_KEY = 'crm-chat-dock'
+function loadSaved(): Partial<Saved> {
+  try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || '{}') } catch { return {} }
 }
-/** Oxirgi sözni mijoz aytgan — javob kutyapti */
-const waits = (l: Lead) => { const m = lastMsg(l); return Boolean(m && (m.from ?? 'client') === 'client') }
-const lastAt = (l: Lead) => lastMsg(l)?.at || l.last_inbound_at || l.created_at || ''
+/** Suhbat yopilish harakati (ms) — SplitWindow EXIT_T bilan bir xil */
+const BACK_MS = 170
 
 /**
  * `dock` — o'ng pastdagi chat tugmasidan ochiladigan yon panel ichida (components/crm/ChatDock.tsx): bitta ustun,
@@ -36,9 +44,24 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
   const [me, setMe] = useState<{ id: string | null; all: boolean } | null>(null)
   const [leads, setLeads] = useState<Lead[] | null>(null)
   const [err, setErr] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [q, setQ] = useState('')
-  const [onlyWaiting, setOnlyWaiting] = useState(false)
+  const saved = useMemo(() => (dock ? loadSaved() : {}), [dock])
+  const [openId, setOpenId] = useState<string | null>(saved.openId ?? null)
+  const [q, setQ] = useState(saved.q ?? '')
+  const [onlyWaiting, setOnlyWaiting] = useState(saved.onlyWaiting ?? false)
+  // Filtrlar: menejer ('' — hammasi, 'none' — biriktirilmagan; faqat admin va rahbarda) va kanal
+  const [manager, setManager] = useState(saved.manager ?? '')
+  const [channel, setChannel] = useState(saved.channel ?? '')
+  useEffect(() => {
+    if (!dock) return
+    try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ q, onlyWaiting, manager, channel, openId } satisfies Saved)) } catch { /* saqlanmasa ham ishlaydi */ }
+  }, [dock, q, onlyWaiting, manager, channel, openId])
+  // Suhbatdan ro'yxatga qaytish: avval o'ngga siljib ketadi, keyin yopiladi
+  const [backing, setBacking] = useState(false)
+  const back = useCallback(() => {
+    if (!dock || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setOpenId(null); return }
+    setBacking(true)
+    window.setTimeout(() => { setOpenId(null); setBacking(false) }, BACK_MS)
+  }, [dock])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(i) }, [])
 
@@ -65,15 +88,37 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
   // Suhbat — kamida bitta xabari bor lid; eng yangi xabar tepada
   // Panelda menejer faqat o'ziga biriktirilgan suhbatlarni ko'radi (biriktirilmaganlari — admin va rahbarda)
   const chats = useMemo(() => (leads || [])
-    .filter((l) => lastMsg(l) && (!dock || !me || me.all || (l as any).assigned_to === me.id))
+    .filter((l) => isChat(l) && (!dock || !me || me.all || (l as any).assigned_to === me.id))
     .sort((a, b) => lastAt(b).localeCompare(lastAt(a))), [leads, dock, me])
-  const waitingCount = useMemo(() => chats.filter(waits).length, [chats])
+  // Menejer va kanal filtri sonlarga ham ta'sir qiladi («Javob kutmoqda N» — tanlangan menejerniki)
+  const scoped = useMemo(() => chats.filter((l) => {
+    const a = (l as any).assigned_to as string | null
+    return (!manager || (manager === 'none' ? !a : a === manager)) && (!channel || chatChannel(l) === channel)
+  }), [chats, manager, channel])
+  const waitingCount = useMemo(() => scoped.filter(waits).length, [scoped])
+  const managers = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const l of chats) if (l.assignee?.full_name && (l as any).assigned_to) m.set((l as any).assigned_to, l.assignee.full_name)
+    return Array.from(m, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))
+  }, [chats])
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase().replace(/\s/g, '')
-    return chats.filter((l) => (!onlyWaiting || waits(l))
+    return scoped.filter((l) => (!onlyWaiting || waits(l))
       && (!s || [leadName(l), l.phone, l.instagram, l.telegram, l.contact_raw, lastMsg(l)?.text].some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))))
-  }, [chats, q, onlyWaiting])
+  }, [scoped, q, onlyWaiting])
   const open = useMemo(() => (leads || []).find((l) => l.id === openId) || null, [leads, openId])
+  // Esc: suhbat ichida — avval ro'yxatga qaytadi (panelni yopmaydi). Rasm ko'rgichi yoki boshqa ichki oyna ochiq bo'lsa — tegilmaydi
+  useEffect(() => {
+    if (!dock || !open) return
+    const onKey = (e: KeyboardEvent) => {
+      // Ichki oyna (rasm ko'rgichi, PDF, tasdiq oynasi) ochiq bo'lsa — Esc o'shaniki
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.yarl__root') || document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 1) return
+      e.preventDefault(); e.stopPropagation()
+      back()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [dock, open, back])
 
   return (
     <div className={cn('flex min-h-0', dock ? 'relative h-full w-full overflow-hidden' : 'h-[calc(100dvh-4rem)] lg:h-dvh')}>
@@ -100,13 +145,28 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
               className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none" />
           </label>
           <div role="tablist" aria-label="Suhbatlar filtri" className="mt-3 inline-flex rounded-lg border border-slate-200 p-0.5">
-            {[{ v: false, label: `Hammasi ${chats.length}` }, { v: true, label: `Javob kutmoqda ${waitingCount}` }].map((o) => (
+            {[{ v: false, label: `Hammasi ${scoped.length}` }, { v: true, label: `Javob kutmoqda ${waitingCount}` }].map((o) => (
               <button key={String(o.v)} type="button" role="tab" aria-selected={onlyWaiting === o.v} onClick={() => setOnlyWaiting(o.v)}
                 className={cn('h-9 rounded-md px-3 text-sm font-semibold tabular-nums transition-colors', onlyWaiting === o.v ? 'bg-[#373435] text-white' : 'text-slate-600 hover:text-slate-900')}>
                 {o.label}
               </button>
             ))}
           </div>
+          {/* Filtrlar: kim yozişyapti (admin va rahbar) va qaysi tarmoq */}
+          {dock && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {me?.all && (
+                <SelectMenu value={manager} onChange={setManager} ariaLabel="Menejer" className="min-w-[11rem]"
+                  options={[{ value: '', label: 'Menejerlar' }, ...managers, { value: 'none', label: 'Biriktirilmagan' }]} />
+              )}
+              <SelectMenu value={channel} onChange={setChannel} ariaLabel="Tarmoq" className="min-w-[9rem]"
+                options={[{ value: '', label: 'Tarmoqlar' }, { value: 'telegram', label: 'Telegram' }, { value: 'instagram', label: 'Instagram' }]} />
+              {(manager || channel || q || onlyWaiting) && (
+                <button type="button" onClick={() => { setManager(''); setChannel(''); setQ(''); setOnlyWaiting(false) }}
+                  className="h-9 rounded-lg px-2.5 text-sm font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100">Tozalaş</button>
+              )}
+            </div>
+          )}
         </div>
 
         {err && <LoadError className="mx-5 mb-3" message={err} stale={Boolean(leads)} onRetry={load} />}
@@ -162,8 +222,8 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
       {/* Tanlangan suhbat */}
       {dock ? open && (
         <motion.section aria-label="Yozişma" className="absolute inset-0 z-10 flex min-h-0 flex-col bg-white"
-          initial={{ x: '100%' }} animate={{ x: '0%' }} transition={ENTER_T}>
-          <ChatView lead={open} dock onBack={() => setOpenId(null)} onSent={() => void load()} />
+          initial={{ x: '100%' }} animate={{ x: backing ? '100%' : '0%' }} transition={backing ? EXIT_T : ENTER_T}>
+          <ChatView lead={open} dock onBack={back} onNavigate={onClose} onSent={() => void load()} />
         </motion.section>
       ) : (
         <section aria-label="Yozişma" className={cn('min-h-0 min-w-0 flex-1 flex-col bg-white', open ? 'flex' : 'hidden lg:flex')}>
@@ -179,33 +239,53 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
   )
 }
 
-/** Suhbat: sarlavha (orqaga, ism, qöng‘iroq, lidni oçiş) + yozişma paneli (Instagram / Telegram — LeadChat) */
-function ChatView({ lead, dock = false, onBack, onSent }: { lead: Lead; dock?: boolean; onBack: () => void; onSent: () => void }) {
+/** Telefon raqami: bosilsa nusxalanadi (kompyuterda qöng‘iroq ilovasi yöq); telefonda — yonida qöng‘iroq tugmasi */
+function PhoneCopy({ phone }: { phone: string }) {
+  const [done, setDone] = useState(false)
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(phone); setDone(true); window.setTimeout(() => setDone(false), 1600) } catch { /* nusxalanmadi */ }
+  }
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <button type="button" onClick={() => void copy()} title="Raqamni nusxalaş" aria-label={`Raqamni nusxalaş: ${phone}`}
+        className="h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold tabular-nums text-slate-800 inline-flex items-center gap-2 hover:bg-slate-50">
+        {done ? <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" /> : <Copy className="w-4 h-4 text-slate-400" aria-hidden="true" />}
+        <span aria-live="polite">{done ? 'Nusxalandi' : /^\+998\d{9}$/.test(phone) ? formatPhone(phone) : phone}</span>
+      </button>
+      {/* Sensorli qurilma (telefon, planşet): to'g'ridan qöng‘iroq */}
+      <a href={`tel:${phone}`} title="Qöng‘iroq qiliş" aria-label={`Qöng‘iroq qiliş: ${phone}`}
+        className="hidden [@media(pointer:coarse)]:inline-flex h-10 w-10 rounded-lg bg-[#373435] text-white items-center justify-center hover:bg-black">
+        <Phone className="w-4 h-4" aria-hidden="true" />
+      </a>
+    </span>
+  )
+}
+
+/** Suhbat: sarlavha (orqaga, ism, telefon, lidni oçiş) + yozişma paneli (Instagram / Telegram — LeadChat) */
+function ChatView({ lead, dock = false, onBack, onNavigate, onSent }: { lead: Lead; dock?: boolean; onBack: () => void; onNavigate?: () => void; onSent: () => void }) {
   return (
     <>
-      <div className={cn('flex shrink-0 items-center gap-2 border-b border-slate-200 px-3', dock ? 'h-[76px]' : 'py-2')}>
+      <div className={cn('flex shrink-0 items-center gap-2 border-b border-slate-200 px-3', dock ? 'h-16' : 'py-2')}>
         <button type="button" onClick={onBack} aria-label="Suhbatlar röyxatiga qaytiş"
           className={cn('h-10 w-10 shrink-0 rounded-lg inline-flex items-center justify-center text-slate-700 hover:bg-slate-100', !dock && 'lg:hidden')}>
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1 px-2">
+        <div className="min-w-0 flex-1 px-1">
           <p className="truncate text-lg font-bold tracking-tight tabular-nums text-slate-900">{leadName(lead) || leadTitle(lead)}</p>
+          {/* Panelda: bosqich va kim yozişyapti (telefon — o'ngdagi tugmada); sahifada — kontakt */}
           <p className="truncate text-sm tabular-nums text-slate-500">
-            {[leadName(lead) ? leadTitle(lead) : null, dock ? lead.assignee?.full_name : null].filter(Boolean).join(' · ')}
+            {dock ? [stageLabelOfLead(lead), lead.assignee?.full_name || 'biriktirilmagan'].join(' · ') : leadName(lead) ? leadTitle(lead) : ''}
           </p>
         </div>
-        {lead.phone && (
-          <a href={`tel:${lead.phone}`} title={`Qöng‘iroq qiliş: ${lead.phone}`}
-            className="h-10 shrink-0 rounded-lg bg-[#373435] px-3.5 text-sm font-semibold text-white inline-flex items-center gap-2 hover:bg-black">
-            <Phone className="w-4 h-4" aria-hidden="true" /><span className={dock ? 'sr-only' : 'max-sm:sr-only'}>Qöng‘iroq</span>
-          </a>
-        )}
-        <Link href={`/leads?lead=${lead.id}`} className="h-10 shrink-0 rounded-lg border border-slate-200 px-3.5 text-sm font-semibold text-slate-800 inline-flex items-center hover:bg-slate-50">
+        {lead.phone && <PhoneCopy phone={lead.phone} />}
+        {/* Lid kartasi ochilganda chat paneli yopiladi (aks holda karta ustida ochiq qolardi) */}
+        <Link href={`/leads?lead=${lead.id}`} onClick={onNavigate}
+          className="h-10 shrink-0 rounded-lg border border-slate-200 px-3.5 text-sm font-semibold text-slate-800 inline-flex items-center hover:bg-slate-50">
           {dock ? 'Lid' : 'Lidni oçiş'}
         </Link>
       </div>
       <div className="min-h-0 flex-1 flex [&>aside]:h-full [&>aside]:w-full [&>aside]:max-h-none [&>aside]:min-h-0 [&>aside]:rounded-none [&>aside]:shadow-none [&>aside]:animate-none">
-        <LeadChat key={lead.id} lead={lead} onSent={onSent} />
+        <LeadChat key={lead.id} lead={lead} onSent={onSent} compact={dock} />
       </div>
     </>
   )

@@ -219,7 +219,9 @@ export async function POST(req: NextRequest) {
 
   const id = String(body.id || '')
   // Call center rahbari boshqa menejerning lidida ikki amal qila oladi: boshqaga o'tkazish va rahbar izohi
-  const supAct = ['assign', 'sup_note'].includes(action) && !seesAllLeads(actor!) && Boolean((await supervisorAccess(actor!))?.supervisor)
+  // (2026-12-12: suhbatga yozish va botni to'xtatish ham — chat panelida rahbar hamma suhbatni ko'radi va yordam bera oladi)
+  const isSup = String(actor!.role).toLowerCase() === 'manager' && Boolean((await supervisorAccess(actor!))?.supervisor)
+  const supAct = isSup && ['assign', 'sup_note', 'send_message', 'bot'].includes(action)
   const own = await loadOwned(actor!, id, supAct)
   if (!own.lead) return bad(own.err!, own.err === 'Lid topilmadi' ? 404 : 403)
   const lead = own.lead
@@ -237,7 +239,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
   // Biriktirilmagan lid bilan ishlagan menejer — uni o'ziga oladi
-  const claim = !lead.assigned_to && ['manager', 'uv'].includes(String(actor!.role).toLowerCase()) ? { assigned_to: me } : {}
+  // (rahbar lid olmaydi — u yozsa ham lid unga biriktirilmaydi)
+  const claim = !lead.assigned_to && !isSup && ['manager', 'uv'].includes(String(actor!.role).toLowerCase()) ? { assigned_to: me } : {}
 
   // ── Qo'ng'iroq / Telegram'da yozish tugmasi bosildi — aloqa tarixiga; birinchi aloqa vaqti (javob tezligi)
   if (action === 'contact') {

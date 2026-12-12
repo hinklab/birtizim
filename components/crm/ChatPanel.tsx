@@ -101,7 +101,9 @@ type DesignOrder = { id: string; number: string | null; name: string; stage: str
 const STAGE_SHORT: Record<string, string> = { reception: 'PDF buyurtma', design: 'Dizayn TB', design_ready: 'Dizayn TY', print: 'Bosma', cutting: 'Bosmadan keyin', ready: 'Tayyor' }
 const MEDIA_TAG = /^\[(Rasm|Ovozli xabar|Video|Video xabar|Audio|Fayl[^\]]*)\]\s*/
 
-export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyText, forward }: {
+export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyText, forward, compact = false }: {
+  /** Ixcham sarlavha (chat paneli): mijoz ismi ustidagi sarlavhada bor — bu yerda faqat kanal va @username, bir qator */
+  compact?: boolean
   /** Berilsa — sarlavhada "Dizaynerga" tugmasi (mijozning buyurtmalaridan biriga yuboriladi) */
   forward?: ForwardTarget
   messages: ChatMsg[]
@@ -197,7 +199,7 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
   return (
     <aside aria-label={spec.plain ? 'Xabarlar' : `${LABEL[ch]} suhbati`}
       className="lead-chat-in bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden w-full shrink-0 min-h-[320px]">
-      <header className={cn(SPLIT_HEAD_H, 'shrink-0 px-3 border-b border-slate-100 flex items-center gap-2')}>
+      <header className={cn(compact ? 'h-12' : SPLIT_HEAD_H, 'shrink-0 px-3 border-b border-slate-100 flex items-center gap-2')}>
         {/* Kanal tanlovi: bitta bo'lsa — oddiy sarlavha, ikkita bo'lsa — tab */}
         <div role={channels.length > 1 ? 'tablist' : undefined} aria-label="Suhbat kanali" className="flex items-center gap-1 min-w-0 flex-1">
           {channels.map((c) => {
@@ -205,14 +207,16 @@ export function ChatPanel({ messages, channels, onSend, onSent, loading, emptyTe
             return (
               <button key={c.id} type="button" role={channels.length > 1 ? 'tab' : undefined} aria-selected={channels.length > 1 ? on : undefined}
                 onClick={() => setChosen(c.id)} disabled={channels.length === 1}
-                className={cn('min-w-0 flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors',
+                className={cn('min-w-0 flex items-center gap-2 rounded-xl px-2 text-left transition-colors', compact ? 'py-1' : 'py-1.5',
                   channels.length > 1 && (on ? 'bg-slate-100' : 'opacity-60 hover:opacity-100 hover:bg-slate-50'))}>
-                {c.plain ? null : c.id === 'instagram' ? <InstagramLogo className="w-8 h-8 shrink-0" /> : <TelegramLogo className="w-8 h-8 shrink-0" />}
+                {c.plain ? null : c.id === 'instagram' ? <InstagramLogo className={cn('shrink-0', compact ? 'w-5 h-5' : 'w-8 h-8')} /> : <TelegramLogo className={cn('shrink-0', compact ? 'w-5 h-5' : 'w-8 h-8')} />}
                 {c.plain ? (
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-slate-900 truncate">{c.plain.title}</span>
                     {c.plain.sub && <span className="block text-xs text-slate-500 truncate">{c.plain.sub}</span>}
                   </span>
+                ) : compact ? (
+                  <span className="min-w-0 truncate text-sm font-medium text-slate-800">{c.handle ? `@${c.handle}` : LABEL[c.id]}</span>
                 ) : <span className="min-w-0">
                   {/* Tarmoq logodan ma'lum — sarlavhada mijozning o'sha tarmoqdagi ismi (bo'lmasa — tarmoq nomi) */}
                   <span className="block text-sm font-semibold text-slate-900 truncate" title={LABEL[c.id]}>{c.name || LABEL[c.id]}</span>

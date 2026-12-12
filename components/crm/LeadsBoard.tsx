@@ -1282,7 +1282,7 @@ function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, f
  * Lid suhbati (L22, egasi 28.11): lid oynasining o'ng yarmida. Kanallar — Instagram va (lid Telegram'da yozişgan
  * bo'lsa yoki Telegram username'i bo'lsa) Telegram. Ma'lumot — `leads.messages`; panel — umumiy ChatPanel.
  */
-export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }) {
+export function LeadChat({ lead: l, onSent, compact }: { lead: Lead; onSent: () => void; compact?: boolean }) {
   const all: ChatMsg[] = (l.messages?.length ? l.messages : l.first_message ? [{ text: l.first_message, at: l.created_at }] : []) as ChatMsg[]
   const has = (c: ChatChannel) => all.some((m) => chOf(m) === c)
   // Kanal körinadi: yozişma bor bo'lsa yoki lidda şu kanal username'i bo'lsa (Instagram — manbasi Instagram bo'lsa ham)
@@ -1374,7 +1374,7 @@ export function LeadChat({ lead: l, onSent }: { lead: Lead; onSent: () => void }
         hint: "Kompaniya akkaunti nomidan Telegram'da boradi.",
       })
   return (
-    <ChatPanel messages={all} channels={channels} onSent={onSent} forward={{ clientId: l.client?.id ?? null, orderId: l.order_id ?? null }}
+    <ChatPanel messages={all} channels={channels} onSent={onSent} compact={compact} forward={{ clientId: l.client?.id ?? null, orderId: l.order_id ?? null }}
       onSend={(ch, text) => api({ action: 'send_message', id: l.id, channel: ch, text })}
       emptyText={(label) => (plain ? 'Bu lid bilan yozişma yöq' : `Bu lid bilan ${label}'da yozişma yöq`)} />
   )
