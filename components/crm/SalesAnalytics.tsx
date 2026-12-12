@@ -10,7 +10,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Settings, X } from 'lucid
 import { LoadError } from '@/components/ui/load-error'
 import { cn } from '@/lib/utils'
 import type { ManagerStat, SalesAnalyticsData } from '@/lib/crm/salesAnalytics'
+import { m } from 'motion/react'
 import { EmployeeCalls } from '@/components/crm/LeadCalls'
+import { Modal } from '@/components/ui/modal'
+import { MotionProvider } from '@/components/motion/MotionProvider'
+import { ENTER_T, EXIT_T, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
 import { PenaltyItem, type ControlRow, type Penalty } from '@/components/crm/ControlReport'
 import { formatNumber } from '@/lib/utils/format'
 
@@ -532,72 +536,72 @@ function Sources({ data, className }: { data: SalesAnalyticsData; className?: st
   )
 }
 
-/** Yon panel (o'ngdan, 2026-12-12): xodim yoki jamoa qatori — kunlik reja, qöng‘iroqlar (yozuvlar), jarimalar */
+/**
+ * Yon panel (o'ngdan, 2026-12-12): xodim yoki jamoa qatori — kunlik reja, qöng‘iroqlar (yozuvlar), jarimalar.
+ * Harakat lid oynasidagi suhbat bilan bir xil (SplitWindow: o'ng chetdan siljib chiqadi, yopilganda o'sha chetga ketadi).
+ */
 function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onChanged }: {
   row: ManagerStat; data: SalesAnalyticsData; month: string; penalties: Penalty[]; penaltiesOn: boolean; onClose: () => void; onChanged: () => void
 }) {
   type Tab = 'plan' | 'calls' | 'penalties'
   const [tab, setTab] = useState<Tab>('plan')
+  const { closing, close } = useSplitClose(onClose)
   const tabs: { id: Tab; label: string }[] = [
     { id: 'plan', label: 'Kunlik reja' },
     { id: 'calls', label: 'Qöng‘iroqlar' },
     ...(penaltiesOn && row.members.length ? [{ id: 'penalties' as Tab, label: `Jarimalar · ${penalties.length}` }] : []),
   ]
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   const p = pct(row.fact, row.plan)
+  const sub = [row.note, row.kind === 'test' ? 'sinov qatori' : null, monthName(month)].filter(Boolean).join(' · ')
   return (
-    <div className="fixed inset-0 z-50" role="presentation">
-      <div className="absolute inset-0 bg-slate-900/30" onClick={onClose} aria-hidden="true" />
-      <section role="dialog" aria-modal="true" aria-label={row.name}
-        className="absolute inset-y-0 right-0 w-[min(56rem,94vw)] bg-white border-l border-slate-200 shadow-2xl flex flex-col">
-        <header className="px-6 pt-5 pb-4 border-b border-slate-100">
-          <div className="flex items-start justify-between gap-4">
+    <MotionProvider>
+      <Modal isOpen onClose={close}
+        contentClassName="fixed inset-y-0 right-0 w-[min(100vw,max(46rem,50vw))] max-w-none max-h-none h-full rounded-none shadow-none bg-transparent overflow-visible !animate-none">
+        <m.section aria-label={row.name} className="h-full bg-white border-l border-slate-200 flex flex-col"
+          initial={{ x: '100%' }} animate={{ x: closing ? '100%' : '0%' }} transition={closing ? EXIT_T : ENTER_T}>
+          <div className={cn(SPLIT_HEAD_H, 'shrink-0 flex items-center justify-between gap-6 px-8 border-b border-slate-100')}>
             <div className="min-w-0">
-              <h2 className="text-xl font-bold tracking-tight text-slate-900">{row.name}</h2>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {[row.note, row.kind === 'test' ? 'sinov qatori' : null, monthName(month)].filter(Boolean).join(' · ')}
-              </p>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900 truncate">{row.name}</h2>
+              {sub && <p className="mt-0.5 text-sm text-slate-500 truncate">{sub}</p>}
             </div>
-            <button type="button" onClick={onClose} aria-label="Yopiş" autoFocus
-              className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50">
-              <X className="w-4 h-4" aria-hidden="true" />
+            <button type="button" onClick={close} aria-label="Yopiş"
+              className="h-10 w-10 shrink-0 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
-          <dl className="mt-4 grid grid-cols-4 gap-4">
-            {[
-              { k: 'Reja, mln', v: row.plan ? mln(row.plan) : '—' },
-              { k: 'Fakt, mln', v: row.fact ? mln(row.fact) : '—' },
-              { k: 'Bajarilish', v: row.plan ? `${Math.round(p)}%` : '—' },
-              { k: 'Buyurtmalar', v: String(row.deals + row.orders) },
-            ].map((x) => (
-              <div key={x.k} className="border-l-2 border-slate-200 pl-3">
-                <dd className="text-xl font-semibold tabular-nums text-slate-900">{x.v}</dd>
-                <dt className="text-xs text-slate-500">{x.k}</dt>
-              </div>
-            ))}
-          </dl>
-          <div role="tablist" aria-label={row.name} className="mt-4 inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-            {tabs.map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={cn('h-9 px-3.5 rounded-md text-sm font-medium transition-colors', tab === t.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}>
-                {t.label}
-              </button>
-            ))}
+          <div className="shrink-0 px-8 pt-5 pb-4 border-b border-slate-100">
+            <dl className="grid grid-cols-4 gap-6">
+              {[
+                { k: 'Reja, mln söm', v: row.plan ? mln(row.plan) : '—' },
+                { k: 'Fakt, mln söm', v: row.fact ? mln(row.fact) : '—' },
+                { k: 'Bajarilish', v: row.plan ? `${Math.round(p)}%` : '—' },
+                { k: 'Buyurtmalar', v: String(row.deals + row.orders) },
+              ].map((x) => (
+                <div key={x.k} className="min-w-0">
+                  <dd className="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{x.v}</dd>
+                  <dt className="mt-0.5 text-sm text-slate-500">{x.k}</dt>
+                </div>
+              ))}
+            </dl>
+            <div role="tablist" aria-label={row.name} className="mt-5 inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              {tabs.map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+                  className={cn('h-9 px-4 rounded-md text-sm font-medium transition-colors', tab === t.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </header>
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          {tab === 'plan' && <DailyPlan row={row} data={data} />}
-          {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} />}
-          {tab === 'penalties' && (penalties.length === 0
-            ? <p className="text-sm text-slate-500">Bu oyda jarima yöq.</p>
-            : <ul className="-mx-6 divide-y divide-slate-100">{penalties.map((x) => <PenaltyItem key={x.id} p={x} admin mine={false} onChanged={onChanged} />)}</ul>)}
-        </div>
-      </section>
-    </div>
+          <div className="flex-1 min-h-0 overflow-y-auto px-8 py-5">
+            {tab === 'plan' && <DailyPlan row={row} data={data} />}
+            {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} />}
+            {tab === 'penalties' && (penalties.length === 0
+              ? <p className="text-sm text-slate-500">Bu oyda jarima yöq.</p>
+              : <ul className="-mx-8 divide-y divide-slate-100">{penalties.map((x) => <PenaltyItem key={x.id} p={x} admin mine={false} onChanged={onChanged} />)}</ul>)}
+          </div>
+        </m.section>
+      </Modal>
+    </MotionProvider>
   )
 }
 

@@ -13,8 +13,8 @@ import { cn } from '@/lib/utils'
 
 /** Sekinlashib to'xtaydigan egri (ease-out-quint) — sakrashsiz; yopilish — tez, tezlanib ketadi */
 const EASE_OUT = [0.22, 1, 0.36, 1] as const
-const ENTER_T = { type: 'tween', duration: 0.28, ease: EASE_OUT } as const
-const EXIT_T = { type: 'tween', duration: 0.16, ease: [0.4, 0, 1, 1] } as const
+export const ENTER_T = { type: 'tween', duration: 0.28, ease: EASE_OUT } as const
+export const EXIT_T = { type: 'tween', duration: 0.16, ease: [0.4, 0, 1, 1] } as const
 /** Yopilish harakati davomiyligi (ms) — shundan keyin oyna yopiladi */
 export const SPLIT_EXIT_MS = 180
 /** Karta va suhbat sarlavhalari bir xil balandlikda — pastki chiziq bir to'g'rida */

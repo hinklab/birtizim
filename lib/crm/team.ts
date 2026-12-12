@@ -1,0 +1,92 @@
+// Call center jamoasi (2026-12-12): rahbar(lar) va kunlik gaplashish maqsadi.
+//
+// Rahbar — alohida rol emas, crm_settings 'crm_team' dagi ro'yxat: xodim o'z rolida (odatda menejer) qoladi,
+// ustiga «Rahbar paneli» (/leads/rahbar) ochiladi. Shu sabab bazada rol cheklovi o'zgarmaydi.
+//
+// Gaplashish: Moi zvonki qo'ng'iroqlari (calls, javob berilgan, duration soniya) — xodim + Toshkent kuni bo'yicha.
+// Maqsaddan kam kun uchun menejer sabab yozadi (crm_day_notes, 10_crm_day_notes.sql).
+
+import { serviceClient, type FileActor } from '@/lib/storage/access'
+import { seesAllLeads } from '@/lib/crm/leads'
+import { crmWork, tashkentDateOf } from '@/lib/crm/obligations'
+
+export type CrmTeam = { supervisors: string[]; talk_min: number }
+export const DEFAULT_TALK_MIN = 90
+const UUID = /^[0-9a-f-]{36}$/i
+
+export function normalizeCrmTeam(v: any): CrmTeam {
+  const sup = Array.isArray(v?.supervisors) ? v.supervisors.map(String).filter((x: string) => UUID.test(x)) : []
+  const t = Math.floor(Number(v?.talk_min))
+  return { supervisors: Array.from(new Set(sup)).slice(0, 10) as string[], talk_min: Number.isFinite(t) && t >= 0 && t <= 600 ? t : DEFAULT_TALK_MIN }
+}
+
+export async function loadCrmTeam(): Promise<CrmTeam> {
+  const { data } = await serviceClient().from('crm_settings').select('value').eq('key', 'crm_team').maybeSingle()
+  return normalizeCrmTeam((data as { value?: unknown } | null)?.value)
+}
+
+/** Rahbar paneli: admin yoki ro'yxatdagi rahbar */
+export async function supervisorAccess(a: FileActor | null): Promise<{ admin: boolean; supervisor: boolean } | null> {
+  if (!a) return null
+  if (seesAllLeads(a)) return { admin: true, supervisor: false }
+  if (!a.employeeId) return null
+  const team = await loadCrmTeam()
+  return team.supervisors.includes(a.employeeId) ? { admin: false, supervisor: true } : null
+}
+
+const TZ = 5 * 3600_000
+/** Toshkent kuni boshi (UTC ISO) */
+export const dayStartIso = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - TZ).toISOString()
+export const todayTashkent = () => tashkentDateOf(Date.now())
+export const isWorkDay = (day: string) => crmWork().days.includes(new Date(`${day}T12:00:00Z`).getUTCDay())
+export function addDays(day: string, n: number) {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+}
+
+/** Gaplashish daqiqalari: xodim → kun → daqiqa (javob berilgan qo'ng'iroqlar) */
+export async function talkMinutes(employeeIds: string[] | null, from: string, to: string) {
+  const out = new Map<string, Map<string, number>>()
+  let q = serviceClient().from('calls').select('employee_id, started_at, duration')
+    .eq('answered', true).gte('started_at', dayStartIso(from)).lt('started_at', dayStartIso(addDays(to, 1))).limit(20000)
+  if (employeeIds) q = q.in('employee_id', employeeIds.length ? employeeIds : ['00000000-0000-0000-0000-000000000000'])
+  const { data, error } = await q
+  if (error) throw new Error(`calls: ${error.message}`)
+  const sec = new Map<string, Map<string, number>>()
+  for (const c of (data || []) as { employee_id: string | null; started_at: string; duration: number }[]) {
+    if (!c.employee_id) continue
+    const d = tashkentDateOf(Date.parse(c.started_at))
+    const m = sec.get(c.employee_id) || new Map<string, number>()
+    m.set(d, (m.get(d) || 0) + (c.duration || 0))
+    sec.set(c.employee_id, m)
+  }
+  sec.forEach((m, emp) => out.set(emp, new Map(Array.from(m, ([d, s]) => [d, Math.round(s / 60)]))))
+  return out
+}
+
+/** Kompaniyada Moi zvonki ishlayaptimi: so'nggi 30 kunda kamida bitta qo'ng'iroq */
+export async function callsActive(): Promise<boolean> {
+  const { data } = await serviceClient().from('calls').select('id').gte('started_at', dayStartIso(addDays(todayTashkent(), -30))).limit(1)
+  return Boolean(data?.length)
+}
+
+export type DayNote = { employee_id: string; day: string; talk_min: number; target_min: number; reason: string; note: string | null; created_at: string }
+
+/** Sabablar. Jadval hali qo'yilmagan bo'lsa (10_crm_day_notes.sql) — null */
+export async function dayNotes(employeeIds: string[] | null, from: string, to: string): Promise<DayNote[] | null> {
+  let q = serviceClient().from('crm_day_notes').select('employee_id, day, talk_min, target_min, reason, note, created_at')
+    .eq('kind', 'talk').gte('day', from).lte('day', to).order('day', { ascending: false }).limit(5000)
+  if (employeeIds) q = q.in('employee_id', employeeIds.length ? employeeIds : ['00000000-0000-0000-0000-000000000000'])
+  const { data, error } = await q
+  if (error) return null
+  return (data || []) as DayNote[]
+}
+
+/** Tayyor sabablar (menejer bittasini tanlaydi, xohlasa izoh qo'shadi) */
+export const TALK_REASONS = [
+  'Lid kam keldi',
+  "Mijozlar javob bermadi / telefonni ko'tarmadi",
+  'Boshqa ish bilan band edim',
+  'Texnik muammo (telefon, internet, Moi zvonki)',
+  "Ishda emas edim / kech keldim",
+  'Boshqa sabab',
+] as const

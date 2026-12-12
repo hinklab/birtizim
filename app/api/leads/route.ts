@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { supervisorAccess } from '@/lib/crm/team'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 import { getLeadForm } from '@/lib/crm/leadFormConfig'
 import { getCrmWork } from '@/lib/crm/workConfig'
@@ -39,7 +40,9 @@ export async function GET(req: NextRequest) {
   const db = serviceClient()
   // UV xodim — UV lidlarining hammasini köradi (u yolğiz); admin — ?line=uv bilan UV CRM ni
   const line = leadLineFor(actor!, req.nextUrl.searchParams.get('line'))
-  const all = seesAllLeads(actor!) || isUvActor(actor!)
+  // Call center rahbari (crm_settings 'crm_team') — hamma lidlarni ko'radi, lekin admin emas (2026-12-12)
+  const sup = Boolean((await supervisorAccess(actor!))?.supervisor)
+  const all = seesAllLeads(actor!) || isUvActor(actor!) || sup
   const id = req.nextUrl.searchParams.get('id')
 
   if (id) {
@@ -92,7 +95,7 @@ export async function GET(req: NextRequest) {
     leadForm,
     crmWork,
     managers: (managers || []).filter((m: any) => m.role === 'manager' || m.role === 'uv' || seesAllLeads(actor!)),
-    me: { id: actor!.employeeId, all, line, uv: isUvActor(actor!) },
+    me: { id: actor!.employeeId, all, line, uv: isUvActor(actor!), sup },
   })
 }
 
@@ -305,7 +308,7 @@ export async function POST(req: NextRequest) {
 
   // ── Boşqa menejerga biriktiriş (faqat admin)
   if (action === 'assign') {
-    if (!seesAllLeads(actor!)) return bad("Lidni faqat admin boşqaga ötkaza oladi", 403)
+    if (!seesAllLeads(actor!) && !(await supervisorAccess(actor!))?.supervisor) return bad("Lidni faqat admin yoki rahbar boşqaga ötkaza oladi", 403)
     const to = body.employeeId ? String(body.employeeId) : null
     if (to && !UUID_RE.test(to)) return bad('Xodim notöğri')
     await db.from('leads').update({ assigned_to: to, updated_at: now }).eq('id', id)

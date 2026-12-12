@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, createContext, useContext } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { CrmChatDock } from '@/components/crm/CrmChatDock'
 import { DEFAULT_COMPANY_CONFIG, type CompanyConfig } from '@/lib/company/config'
 import { CompanyConfigContext } from '@/lib/company/context'
 import { setCompanyFeatures, setManychatPage } from '@/lib/company/features'
@@ -136,6 +137,8 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
       {/* Bildirishnoma: buyurtma xodimning o'z ishiga kelganda (adminda yo'q) */}
       <NotificationToaster employeeId={user?.employeeId} role={user?.role} />
       <AppPush employeeId={user?.employeeId} />
+      {/* Yozişmalar — o'ng pastdagi chat tugmasi (admin, menejer, call center rahbari); CRM yoqilgan kompaniyada */}
+      {['admin', 'manager'].includes(String(user?.role || '').toLowerCase()) && !company.modulesOff?.includes('crm') && <CrmChatDock />}
       {/* Sayt yopib ochilganda — PIN kod (xodim Sozlamalarda yoqgan bo'lsa) */}
       <PinGate name={user?.fullName || user?.name} avatarUrl={user?.avatarUrl} enabled={user?.pinEnabled} />
       <main
