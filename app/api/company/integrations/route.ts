@@ -25,6 +25,9 @@ const FIELDS = {
   elevenlabs_api_key: { secret: true, check: (v: string) => /^\S{20,300}$/.test(v) || 'ElevenLabs API kaliti notöğri', norm: (v: string) => v },
   meta_page_id: { secret: false, check: (v: string) => /^\d{5,25}$/.test(v) || "Sahifa id'si — faqat raqamlar (Facebook sahifa → About → Page ID)", norm: (v: string) => v },
   meta_page_token: { secret: true, check: (v: string) => /^[A-Za-z0-9_-]{40,1000}$/.test(v) || 'Sahifa tokeni notöğri (EAA… bilan boşlanadigan uzun kalit)', norm: (v: string) => v },
+  moizvonki_domain: { secret: false, check: (v: string) => /^(https?:\/\/)?[a-z0-9-]{2,63}(\.moizvonki\.ru)?\/?$/i.test(v) || 'Kabinet manzili: <nom>.moizvonki.ru', norm: (v: string) => v.replace(/^https?:\/\//i, '').replace(/\.moizvonki\.ru\/?$/i, '').replace(/\/$/, '').toLowerCase() },
+  moizvonki_user: { secret: false, check: (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'Moi zvonki kabinetiga kiriladigan email', norm: (v: string) => v.toLowerCase() },
+  moizvonki_api_key: { secret: true, check: (v: string) => /^\S{8,300}$/.test(v) || 'API kaliti notöğri', norm: (v: string) => v },
   meta_app_secret: { secret: true, check: (v: string) => /^[a-f0-9]{32}$/i.test(v) || 'Ilova siri — 32 belgi (App settings → Basic → App secret)', norm: (v: string) => v.toLowerCase() },
 } as const
 type Field = keyof typeof FIELDS
@@ -58,6 +61,9 @@ async function view(c: IntegrationConfig) {
       meta_page_id: c.meta_page_id || null,
       meta_page_token: tail(c.meta_page_token),
       meta_app_secret: tail(c.meta_app_secret),
+      moizvonki_domain: c.moizvonki_domain || null,
+      moizvonki_user: c.moizvonki_user || null,
+      moizvonki_api_key: tail(c.moizvonki_api_key),
     },
     inherited: {
       tg_bot: !c.tg_bot_token && Boolean(s.botToken),
@@ -68,6 +74,7 @@ async function view(c: IntegrationConfig) {
       ai_bot_secret: !c.ai_bot_secret && Boolean(s.aiBotSecret),
       elevenlabs_api_key: !c.elevenlabs_api_key && Boolean(s.elevenlabsKey),
       meta_page_id: false, meta_page_token: false, meta_app_secret: false,
+      moizvonki_domain: false, moizvonki_user: false, moizvonki_api_key: false,
     },
   }
 }

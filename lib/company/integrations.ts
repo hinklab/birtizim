@@ -39,6 +39,10 @@ export type IntegrationConfig = IntegrationKeys & {
   meta_page_id?: string
   meta_page_token?: string
   meta_app_secret?: string
+  /** "Moi zvonki" (qo'ng'iroq yozuvlari, 2026-12-12): kabinet manzili (<nom>.moizvonki.ru), admin email'i va API kaliti */
+  moizvonki_domain?: string
+  moizvonki_user?: string
+  moizvonki_api_key?: string
 }
 
 /** Kompaniyaning hozir ishlaydigan xizmatlari (o'z sozlamasi, bo'lmasa — standart kompaniyada eski Vercel o'zgaruvchilari) */

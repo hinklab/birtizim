@@ -9,6 +9,7 @@ import { Check, Copy, Loader2 } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { hasFeature } from '@/lib/company/features'
+import { MoizvonkiCheck } from '@/components/company/MoizvonkiCheck'
 import { cn } from '@/lib/utils'
 
 type Kind = 'ingest' | 'ingest_uv' | 'manychat' | 'meta_verify'
@@ -21,6 +22,7 @@ const ROWS: { kind: Kind; title: string; about: string; path: string; header: st
 ]
 
 type Field = 'tg_manager' | 'manychat_api_key' | 'manychat_page' | 'ai_bot_url' | 'ai_bot_secret' | 'elevenlabs_api_key' | 'meta_page_id' | 'meta_page_token' | 'meta_app_secret'
+  | 'moizvonki_domain' | 'moizvonki_user' | 'moizvonki_api_key'
 type Services = {
   tg_bot: { username: string | null } | null
   tg_manager: string | null
@@ -32,6 +34,9 @@ type Services = {
   meta_page_id: string | null
   meta_page_token: string | null
   meta_app_secret: string | null
+  moizvonki_domain: string | null
+  moizvonki_user: string | null
+  moizvonki_api_key: string | null
 }
 type State = { keys: Record<Kind, string | null>; services: Services; inherited: Record<'tg_bot' | Field, boolean> }
 
@@ -45,6 +50,9 @@ const FIELD_ROWS: { field: Field; title: string; about: string; placeholder: str
   { field: 'meta_page_id', title: 'Meta reklama formasi: sahifa id’si', about: 'Reklama formasi ulangan Facebook sahifasi. Sahifa → About → Page ID (faqat raqamlar).', placeholder: '1234567890', show: () => true },
   { field: 'meta_page_token', title: 'Meta reklama formasi: sahifa tokeni', about: 'Lidni Meta’dan olish uçun (leads_retrieval ruxsati bilan, muddatsiz sahifa tokeni).', placeholder: 'EAA…', secret: true, show: () => true },
   { field: 'meta_app_secret', title: 'Meta reklama formasi: ilova siri', about: 'Meta yuborgan xabar haqiqiyligini tekşiriş uçun. Ilova → App settings → Basic → App secret.', placeholder: '32 belgi', secret: true, show: () => true },
+  { field: 'moizvonki_domain', title: 'Moi zvonki: kabinet manzili', about: 'Qöng‘iroq yozuvlari. Kabinetga kiriladigan manzil, masalan bookfactory.moizvonki.ru.', placeholder: 'nom.moizvonki.ru', show: () => true },
+  { field: 'moizvonki_user', title: 'Moi zvonki: admin email’i', about: 'Kabinetga administrator kiradigan email (API şu nomdan işlaydi).', placeholder: 'email@…', show: () => true },
+  { field: 'moizvonki_api_key', title: 'Moi zvonki: API kaliti', about: 'Kabinet → Nastroyki → Integratsiya → API kaliti.', placeholder: 'API kaliti', secret: true, show: () => true },
   { field: 'elevenlabs_api_key', title: 'Ovozni matnga (ElevenLabs)', about: 'Mijozning Instagram va Telegram’dagi ovozli xabari CRM’da matn bölib körinadi, AI bot ham uni tuşunadi.', placeholder: 'ElevenLabs API kaliti', secret: true, show: () => true },
 ]
 
@@ -185,6 +193,8 @@ export function IntegrationsPanel() {
           })}
         </ul>
       )}
+
+      {state?.services.moizvonki_api_key && state.services.moizvonki_domain && state.services.moizvonki_user && <MoizvonkiCheck />}
 
       {keys && (
         <ul className="divide-y divide-slate-100 border-y border-slate-100">
