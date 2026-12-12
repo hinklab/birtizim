@@ -19,7 +19,7 @@ import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { CorelWarningBanner, type CorelWarnTone } from '@/components/orders/CorelWarningBanner'
 import { fadeOutCard, playBoardFlip, snapshotBoard, type BoardSnapshot } from '@/components/orders/boardFlip'
 import { OrdersTicker } from '@/components/orders/OrdersTicker'
-import { formatPoints, trackPoints, type KpiRate } from '@/lib/kpi/points'
+import { formatPoints, specFactor, trackPoints, type KpiRate } from '@/lib/kpi/points'
 import { claimForDesign } from '@/lib/orders/designerClaim'
 import { isStaleData } from '@/lib/perf/freshness'
 import { useInitialBoard, isReplayedBoard, rememberStageMove, forgetStageMove, applyPendingMoves } from '@/components/orders/initial-board-context'
@@ -431,7 +431,8 @@ function cardKpi(
     // Muqova tashqarida chiqadi — Bosma Muqova uchun ball yo'q
     if (t === 'muqova' && hasExternalCover(order)) continue
     const p = trackPoints(rates, t, qty, pages)
-    if (p != null) parts.push([t, p])
+    // Qattiq muqova B5/A4 — Bosma PDF ×1,5
+    if (p != null) parts.push([t, Math.round(p * specFactor(t, rawSpec as { coverType?: string | null; format?: string | null }) * 100) / 100])
   }
   if (!parts.length) return null
   return { total: Math.round(parts.reduce((s, [, p]) => s + p, 0) * 10) / 10, parts }

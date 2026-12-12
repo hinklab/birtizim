@@ -1,4 +1,6 @@
 // KPI ball hisobi — bazadagi kpi_points() funksiyasi bilan bir xil (brauzerda ham, serverda ham ishlatiladi).
+import { isHardCover } from '@/lib/orders/bookSpec'
+
 // Ball = Tayyorlash + 1 nusxa balli × nusxa soni. 1 nusxa balli: qat'iy, har 16 betga (betga proporsional, yaxlitlanmaydi) yoki qalinlik pog'onasi bo'yicha.
 
 export type KpiTier = { upto: number | null; rate: number }
@@ -44,6 +46,16 @@ export function kpiPoints(r: KpiRate, qty: number | null | undefined, pages: num
     per = sorted.find((t) => t.upto === null || p <= t.upto)?.rate ?? per
   }
   return Math.round(((Number(r.setup_points) || 0) + Math.max(Number(qty) || 1, 1) * per) * 100) / 100
+}
+
+/**
+ * Qattiq muqova koeffitsienti (egasi, 2026-12-12): qattiq muqovali B5 va A4 kitobda Bosma PDF balli ×1,5.
+ * Ball = kpi_points × koeffitsient × ulush. Boşqa işlar va formatlar — ×1.
+ */
+export const HARD_COVER_FACTOR: { tracks: Record<string, number>; formats: string[] } = { tracks: { pechat: 1.5 }, formats: ['B5', 'A4'] }
+export function specFactor(track: string, spec: { coverType?: string | null; format?: string | null } | null | undefined): number {
+  if (!spec || !isHardCover(spec as Parameters<typeof isHardCover>[0]) || !HARD_COVER_FACTOR.formats.includes(String(spec.format || ''))) return 1
+  return HARD_COVER_FACTOR.tracks[track] ?? 1
 }
 
 /** Bitta ish uchun ball (stavka yo'q bo'lsa — null) */

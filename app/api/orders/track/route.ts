@@ -4,6 +4,7 @@ import { advanceOrder } from '@/lib/orders/advanceOrder'
 import { bookPages, parseSpec } from '@/lib/orders/bookSpec'
 import { createClient } from '@/lib/supabase/server'
 import { SHOP_FLOOR_ROLES, allowedWorkers } from '@/lib/kpi/workers'
+import { specFactor } from '@/lib/kpi/points'
 import { logActivity } from '@/lib/activity/log'
 import { notifyNewWork } from '@/lib/notify/notify'
 import { BONUS_TRACK, awardReadyBonus, notifyPoints, trackLabel } from '@/lib/kpi/award'
@@ -289,6 +290,15 @@ export async function POST(req: NextRequest) {
           const counted = track !== 'laminatsiya' && valid.length > 1 && valid.every((id) => (counts[id] || 0) > 0)
           const countSum = counted ? valid.reduce((s, id) => s + counts[id], 0) : 0
           const shareOf = (id: string) => Math.max(0.0001, Math.round(((counted ? counts[id] / countSum : 1 / valid.length)) * 10000) / 10000)
+          const logQty = Number((order as any).quantity) || Number(item?.quantity) || null
+          const logPages = bookPages(parseSpec(spec)) || Number(spec.pages) || null
+          // Qattiq muqova B5/A4 — Bosma PDF ×1,5 (lib/kpi/points.ts): ball shu yerda hisoblanadi, trigger faqat null bo'lsa hisoblaydi
+          const factor = noPoints ? 1 : specFactor(track, spec as { coverType?: string | null; format?: string | null })
+          let basePoints: number | null = null
+          if (factor !== 1) {
+            const { data: bp, error: bpErr } = await db.rpc('kpi_points', { p_track: track, p_qty: logQty, p_pages: logPages })
+            if (!bpErr && bp != null) basePoints = Number(bp) * factor
+          }
           // Ball darhol beriladi (tasdiqlangan) — kutish yo'q; brak bo'lsa qaytarib olinadi
           const { data: logged, error: logErr } = await db.from('work_logs').insert(valid.map((employee_id) => ({
             confirmed_at: new Date().toISOString(),
@@ -298,14 +308,14 @@ export async function POST(req: NextRequest) {
             track,
             employee_id,
             share: shareOf(employee_id),
-            quantity: Number((order as any).quantity) || Number(item?.quantity) || null,
-            pages: bookPages(parseSpec(spec)) || Number(spec.pages) || null,
+            quantity: logQty,
+            pages: logPages,
             format: spec.format || null,
             marked_by: actor.employeeId,
             // Begovka — faqat ruchnoy stavka
             ...(track === 'begovka' ? { rate_key: 'begovka_ruchnoy' } : {}),
             // 0 berilsa baza triggeri ballni hisoblamaydi (faqat null bo'lsa hisoblaydi)
-            ...(noPoints ? { points: 0 } : {}),
+            ...(noPoints ? { points: 0 } : basePoints != null ? { points: Math.round(basePoints * shareOf(employee_id) * 100) / 100 } : {}),
           }))).select('employee_id, points')
           if (logErr) {
             console.error('work_logs insert:', logErr.message)
