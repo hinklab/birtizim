@@ -13,6 +13,7 @@ import { ENTER_T, EXIT_T } from '@/components/crm/SplitWindow'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { chatChannel, chatLastAt, chatWaits, isChat, lastChatMsg } from '@/lib/crm/chatList'
 import { formatPhone } from '@/lib/utils/format'
+import { TgChatView, TgRow, tgSearchText, useTgChats, type TgItem } from '@/components/crm/TgChats'
 import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
 import { LeadChat, ago, leadName, leadTitle, type Lead } from '@/components/crm/LeadsBoard'
 import { LoadError } from '@/components/ui/load-error'
@@ -27,7 +28,8 @@ const waits = (l: Lead) => chatWaits(l)
 const lastAt = (l: Lead) => chatLastAt(l)
 
 /** Panel holati (qidiruv, filtrlar, ochiq suhbat) — panel yopib ochilganda saqlanadi (shu brauzer oynasi davomida) */
-type Saved = { q: string; onlyWaiting: boolean; manager: string; channel: string; openId: string | null }
+type Section = 'leads' | 'clients' | 'other'
+type Saved = { q: string; onlyWaiting: boolean; manager: string; channel: string; openId: string | null; section: Section; tgId: number | null }
 const SAVE_KEY = 'crm-chat-dock'
 function loadSaved(): Partial<Saved> {
   try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || '{}') } catch { return {} }
@@ -51,16 +53,21 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
   // Filtrlar: menejer ('' — hammasi, 'none' — biriktirilmagan; faqat admin va rahbarda) va kanal
   const [manager, setManager] = useState(saved.manager ?? '')
   const [channel, setChannel] = useState(saved.channel ?? '')
+  // Bo'limlar (faqat panelda): Lidlar — lid suhbatlari; Mijozlar — bazadagi mijozga mos Telegram suhbatlari;
+  // Boshqalar — hech kimga mos kelmaganlari (admin va rahbar)
+  const [section, setSection] = useState<Section>(saved.section ?? 'leads')
+  const [tgId, setTgId] = useState<number | null>(saved.tgId ?? null)
+  const tg = useTgChats(dock)
   useEffect(() => {
     if (!dock) return
-    try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ q, onlyWaiting, manager, channel, openId } satisfies Saved)) } catch { /* saqlanmasa ham ishlaydi */ }
-  }, [dock, q, onlyWaiting, manager, channel, openId])
+    try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ q, onlyWaiting, manager, channel, openId, section, tgId } satisfies Saved)) } catch { /* saqlanmasa ham ishlaydi */ }
+  }, [dock, q, onlyWaiting, manager, channel, openId, section, tgId])
   // Suhbatdan ro'yxatga qaytish: avval o'ngga siljib ketadi, keyin yopiladi
   const [backing, setBacking] = useState(false)
   const back = useCallback(() => {
-    if (!dock || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setOpenId(null); return }
+    if (!dock || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setOpenId(null); setTgId(null); return }
     setBacking(true)
-    window.setTimeout(() => { setOpenId(null); setBacking(false) }, BACK_MS)
+    window.setTimeout(() => { setOpenId(null); setTgId(null); setBacking(false) }, BACK_MS)
   }, [dock])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(i) }, [])
@@ -106,10 +113,29 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
     return scoped.filter((l) => (!onlyWaiting || waits(l))
       && (!s || [leadName(l), l.phone, l.instagram, l.telegram, l.contact_raw, lastMsg(l)?.text].some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))))
   }, [scoped, q, onlyWaiting])
-  const open = useMemo(() => (leads || []).find((l) => l.id === openId) || null, [leads, openId])
+  const open = useMemo(() => (section === 'leads' ? (leads || []).find((l) => l.id === openId) || null : null), [leads, openId, section])
+  // Lidsiz Telegram suhbatlari: bo'lim, menejer (mas'ul), qidiruv va «javob kutmoqda» bo'yicha
+  const tgAll = tg.items || []
+  const tgOf = useCallback((k: 'client' | 'other') => tgAll.filter((i) => i.kind === k), [tgAll])
+  const tgScoped = useMemo(() => (section === 'leads' ? [] : tgOf(section === 'clients' ? 'client' : 'other')
+    .filter((i) => !manager || section !== 'clients' || (manager === 'none' ? !i.owner : i.owner?.id === manager))), [section, tgOf, manager])
+  const tgShown = useMemo(() => {
+    const t = q.trim().toLowerCase().replace(/\s/g, '')
+    return tgScoped.filter((i) => (!onlyWaiting || i.waiting) && (!t || tgSearchText(i).includes(t)))
+  }, [tgScoped, q, onlyWaiting])
+  const tgOpen: TgItem | null = useMemo(() => (section !== 'leads' && tgId !== null ? tgAll.find((i) => i.chat_id === tgId) || null : null), [section, tgId, tgAll])
+  const tgManagers = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const i of tgOf('client')) if (i.owner) m.set(i.owner.id, i.owner.name)
+    return Array.from(m, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))
+  }, [tgOf])
+  const inLeads = section === 'leads'
+  const listCount = inLeads ? scoped.length : tgScoped.length
+  const listWaiting = inLeads ? waitingCount : tgScoped.filter((i) => i.waiting).length
+  const anyOpen = Boolean(open || tgOpen)
   // Esc: suhbat ichida — avval ro'yxatga qaytadi (panelni yopmaydi). Rasm ko'rgichi yoki boshqa ichki oyna ochiq bo'lsa — tegilmaydi
   useEffect(() => {
-    if (!dock || !open) return
+    if (!dock || !anyOpen) return
     const onKey = (e: KeyboardEvent) => {
       // Ichki oyna (rasm ko'rgichi, PDF, tasdiq oynasi) ochiq bo'lsa — Esc o'shaniki
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.yarl__root') || document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 1) return
@@ -118,7 +144,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [dock, open, back])
+  }, [dock, anyOpen, back])
 
   return (
     <div className={cn('flex min-h-0', dock ? 'relative h-full w-full overflow-hidden' : 'h-[calc(100dvh-4rem)] lg:h-dvh')}>
@@ -135,17 +161,33 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
             )}
           </div>
           <p className="mt-1 text-[15px] text-slate-600">
-            {leads === null ? 'Yuklanmoqda…' : waitingCount > 0
-              ? <span className="font-semibold text-slate-900">{waitingCount} ta suhbat javob kutyapti</span>
-              : chats.length ? 'Hamma suhbatlarga javob berilgan' : 'Hali suhbat yöq'}
+            {(inLeads ? leads === null : tg.items === null) ? 'Yuklanmoqda…' : listWaiting > 0
+              ? <span className="font-semibold text-slate-900">{listWaiting} ta suhbat javob kutyapti{inLeads ? '' : ' (sönggi 7 kun)'}</span>
+              : listCount ? 'Hamma suhbatlarga javob berilgan' : 'Hali suhbat yöq'}
           </p>
+          {dock && (
+            <div role="tablist" aria-label="Bölimlar" className="mt-3 flex gap-1 border-b border-slate-200">
+              {([
+                { id: 'leads' as Section, label: 'Lidlar', n: chats.filter(waits).length },
+                { id: 'clients' as Section, label: 'Mijozlar', n: tgOf('client').filter((i) => i.waiting).length },
+                ...(me?.all ? [{ id: 'other' as Section, label: 'Boşqalar', n: tgOf('other').filter((i) => i.waiting).length }] : []),
+              ]).map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={section === t.id} onClick={() => { setSection(t.id); setManager(''); setChannel('') }}
+                  title={t.id === 'leads' ? 'Lidlar bilan suhbatlar' : t.id === 'clients' ? 'Bazadagi mijozlar bilan Telegram suhbatlari' : 'Bazadagi mijozga mos kelmagan Telegram suhbatlari'}
+                  className={cn('-mb-px h-10 border-b-2 px-3 text-sm font-semibold transition-colors', section === t.id ? 'border-[#373435] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900')}>
+                  {t.label}
+                  {t.n > 0 && <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-px text-xs font-bold tabular-nums text-white">{t.n}</span>}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="relative mt-4 block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, telefon, username yoki xabar" aria-label="Suhbatni qidiriş"
               className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none" />
           </label>
           <div role="tablist" aria-label="Suhbatlar filtri" className="mt-3 inline-flex rounded-lg border border-slate-200 p-0.5">
-            {[{ v: false, label: `Hammasi ${scoped.length}` }, { v: true, label: `Javob kutmoqda ${waitingCount}` }].map((o) => (
+            {[{ v: false, label: `Hammasi ${listCount}` }, { v: true, label: `Javob kutmoqda ${listWaiting}` }].map((o) => (
               <button key={String(o.v)} type="button" role="tab" aria-selected={onlyWaiting === o.v} onClick={() => setOnlyWaiting(o.v)}
                 className={cn('h-9 rounded-md px-3 text-sm font-semibold tabular-nums transition-colors', onlyWaiting === o.v ? 'bg-[#373435] text-white' : 'text-slate-600 hover:text-slate-900')}>
                 {o.label}
@@ -155,12 +197,14 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
           {/* Filtrlar: kim yozişyapti (admin va rahbar) va qaysi tarmoq */}
           {dock && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {me?.all && (
+              {me?.all && section !== 'other' && (
                 <SelectMenu value={manager} onChange={setManager} ariaLabel="Menejer" className="min-w-[11rem]"
-                  options={[{ value: '', label: 'Menejerlar' }, ...managers, { value: 'none', label: 'Biriktirilmagan' }]} />
+                  options={[{ value: '', label: 'Menejerlar' }, ...(inLeads ? managers : tgManagers), { value: 'none', label: 'Biriktirilmagan' }]} />
               )}
-              <SelectMenu value={channel} onChange={setChannel} ariaLabel="Tarmoq" className="min-w-[9rem]"
-                options={[{ value: '', label: 'Tarmoqlar' }, { value: 'telegram', label: 'Telegram' }, { value: 'instagram', label: 'Instagram' }]} />
+              {inLeads && (
+                <SelectMenu value={channel} onChange={setChannel} ariaLabel="Tarmoq" className="min-w-[9rem]"
+                  options={[{ value: '', label: 'Tarmoqlar' }, { value: 'telegram', label: 'Telegram' }, { value: 'instagram', label: 'Instagram' }]} />
+              )}
               {(manager || channel || q || onlyWaiting) && (
                 <button type="button" onClick={() => { setManager(''); setChannel(''); setQ(''); setOnlyWaiting(false) }}
                   className="h-9 rounded-lg px-2.5 text-sm font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100">Tozalaş</button>
@@ -169,8 +213,23 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
           )}
         </div>
 
-        {err && <LoadError className="mx-5 mb-3" message={err} stale={Boolean(leads)} onRetry={load} />}
+        {inLeads && err && <LoadError className="mx-5 mb-3" message={err} stale={Boolean(leads)} onRetry={load} />}
+        {!inLeads && tg.err && <LoadError className="mx-5 mb-3" message={tg.err} stale={Boolean(tg.items)} onRetry={tg.load} />}
 
+        {!inLeads ? (
+          <ul className="min-h-0 flex-1 overflow-y-auto border-t border-slate-200">
+            {tgShown.map((i) => <TgRow key={i.chat_id} item={i} active={tgId === i.chat_id} showOwner={Boolean(me?.all)} now={now} onOpen={() => setTgId(i.chat_id)} />)}
+            {tg.items !== null && tgShown.length === 0 && (
+              <li className="px-5 py-10 text-[15px] text-slate-600">
+                {tgScoped.length === 0
+                  ? section === 'clients'
+                    ? `${me?.all ? 'Bazadagi mijozlar' : 'Sizga biriktirilgan mijozlar'} bilan Telegram suhbati yöq. Suhbat mijozga Telegram username yoki kontakt nomidagi mijoz ID'si orqali boğlanadi.`
+                    : 'Bazadagi mijozga mos kelmagan suhbat yöq.'
+                  : onlyWaiting && !q ? 'Javob kutayotgan suhbat yöq.' : 'Mos suhbat topilmadi.'}
+              </li>
+            )}
+          </ul>
+        ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto border-t border-slate-200">
           {shown.map((l) => {
             const m = lastMsg(l)!
@@ -217,9 +276,17 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
             </li>
           )}
         </ul>
+        )}
       </section>
 
       {/* Tanlangan suhbat */}
+      {dock && tgOpen && (
+        <motion.section aria-label="Yozişma" className="absolute inset-0 z-10 flex min-h-0 flex-col bg-white"
+          initial={{ x: '100%' }} animate={{ x: backing ? '100%' : '0%' }} transition={backing ? EXIT_T : ENTER_T}>
+          <TgChatView key={tgOpen.chat_id} item={tgOpen} canManage={Boolean(me?.all)} managers={tg.managers} onBack={back} onChanged={() => void tg.load()}
+            onLead={(leadId) => { setTgId(null); setSection('leads'); setOpenId(leadId); void load() }} />
+        </motion.section>
+      )}
       {dock ? open && (
         <motion.section aria-label="Yozişma" className="absolute inset-0 z-10 flex min-h-0 flex-col bg-white"
           initial={{ x: '100%' }} animate={{ x: backing ? '100%' : '0%' }} transition={backing ? EXIT_T : ENTER_T}>

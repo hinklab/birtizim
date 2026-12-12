@@ -3,6 +3,7 @@ import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { canUseLeads, isUvActor, seesAllLeads } from '@/lib/crm/leads'
 import { supervisorAccess } from '@/lib/crm/team'
 import { chatWaits, isChat, type ChatLeadLite } from '@/lib/crm/chatList'
+import { listTgChats, visibleTgChats } from '@/lib/crm/tgChats'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,5 +25,11 @@ export async function GET() {
   const rows = ((data || []) as ChatLeadLite[]).filter(isChat)
   const chats = rows.length
   const waiting = rows.filter(chatWaits).length
-  return NextResponse.json({ chats, waiting, all })
+  // Lidsiz Telegram suhbatlari (eski mijozlar; admin va rahbarga — boshqalar ham): so'nggi 7 kunda javob kutayotganlari
+  let clientWaiting = 0
+  if (!uv) {
+    // Tugmadagi songa faqat bazadagi mijozlar kiradi; «Boshqalar» (noma'lum yozishmalar) soni panel ichida ko'rinadi
+    try { clientWaiting = visibleTgChats(await listTgChats(), actor, all).filter((i) => i.waiting && i.kind === 'client').length } catch (e: any) { console.error('tg chats count:', e?.message || e) }
+  }
+  return NextResponse.json({ chats, waiting: waiting + clientWaiting, leadWaiting: waiting, clientWaiting, all })
 }
