@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2 } from 'lucide-react'
 import { formatPhone } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
+import { VoiceNote } from '@/components/crm/VoiceNote'
 
 export type Call = {
   id: string; direction: 'in' | 'out'; phone: string | null; contact_name: string | null; started_at: string; duration: number; answered: boolean
@@ -17,6 +18,8 @@ export type Call = {
   employee: string | null
   /** Kompaniyaning qaysi raqamidan gaplashilgan */
   line?: string | null
+  /** Mijoz ismi (bazadagi mijoz yoki telefon kontakti); faqat raqam bo'lsa — null */
+  client_name?: string | null
   lead_id?: string | null
 }
 
@@ -43,7 +46,7 @@ export function CallList({ calls, withContact }: { calls: Call[]; withContact?: 
     <ul className="space-y-3">
       {calls.map((c) => {
         const Icon = !c.answered ? PhoneMissed : c.direction === 'out' ? PhoneOutgoing : PhoneIncoming
-        const who = [c.contact_name, c.phone ? formatPhone(c.phone) : null].filter(Boolean).join(' · ')
+        const who = [c.client_name || c.contact_name, c.phone ? formatPhone(c.phone) : null].filter(Boolean).join(' · ')
         return (
           <li key={c.id} className="text-sm">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -65,7 +68,7 @@ export function CallList({ calls, withContact }: { calls: Call[]; withContact?: 
               </p>
             )}
             {c.audio
-              ? <audio controls preload="none" src={c.audio} className="mt-1.5 h-9 w-full" />
+              ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-full" /></div>
               : c.recording_status === 'pending' ? <p className="mt-1 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
               : c.recording_status === 'failed' ? <p className="mt-1 text-xs text-amber-700">Yozuv köçmadi</p>
               : c.answered ? <p className="mt-1 text-xs text-slate-400">Yozuv yöq</p> : null}

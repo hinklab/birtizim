@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * GET ?employee=<id|none> — xodimning oxirgi 50 qo'ng'iroqi (Analitika, faqat admin).
  */
 // line — kompaniya raqami (qaysi telefondan gaplashilgan), team — umumiy raqam bo'lsa jamoa qatori (lib/telephony/lines.ts)
-const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team'
+const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team, client:clients(first_name, last_name, company_name)'
 
 function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
   return {
@@ -23,6 +23,9 @@ function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
     // Kim gaplashdi: jamoa qatori (umumiy raqam), xodim, bo'lmasa Moi zvonki hisobi
     employee: (c.team && teams?.get(c.team)) || c.employee?.full_name || c.provider_user || null,
     line: c.line ? formatLine(c.line) : null,
+    // Mijoz ismi: bazadagi mijoz, bo'lmasa telefon kontaktidagi nom; faqat raqam bo'lsa — bo'sh
+    client_name: (c.client && (c.client.company_name || [c.client.first_name, c.client.last_name].filter(Boolean).join(' ').trim())) || c.contact_name || null,
+    client: undefined,
     audio: c.recording_status === 'saved' && recording_key
       ? presignInlineStable(recording_key, `qongiroq-${String(c.started_at).slice(0, 10)}.${String(recording_key).split('.').pop()}`, 6).url
       : null,

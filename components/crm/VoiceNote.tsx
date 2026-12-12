@@ -51,7 +51,13 @@ const fmt = (t: number) => {
 /** Hozir ijro etilayotgan ovozli xabar — bir vaqtda faqat bittasi: boshqasi bosilsa, avvalgisi to'xtaydi (2026-12-02) */
 let nowPlaying: HTMLAudioElement | null = null
 
-export function VoiceNote({ src, duration, ours = false }: { src: string; duration?: number | null; ours?: boolean }) {
+/**
+ * `tone`: 'tg' — chatdagi Telegram uslubi (ko'k); 'ink' — sayt rangi (qo'ng'iroq yozuvlari, 2026-12-12).
+ * `className` — o'lcham (standart 300 px).
+ */
+export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', className }: {
+  src: string; duration?: number | null; ours?: boolean; tone?: 'tg' | 'ink'; className?: string
+}) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const [peaks, setPeaks] = useState<number[] | null>(() => peaksCache.get(src) ?? null)
   const [playing, setPlaying] = useState(false)
@@ -90,10 +96,12 @@ export function VoiceNote({ src, duration, ours = false }: { src: string; durati
   const bars = peaks ?? Array(BARS).fill(0.3)
   const tone = ours
     ? { btn: 'bg-white text-slate-900', on: 'bg-white', off: 'bg-white/30', meta: 'text-white/70', speed: 'text-white/80 hover:bg-white/10' }
+    : look === 'ink'
+    ? { btn: 'bg-[#373435] text-white', on: 'bg-[#373435]', off: 'bg-slate-300', meta: 'text-slate-500', speed: 'text-slate-600 hover:bg-slate-100' }
     : { btn: 'bg-sky-500 text-white', on: 'bg-sky-500', off: 'bg-slate-300', meta: 'text-slate-500', speed: 'text-slate-600 hover:bg-slate-100' }
 
   return (
-    <div className="flex items-center gap-3 w-[300px] max-w-full py-0.5">
+    <div className={cn('flex items-center gap-3 w-[300px] max-w-full py-0.5', className)}>
       <audio ref={audioRef} src={src} preload="metadata"
         onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setTotal(d) }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
@@ -106,7 +114,7 @@ export function VoiceNote({ src, duration, ours = false }: { src: string; durati
         onPause={(e) => { if (nowPlaying === e.currentTarget) nowPlaying = null; setPlaying(false) }}
         onEnded={(e) => { if (nowPlaying === e.currentTarget) nowPlaying = null; setPlaying(false); e.currentTarget.currentTime = 0; setTime(0) }} />
       <button type="button" onClick={toggle} aria-label={playing ? 'Pauza' : 'Eşitiş'}
-        className={cn('w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center transition-transform active:scale-95', tone.btn)}>
+        className={cn(look === 'ink' ? 'w-9 h-9' : 'w-11 h-11', 'shrink-0 rounded-full inline-flex items-center justify-center transition-transform active:scale-95', tone.btn)}>
         {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : playing ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 ml-0.5 fill-current" />}
       </button>
       <div className="flex-1 min-w-0">

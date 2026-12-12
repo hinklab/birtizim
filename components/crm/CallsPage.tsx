@@ -12,6 +12,7 @@ import { SelectMenu } from '@/components/ui/select-menu'
 import type { Call } from '@/components/crm/LeadCalls'
 import { formatPhone } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
+import { VoiceNote } from '@/components/crm/VoiceNote'
 
 type Row = Call & { lead_id?: string | null }
 type Meta = { staff: { id: string; name: string }[]; teams: { id: string; name: string }[]; lines: { key: string; label: string }[] }
@@ -110,14 +111,15 @@ export function CallsPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[60rem] text-sm">
+            <table className="w-full min-w-[64rem] text-sm">
               <thead>
                 <tr className="text-slate-500">
-                  <th scope="col" className="py-3 pl-5 pr-3 text-left font-medium">Vaqt</th>
-                  <th scope="col" className="py-3 px-3 text-left font-medium">Turi</th>
+                  <th scope="col" className="py-3 pl-5 pr-2 text-left font-medium"><span className="sr-only">Turi</span></th>
+                  <th scope="col" className="py-3 px-3 text-left font-medium">Mijoz raqami</th>
+                  <th scope="col" className="py-3 px-3 text-left font-medium">Mijoz</th>
                   <th scope="col" className="py-3 px-3 text-left font-medium">Kim gaplaşdi</th>
                   <th scope="col" className="py-3 px-3 text-left font-medium">Qaysi raqamdan</th>
-                  <th scope="col" className="py-3 px-3 text-left font-medium">Mijoz</th>
+                  <th scope="col" className="py-3 px-3 text-left font-medium">Vaqt</th>
                   <th scope="col" className="py-3 px-3 text-right font-medium">Davomiyligi</th>
                   <th scope="col" className="py-3 pl-3 pr-5 text-left font-medium">Yozuv</th>
                 </tr>
@@ -125,26 +127,26 @@ export function CallsPage() {
               <tbody>
                 {rows.map((c) => {
                   const Icon = !c.answered ? PhoneMissed : c.direction === 'out' ? PhoneOutgoing : PhoneIncoming
-                  const client = [c.contact_name, c.phone ? (/^\+998\d{9}$/.test(c.phone) ? formatPhone(c.phone) : c.phone) : null].filter(Boolean).join(' · ') || '—'
+                  const kind = `${c.direction === 'out' ? 'Çiquvçi' : 'Kiruvçi'}${c.answered ? '' : ', javobsiz'}`
+                  const phone = c.phone ? (/^\+998\d{9}$/.test(c.phone) ? formatPhone(c.phone) : c.phone) : '—'
                   return (
                     <tr key={c.id} className="border-t border-slate-100 align-middle">
-                      <td className="py-2.5 pl-5 pr-3 tabular-nums whitespace-nowrap text-slate-700">{when(c.started_at)}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Icon className={cn('w-4 h-4', c.answered ? 'text-emerald-600' : 'text-rose-600')} aria-hidden="true" />
-                          <span className={c.answered ? 'text-slate-800' : 'font-medium text-rose-700'}>{c.direction === 'out' ? 'Çiquvçi' : 'Kiruvçi'}{c.answered ? '' : ', javobsiz'}</span>
-                        </span>
+                      {/* Turi — faqat ikonka (yashil — gaplaşildi, qizil — javobsiz); nomi sichqoncha ostida va ekran o'quvçiga */}
+                      <td className="py-2.5 pl-5 pr-2" title={kind}>
+                        <Icon className={cn('w-4 h-4', c.answered ? 'text-emerald-600' : 'text-rose-600')} aria-label={kind} />
                       </td>
-                      <td className="py-2.5 px-3 font-medium text-slate-900">{c.employee || <span className="font-normal text-amber-700">biriktirilmagan</span>}</td>
-                      <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-700">{c.line || '—'}</td>
-                      <td className="py-2.5 px-3 tabular-nums">
+                      <td className="py-2.5 px-3 tabular-nums whitespace-nowrap">
                         {c.lead_id
-                          ? <Link href={`/leads?lead=${c.lead_id}`} className="font-medium text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">{client}</Link>
-                          : <span className="text-slate-700">{client}</span>}
+                          ? <Link href={`/leads?lead=${c.lead_id}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">{phone}</Link>
+                          : <span className="font-semibold text-slate-900">{phone}</span>}
                       </td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900">{c.client_name || ''}</td>
+                      <td className="py-2.5 px-3 font-medium text-slate-800">{c.employee || <span className="font-normal text-amber-700">biriktirilmagan</span>}</td>
+                      <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-500">{c.line || '—'}</td>
+                      <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-500">{when(c.started_at)}</td>
                       <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">{c.answered ? dur(c.duration) : '—'}</td>
                       <td className="py-2.5 pl-3 pr-5">
-                        {c.audio ? <audio controls preload="none" src={c.audio} className="h-9 w-64 max-w-full" />
+                        {c.audio ? <VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-64" />
                           : c.recording_status === 'pending' ? <span className="text-xs text-slate-500">köçirilmoqda…</span>
                           : c.recording_status === 'failed' ? <span className="text-xs text-amber-700">köçmadi</span>
                           : <span className="text-xs text-slate-400">yozuv yöq</span>}
@@ -163,7 +165,7 @@ export function CallsPage() {
           </div>
         )}
       </div>
-      <p className="mt-3 text-xs text-slate-400">Yozuvlar Moi zvonki'dan saytga köçiriladi va şu yerda saqlanadi. Umumiy raqamdan gaplaşilgan qöng‘iroq jamoaga yoziladi. Mijoz ustiga bossangiz — lid kartasi oçiladi.</p>
+      <p className="mt-3 text-xs text-slate-400">Yozuvlar Moi zvonki'dan saytga köçiriladi va şu yerda saqlanadi. Umumiy raqamdan gaplaşilgan qöng‘iroq jamoaga yoziladi. Mijoz raqami bosilsa — lid kartasi oçiladi. Ikonka: yaşil — gaplaşildi, qizil — javobsiz; ustiga sichqonçani olib borsangiz kiruvçi yoki çiquvçi ekani yoziladi.</p>
     </div>
   )
 }

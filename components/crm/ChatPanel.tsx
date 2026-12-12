@@ -101,6 +101,32 @@ export type ForwardTarget = { clientId?: string | null; orderId?: string | null 
 type DesignOrder = { id: string; number: string | null; name: string; stage: string | null }
 const STAGE_SHORT: Record<string, string> = { reception: 'PDF buyurtma', design: 'Dizayn TB', design_ready: 'Dizayn TY', print: 'Bosma', cutting: 'Bosmadan keyin', ready: 'Tayyor' }
 const MEDIA_TAG = /^\[(Rasm|Ovozli xabar|Video|Video xabar|Audio|Fayl[^\]]*)\]\s*/
+/**
+ * Fayli saytga tushmagan xabar (2026-12-12): Telegram'dan yuklab bo'lmagan ovoz (28-noyabr, ulanishning birinchi kuni),
+ * tarix importida yuklanmagan video-xabar, fayl yoki rasm. Oldin oddiy matn «[Ovozli xabar]» bo'lib turardi va menejer
+ * pleyer qani deb o'ylardi — endi aniq yoziladi va Telegram'ning o'zida ochish havolasi beriladi.
+ */
+const MISSING_MEDIA = /^\[(Ovozli xabar|Video xabar|Video|Audio|Rasm|Fayl[^\]]*)\]/
+const MISSING_LABEL: Record<string, string> = { 'Ovozli xabar': 'Ovozli xabar', 'Video xabar': 'Video xabar', Video: 'Video', Audio: 'Audio', Rasm: 'Rasm' }
+function MissingMedia({ text, ours, href }: { text: string; ours: boolean; href?: string | null }) {
+  const m = text.match(MISSING_MEDIA)!
+  const kind = m[1].startsWith('Fayl') ? (m[1].length > 5 ? m[1] : 'Fayl') : MISSING_LABEL[m[1]] || m[1]
+  const rest = text.slice(m[0].length).trim()
+  return (
+    <span className="block">
+      <span className={cn('flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs', ours ? 'bg-white/10' : 'bg-slate-50 ring-1 ring-slate-200')}>
+        <Paperclip className="w-4 h-4 shrink-0 opacity-60" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block font-medium truncate">{kind}</span>
+          <span className={cn('block', ours ? 'text-white/70' : 'text-slate-500')}>
+            Fayl saytga yuklanmagan{href ? <> — <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">Telegram'da oçiş</a></> : ''}
+          </span>
+        </span>
+      </span>
+      {rest && <span className="mt-1 block">{rest}</span>}
+    </span>
+  )
+}
 
 export function ChatPanel({ messages, channels, onSend, onSendFile, onSent, loading, emptyText, forward, compact = false }: {
   /**
@@ -296,7 +322,9 @@ export function ChatPanel({ messages, channels, onSend, onSendFile, onSent, load
                 {m.media && <ChatMediaView md={m.media} ours={ours} onOpenImage={() => setViewer(images.indexOf(m.media as ChatMedia))}
                   onOpenPdf={picking ? undefined : pdf.onPdfClick} />}
                 {/* Media bor — "[Rasm]", "[Ovozli xabar]" belgisi ortiqcha; izoh (caption) yoki ovoz matni qoladi */}
-                {m.media ? m.text.replace(/^\[(Rasm|Ovozli xabar|Video|Video xabar|Audio|Fayl[^\]]*)\]\s*/, '').replace(/^🎤 Ovozli xabar$/, '') : m.text}
+                {m.media ? m.text.replace(/^\[(Rasm|Ovozli xabar|Video|Video xabar|Audio|Fayl[^\]]*)\]\s*/, '').replace(/^🎤 Ovozli xabar$/, '')
+                  : MISSING_MEDIA.test(m.text) ? <MissingMedia text={m.text} ours={ours} href={spec.openHref} />
+                  : m.text}
                 <p className={cn('mt-1 text-2xs tabular-nums text-right', ours ? 'text-white/60' : 'text-slate-400')}>{formatDayTime(m.at)}</p>
               </div>
             </div>
