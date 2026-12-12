@@ -63,6 +63,7 @@ import {
   boardPostpress,
   expectedPostpress,
   nextStageFor,
+  isSimpleFlow,
   pendingPostpress,
   postpressReady,
   pendingPrintTracks,
@@ -825,9 +826,11 @@ const DraggableCard = memo(function DraggableCard({
   const shopFloor = SHOP_FLOOR_ROLES.includes(userRole)
   // Dizayner ham qo'lda ko'chirmaydi: bosmaga faqat dizayn kartasidagi 'Tayyor' bilan o'tkazadi (admin — erkin)
   // UV xodim ham sudramaydi: UV ustunidagi karta "Peçat qilindi" bilan Tayyorga ötadi (2026-12-07)
-  const noManualMove = shopFloor || userRole === 'designer' || userRole === 'uv'
+  // Oddiy oqimda (kitob qo'shimchasi yo'q) seh xodimi ham kartani ustundan ustunga suradi — "Bajarildi" ishlari yo'q
+  const floorLocked = shopFloor && !isSimpleFlow(order)
+  const noManualMove = floorLocked || userRole === 'designer' || userRole === 'uv'
   // Dizayner faqat "PDF buyurtma" ustunidagi kartani sudraydi (Dizayn TY ga o'tkazish uchun)
-  const dragOff = shopFloor || userRole === 'uv' || (userRole === 'designer' && (order.stage || 'reception') !== 'reception')
+  const dragOff = floorLocked || userRole === 'uv' || (userRole === 'designer' && (order.stage || 'reception') !== 'reception')
   const {
     attributes,
     listeners,
@@ -2871,7 +2874,9 @@ function OrdersPageContent() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [canCreateOrders, activeTab, router, boardLine])
-  const visibleStages = ROLE_COLUMNS[userRole] || ROLE_COLUMNS.admin
+  // Oddiy taxtada (kitob qo'shimchasi yo'q) seh xodimlari hamma ustunni ko'radi: ish Yangi → … → Tayyor bo'ylab yuradi
+  const visibleStages = !hasFeature('mes_books') && SHOP_FLOOR_ROLES.includes(userRole)
+    ? STAGE_ORDER : (ROLE_COLUMNS[userRole] || ROLE_COLUMNS.admin)
 
   // ── Taxta ko'rinishi: bo'limlar, ustunlar tartibi, nomlari va yashirilganlar (lib/mes/boardLayout.ts).
   // Admin bo'lim yoki ustun sarlavhasida sichqonchaning o'ng tugmasi bilan o'zgartiradi; hamma xodim shu ko'rinishni ko'radi.
@@ -4075,13 +4080,31 @@ function OrdersPageContent() {
     // Ketma-ket: har biri server tekshiruvidan o'tadi; har birida "Qaytariş" bildirishnomasi chiqadi (3 tagacha ko'rinadi)
     for (const o of ready) await latestHandlersRef.current.updateOrderStage(o.id, 'delivered')
   }
-  const latestHandlersRef = useRef({ updateOrderStage, handleCancelOrder, handleResolveIssue, router, archiveGroup })
-  latestHandlersRef.current = { updateOrderStage, handleCancelOrder, handleResolveIssue, router, archiveGroup }
+  /**
+   * Oddiy oqimda kartaning keyingi qadami — taxtada ko'rinib turgan ustunlar tartibi bo'yicha:
+   * erkin ustun ({custom}) yoki bosqich ustuni ({stage}). Keyingi ustun yo'q bo'lsa — null (umumiy qoida ishlaydi).
+   */
+  const nextBoardStep = (order: OrderWithRelations): { custom?: string; stage?: OrderStage } | null => {
+    const cols = visibleGroups.flatMap(g => g.columns)
+    const placed = customOf(order)
+    const at = cols.findIndex(c => (placed ? c.key === placed : !c.custom && c.match(order)))
+    if (at < 0) return null
+    for (const c of cols.slice(at + 1)) {
+      if (c.custom) return { custom: c.key }
+      if (c.stage && c.stage !== order.stage) return { stage: c.stage }
+    }
+    return null
+  }
+  const latestHandlersRef = useRef({ updateOrderStage, handleCancelOrder, handleResolveIssue, router, archiveGroup, nextBoardStep, commitCustomColumn })
+  latestHandlersRef.current = { updateOrderStage, handleCancelOrder, handleResolveIssue, router, archiveGroup, nextBoardStep, commitCustomColumn }
   const cardHandlers = useMemo(() => ({
     onStageChange: (id: string, stage: OrderStage) => { void latestHandlersRef.current.updateOrderStage(id, stage) },
     // "Keyingi bosqiçga" — darhol (tasdiq oynasisiz); xato bosilsa — "Bekor qiliş" (undo) xabari chiqadi
     onAdvance: (order: OrderWithRelations) => {
-      const next = nextStageFor(order)
+      // Oddiy oqim: taxtadagi keyingi ko'rinadigan ustunga (erkin ustun bo'lsa — faqat joyi, bosqich o'zgarmaydi)
+      const step = isSimpleFlow(order) ? latestHandlersRef.current.nextBoardStep(order) : null
+      if (step?.custom) { void latestHandlersRef.current.commitCustomColumn(order, step.custom); return }
+      const next = step?.stage ?? nextStageFor(order)
       if (next && next !== 'delivered') void latestHandlersRef.current.updateOrderStage(order.id, next)
     },
     onArchive: (order: OrderWithRelations) => setArchiveModalOrder(order),

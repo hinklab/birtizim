@@ -4,7 +4,7 @@ import 'server-only'
 import { SupabaseClient, User, createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { OrderStage } from '@/lib/types'
 
-import { nextStageFor } from '@/lib/orders/workflow'
+import { isSimpleFlow, nextStageFor } from '@/lib/orders/workflow'
 import { isNoCover, parseSpec } from '@/lib/orders/bookSpec'
 
 export const ORDER_STAGE_SEQUENCE: OrderStage[] = [
@@ -216,7 +216,8 @@ export async function advanceOrder(
       p_expected_stage: currentStage,
       p_to_stage: toStage,
       p_changed_by: changedBy,
-      p_is_admin: canProceedWithBackwardMove
+      // Oddiy oqimda Yangi → Tayyor bitta qadam (bazadagi tartib bo'yicha esa sakrash) — ruxsatni shu yerda beramiz
+      p_is_admin: canProceedWithBackwardMove || (isSimpleFlow(order) && toStage === nextStageFor(order)),
     })
 
     if (rpcErr) {

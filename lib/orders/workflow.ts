@@ -9,6 +9,7 @@
 // Tayyor (ready) → menejer Arxivga (delivered) o'tkazadi.
 
 import type { OrderStage } from '@/lib/types'
+import { hasFeature } from '@/lib/company/features'
 
 export const PRINT_TRACKS = ['pechat', 'muqova'] as const
 export type PrintTrack = (typeof PRINT_TRACKS)[number]
@@ -131,6 +132,13 @@ export function postpressBlockedMessage(o: WorkflowOrder, op: PostpressOp): stri
 
 /** Buyurtmaning keyingi bosqichi (oddiy xodim uchun yagona ruxsat etilgan oldinga o'tish) */
 export function nextStageFor(o: WorkflowOrder): OrderStage | null {
+  // Oddiy oqim (kitob qo'shimchasi yo'q kompaniya, UV emas): bosma va seh yo'q — har qanday ish bosqichidan Tayyorga.
+  // Oraliq qadamlar admin qo'shgan erkin ustunlarda (bosqich o'zgarmaydi — orders.board_column)
+  if (isSimpleFlow(o)) {
+    const st = o.stage || 'reception'
+    if (st === 'ready') return 'delivered'
+    return st === 'delivered' || st === 'cancelled' ? null : 'ready'
+  }
   switch (o.stage || 'design') {
     case 'reception':
       // "Dizayn TB" ustuni olib tashlangan — dizayn ishi Dizayn TY'da
@@ -148,6 +156,11 @@ export function nextStageFor(o: WorkflowOrder): OrderStage | null {
     default:
       return null
   }
+}
+
+/** Oddiy oqim: kompaniyada kitob qo'shimchasi (mes_books) yo'q va buyurtma UV emas. Serverda — syncCompanyFeatures() dan keyin */
+export function isSimpleFlow(o: { line?: string | null } | null | undefined): boolean {
+  return !hasFeature('mes_books') && o?.line !== 'uv'
 }
 
 /** UV pechat buyurtmasi (2026-12-07): kitob emas — PDF buyurtma / Dizayn → UV → Tayyor; bosma treklari va sehi yöq */
