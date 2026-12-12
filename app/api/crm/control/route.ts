@@ -1,3 +1,4 @@
+import { supervisorAccess } from '@/lib/crm/team'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { canUseLeads, leadEvent, seesAllLeads } from '@/lib/crm/leads'
@@ -33,7 +34,8 @@ const median = (xs: number[]) => {
 export async function GET(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor || !canUseLeads(actor)) return NextResponse.json({ error: "Ruxsat yöq" }, { status: 403 })
-  const all = seesAllLeads(actor)
+  // Call center rahbari hamma menejerlarni ko'radi (Analitika, 2026-12-12); jarimani bekor qilish — faqat admin (POST)
+  const all = seesAllLeads(actor) || Boolean((await supervisorAccess(actor))?.supervisor)
   const me = actor.employeeId
   const month = req.nextUrl.searchParams.get('month') || tashkentMonth()
   if (!MONTH_RE.test(month)) return NextResponse.json({ error: 'Oy notöğri' }, { status: 400 })

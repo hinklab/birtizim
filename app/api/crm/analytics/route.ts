@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { seesAllLeads } from '@/lib/crm/leads'
+import { supervisorAccess } from '@/lib/crm/team'
 import { currentMonth, loadSalesPlan, MONTH_RE, ROW_ID_RE, salesAnalytics } from '@/lib/crm/salesAnalytics'
 
 export const dynamic = 'force-dynamic'
@@ -16,11 +17,13 @@ async function admin() {
 }
 
 export async function GET(req: NextRequest) {
-  if (!(await admin())) return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
+  // Ko'rish: admin va call center rahbari (2026-12-12 — CRM rahbarga to'liq ko'rinadi). Rejani faqat admin o'zgartiradi
+  const access = await supervisorAccess(await getFileActor())
+  if (!access) return NextResponse.json({ error: 'Faqat admin yoki rahbar' }, { status: 403 })
   const month = req.nextUrl.searchParams.get('month') || currentMonth()
   if (!MONTH_RE.test(month)) return NextResponse.json({ error: 'Oy notöğri' }, { status: 400 })
   try {
-    return NextResponse.json(await salesAnalytics(month))
+    return NextResponse.json({ ...(await salesAnalytics(month)), canEdit: access.admin })
   } catch (e: any) {
     console.error('sales analytics:', e?.message || e)
     return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })

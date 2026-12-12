@@ -94,7 +94,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
   // Analitika — savdo paneli: oylik reja, bitimlar, voronka, menejerlar reytingi (faqat admin, 2026-12-12)
-  { module: 'crm', label: 'Analitika', href: '/leads/analitika', icon: LineChart, roles: ['admin'] },
+  { module: 'crm', label: 'Analitika', href: '/leads/analitika', icon: LineChart, roles: ['admin', 'cc_supervisor'] },
   // Rahbar paneli — call center: hozirgi holat, operatorlar, amallar (admin; rahbar-menejerga — Lidlar sahifasidagi tugma)
   { module: 'crm', label: 'Rahbar paneli', href: '/leads/rahbar', icon: Headset, roles: ['admin'] },
   // Nazorat: muddat, eslatma va jarimalar; menejerga — "Mening natijam"

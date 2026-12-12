@@ -103,6 +103,8 @@ export function SalesAnalytics() {
   }
 
   const isNow = month >= nowMonth()
+  // Rejani faqat admin o'zgartiradi; call center rahbari Analitikani ko'radi, xolos (server ham shunday tekshiradi)
+  const canEdit = Boolean((data as (SalesAnalyticsData & { canEdit?: boolean }) | null)?.canEdit)
 
   return (
     // Butun ekran kengligida (2026-12-12): ma'lumot tepada, aylantirish kam. Telefon ko'rinishi keyin alohida sozlanadi
@@ -135,14 +137,14 @@ export function SalesAnalytics() {
 
       {data && (
         <div className={cn('mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4 transition-opacity', loading && 'opacity-50')}>
-          <PlanCard data={data} onSave={(total) => savePlan({ total })} />
+          <PlanCard data={data} canEdit={canEdit} onSave={(total) => savePlan({ total })} />
           <Figures data={data} />
           <Funnel data={data} />
           <History data={data} />
-          <Managers data={data} control={control?.rows || []} penaltiesOn={control?.penaltiesOn !== false} className="lg:col-span-2 xl:col-span-4"
+          <Managers data={data} control={control?.rows || []} canEdit={canEdit} penaltiesOn={control?.penaltiesOn !== false} className="lg:col-span-2 xl:col-span-4"
             onSave={(employeeId, amount) => savePlan({ employeeId, amount })}
             selected={who ? who.id ?? 'none' : null} onOpen={(r) => setWho((w) => ((w?.id ?? 'none') === (r.id ?? 'none') ? null : r))} />
-          {control && <ControlStats rows={control.rows} penaltiesOn={control.penaltiesOn !== false} current={month === nowMonth()} />}
+          {control && <ControlStats rows={control.rows} penaltiesOn={control.penaltiesOn !== false} current={month === nowMonth()} canEdit={canEdit} />}
           <OpenStages data={data} />
           <LostReasons data={data} />
           <Sources data={data} />
@@ -150,7 +152,7 @@ export function SalesAnalytics() {
       )}
       {who && data && (
         <EmployeeDrawer key={who.id ?? 'none'} row={data.managers.find((m) => (m.id ?? 'none') === (who.id ?? 'none')) || who} data={data} month={month}
-          penaltiesOn={control?.penaltiesOn !== false}
+          penaltiesOn={control?.penaltiesOn !== false} canEdit={canEdit}
           penalties={(control?.penalties || []).filter((p) => who.members.includes(p.employee_id))}
           onClose={() => setWho(null)} onChanged={() => void loadControl(month)} />
       )}
@@ -172,7 +174,7 @@ function Card({ title, children, className, action }: { title: string; children:
 
 const BAR = { good: 'bg-emerald-500', mid: 'bg-amber-400', low: 'bg-rose-500' } as const
 
-function PlanCard({ data, onSave }: { data: SalesAnalyticsData; onSave: (total: number | null) => Promise<boolean> }) {
+function PlanCard({ data, canEdit, onSave }: { data: SalesAnalyticsData; canEdit: boolean; onSave: (total: number | null) => Promise<boolean> }) {
   const [edit, setEdit] = useState(false)
   const [val, setVal] = useState('')
   const [busy, setBusy] = useState(false)
@@ -190,7 +192,7 @@ function PlanCard({ data, onSave }: { data: SalesAnalyticsData; onSave: (total: 
 
   return (
     <Card title="Oylik reja bajarilishi"
-      action={!edit && (
+      action={canEdit && !edit && (
         <button type="button" onClick={() => { setVal(data.planIsTotal ? String(data.plan / 1e6) : ''); setEdit(true) }}
           className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900">
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" /> Reja
@@ -342,8 +344,8 @@ function controlOf(r: ManagerStat, control: ControlRow[]): ControlRow | undefine
     { ...xs[0], overdue: 0, amount: 0, test_amount: 0 })
 }
 
-function Managers({ data, control, penaltiesOn, className, onSave, selected, onOpen }: {
-  data: SalesAnalyticsData; control: ControlRow[]; penaltiesOn: boolean; className?: string; onSave: (id: string, amount: number) => Promise<boolean>
+function Managers({ data, control, penaltiesOn, canEdit, className, onSave, selected, onOpen }: {
+  data: SalesAnalyticsData; control: ControlRow[]; penaltiesOn: boolean; canEdit: boolean; className?: string; onSave: (id: string, amount: number) => Promise<boolean>
   selected: string | null; onOpen: (r: ManagerStat) => void
 }) {
   const cols = penaltiesOn ? COLS : COLS.filter((c) => c.label !== 'Jarima')
@@ -362,17 +364,17 @@ function Managers({ data, control, penaltiesOn, className, onSave, selected, onO
               </tr>
             </thead>
             <tbody>
-              {data.managers.map((r) => <ManagerRow key={r.id ?? 'none'} r={r} c={controlOf(r, control)} penaltiesOn={penaltiesOn} onSave={onSave} open={selected === (r.id ?? 'none')} onOpen={() => onOpen(r)} />)}
+              {data.managers.map((r) => <ManagerRow key={r.id ?? 'none'} r={r} c={controlOf(r, control)} penaltiesOn={penaltiesOn} canEdit={canEdit} onSave={onSave} open={selected === (r.id ?? 'none')} onOpen={() => onOpen(r)} />)}
             </tbody>
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-400">Fakt — lidlardan yozilgan buyurtmalar (bekor qilinganlarsiz); «Eski mijozlar» qatoriga lidsiz buyurtmalar ham, buyurtmadagi menejer böyiça («+ N»). Rejani katakka yozing — darhol saqlanadi. Ismni bossangiz — kunlik reja, qöng‘iroqlar{penaltiesOn ? ' va jarimalar' : ''} oçiladi. Javob — lid tuşgandan birinçi natijagaça (mediana).</p>
+      <p className="mt-3 text-xs text-slate-400">Fakt — lidlardan yozilgan buyurtmalar (bekor qilinganlarsiz); «Eski mijozlar» qatoriga lidsiz buyurtmalar ham, buyurtmadagi menejer böyiça («+ N»). {canEdit ? 'Rejani katakka yozing — darhol saqlanadi. ' : ''}Ismni bossangiz — kunlik reja, qöng‘iroqlar{penaltiesOn ? ' va jarimalar' : ''} oçiladi. Javob — lid tuşgandan birinçi natijagaça (mediana).</p>
     </Card>
   )
 }
 
-function ManagerRow({ r, c, penaltiesOn, onSave, open, onOpen }: { r: ManagerStat; c?: ControlRow; penaltiesOn: boolean; onSave: (id: string, amount: number) => Promise<boolean>; open: boolean; onOpen: () => void }) {
+function ManagerRow({ r, c, penaltiesOn, canEdit, onSave, open, onOpen }: { r: ManagerStat; c?: ControlRow; penaltiesOn: boolean; canEdit: boolean; onSave: (id: string, amount: number) => Promise<boolean>; open: boolean; onOpen: () => void }) {
   const shown = r.plan ? String(r.plan / 1e6).replace('.', ',') : ''
   const [val, setVal] = useState(shown)
   const [busy, setBusy] = useState(false)
@@ -404,7 +406,9 @@ function ManagerRow({ r, c, penaltiesOn, onSave, open, onOpen }: { r: ManagerSta
         </button>
       </th>
       <td className="py-2 px-3 text-right">
-        {r.id ? (
+        {!canEdit ? (
+          <span className="tabular-nums text-slate-900">{r.plan ? mln(r.plan) : '—'}</span>
+        ) : r.id ? (
           <input value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
             inputMode="decimal" placeholder="—" aria-label={`${r.name} rejasi, mln söm`} disabled={busy} aria-invalid={bad}
             className={cn('h-9 w-20 rounded-lg border bg-white px-2 text-right tabular-nums', bad ? 'border-rose-400' : 'border-slate-200')} />
@@ -434,7 +438,7 @@ function ManagerRow({ r, c, penaltiesOn, onSave, open, onOpen }: { r: ManagerSta
   )
 }
 
-function ControlStats({ rows, current, penaltiesOn, className }: { rows: ControlRow[]; current: boolean; penaltiesOn: boolean; className?: string }) {
+function ControlStats({ rows, current, penaltiesOn, canEdit, className }: { rows: ControlRow[]; current: boolean; penaltiesOn: boolean; canEdit: boolean; className?: string }) {
   const t = rows.reduce((a, r) => ({ overdue: a.overdue + r.overdue, violations: a.violations + r.violations, amount: a.amount + r.amount, test: a.test + r.test_amount, reminders: a.reminders + r.reminders, escalations: a.escalations + r.escalations }),
     { overdue: 0, violations: 0, amount: 0, test: 0, reminders: 0, escalations: 0 })
   // Jarima öçiq bo'lsa — faqat eslatma va kechikiş (2026-12-12)
@@ -450,7 +454,7 @@ function ControlStats({ rows, current, penaltiesOn, className }: { rows: Control
   ]
   return (
     <Card title="Nazorat" className={className}
-      action={<Link href="/settings?tab=crm" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"><Settings className="w-3.5 h-3.5" aria-hidden="true" />Qoidalar</Link>}>
+      action={canEdit && <Link href="/settings?tab=crm" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"><Settings className="w-3.5 h-3.5" aria-hidden="true" />Qoidalar</Link>}>
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
         {items.map((i) => (
           <div key={i.label} className="border-l-2 border-slate-200 pl-3">
@@ -540,8 +544,8 @@ function Sources({ data, className }: { data: SalesAnalyticsData; className?: st
  * Yon panel (o'ngdan, 2026-12-12): xodim yoki jamoa qatori — kunlik reja, qöng‘iroqlar (yozuvlar), jarimalar.
  * Harakat lid oynasidagi suhbat bilan bir xil (SplitWindow: o'ng chetdan siljib chiqadi, yopilganda o'sha chetga ketadi).
  */
-function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onChanged }: {
-  row: ManagerStat; data: SalesAnalyticsData; month: string; penalties: Penalty[]; penaltiesOn: boolean; onClose: () => void; onChanged: () => void
+function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, canEdit, onClose, onChanged }: {
+  row: ManagerStat; data: SalesAnalyticsData; month: string; penalties: Penalty[]; penaltiesOn: boolean; canEdit: boolean; onClose: () => void; onChanged: () => void
 }) {
   type Tab = 'plan' | 'talk' | 'calls' | 'penalties'
   const [tab, setTab] = useState<Tab>('plan')
@@ -599,7 +603,7 @@ function EmployeeDrawer({ row, data, month, penalties, penaltiesOn, onClose, onC
             {tab === 'calls' && <EmployeeCalls ids={row.kind === 'none' ? null : row.members} />}
             {tab === 'penalties' && (penalties.length === 0
               ? <p className="text-sm text-slate-500">Bu oyda jarima yöq.</p>
-              : <ul className="-mx-8 divide-y divide-slate-100">{penalties.map((x) => <PenaltyItem key={x.id} p={x} admin mine={false} onChanged={onChanged} />)}</ul>)}
+              : <ul className="-mx-8 divide-y divide-slate-100">{penalties.map((x) => <PenaltyItem key={x.id} p={x} admin={canEdit} mine={false} onChanged={onChanged} />)}</ul>)}
           </div>
         </m.section>
       </Modal>
