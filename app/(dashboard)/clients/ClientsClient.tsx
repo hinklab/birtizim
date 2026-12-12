@@ -5,7 +5,8 @@ import { hasFeature } from '@/lib/company/features'
 
 import { ChatPanel, type ChannelSpec, type ChatMsg } from '@/components/crm/ChatPanel'
 import { fetchClientChat, getCachedClientChat, prefetchClientChat } from '@/lib/crm/clientChatCache'
-import { SplitWindow, SPLIT_FOOT_H, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
+import { SplitWindow, SPLIT_FOOT_H, SPLIT_HEAD_H, useSplitClose, useWide } from '@/components/crm/SplitWindow'
+import { MobileLeadShell } from '@/components/crm/MobileLeadSections'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { alertDialog, choiceDialog, confirmDialog } from '@/components/ui/app-dialog'
@@ -1082,6 +1083,7 @@ function ClientChatPanel({ clientId }: { clientId: string }) {
 function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canChat = false }: ClientDetailModalProps & { canChat?: boolean }) {
   // CRM xodimi (admin, menejer): ekran teng ikkiga — chapda mijoz kartasi, o'ngda u bilan yozişma (CRM lid oynasi uslubida)
   const split = canChat && Boolean(client?.id)
+  const wide = useWide()
   const { closing, close: closeSplit } = useSplitClose(closeNow)
   const onClose = split ? closeSplit : closeNow
   const [isEditing, setIsEditing] = useState(false)
@@ -1365,9 +1367,189 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
     </button>
   )
 
+  // Körsatiş qismlari — kompyuterda bitta ustun, telefonda 3 bölim (Yozişma, Mijoz, Tarix) içida
+  const infoPart = !shown ? null : (
+    <>
+            {saveNotice && (
+              <div role="status" className="text-sm">
+                <p className="flex items-center gap-1.5 text-emerald-700">
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                  Özgarişlar saqlandi.
+                </p>
+              </div>
+            )}
+
+            <dl className="rounded-lg border border-slate-200 divide-y divide-slate-200 text-[15px]">
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <dt className="font-medium text-slate-600">Mijoz ID</dt>
+                <dd className="font-bold tabular-nums text-slate-900 truncate">{idCode || '—'}</dd>
+              </div>
+              {contactPerson && (
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="font-medium text-slate-600">Mijoz ismi</dt>
+                  <dd className="text-slate-900 truncate">{contactPerson}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <dt className="font-medium text-slate-600">Telefon</dt>
+                <dd className="text-slate-900 tabular-nums">{formatDisplayPhone(shown.phone_primary)}</dd>
+              </div>
+              {shown.phone_secondary && (
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="font-medium text-slate-600">Qöşimça telefon</dt>
+                  <dd className="text-slate-900 tabular-nums">{formatDisplayPhone(shown.phone_secondary)}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <dt className="font-medium text-slate-600">Telegram</dt>
+                <dd className="text-slate-900 truncate">
+                  {shown.telegram_username ? (
+                    <a
+                      href={`https://t.me/${shown.telegram_username.replace(/^@/, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-600 hover:underline"
+                    >
+                      @{shown.telegram_username.replace(/^@/, '')}
+                    </a>
+                  ) : '—'}
+                </dd>
+              </div>
+              {shown.email && (
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="font-medium text-slate-600">Email</dt>
+                  <dd className="text-slate-900 truncate" title={shown.email}>{shown.email}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <dt className="font-medium text-slate-600">Manzil</dt>
+                <dd className="text-slate-900 text-right">{shown.address || '—'}</dd>
+              </div>
+            </dl>
+
+            <dl className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
+              <div className="px-4 py-3">
+                <dt className="text-[13px] font-medium text-slate-600">Buyurtmalar</dt>
+                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">{shown.total_orders || 0} ta</dd>
+              </div>
+              <div className="px-4 py-3">
+                <dt className="text-[13px] font-medium text-slate-600">Oxirgi buyurtma</dt>
+                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+                  {shown.last_order_date ? formatDate(shown.last_order_date) : '—'}
+                </dd>
+              </div>
+              <div className="px-4 py-3 min-w-0">
+                <dt className="text-[13px] font-medium text-slate-600">Jami xarid</dt>
+                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">
+                  {formatCurrency(shown.total_spent || 0)}
+                </dd>
+              </div>
+            </dl>
+    </>
+  )
+  const finPart = !shown ? null : (
+    <>
+            {/* Moliya: qarz, to'langan, avans; qarzli buyurtmalar va to'lovlar tarixi */}
+            {finLoading ? (
+              <p className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> Tölovlar yuklanmoqda…</p>
+            ) : fin && (fin.summary.orders > 0 || fin.summary.spent > 0) ? (
+              <section aria-label="Mijoz moliyasi" className="space-y-3">
+                {/* Balans: minus — qarz, plyus — oldindan to'lov (qarz va avans bitta raqamda) */}
+                <dl className="grid grid-cols-2 rounded-xl border border-slate-200 divide-x divide-slate-200">
+                  <div className="px-4 py-3 min-w-0">
+                    <dt className="text-[13px] font-medium text-slate-600">Balans</dt>
+                    <dd className="mt-1 text-base font-semibold tabular-nums truncate">
+                      <BalanceValue debt={fin.summary.debt} credit={fin.summary.credit} zero="0 söm" />
+                    </dd>
+                  </div>
+                  <div className="px-4 py-3 min-w-0">
+                    <dt className="text-[13px] font-medium text-slate-600">Tölangan</dt>
+                    <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">{formatCurrency(fin.summary.paid)}</dd>
+                  </div>
+                </dl>
+                {fin.debtOrders.length > 0 && (
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 mb-1.5">Qarzli buyurtmalar</p>
+                    <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                      {fin.debtOrders.map((o) => (
+                        <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="min-w-0 truncate"><span className="font-semibold tabular-nums text-slate-900">{o.label}</span>{o.name ? <span className="text-slate-600"> · {o.name}</span> : null}</span>
+                          <span className="shrink-0 tabular-nums text-rose-600 font-medium">{formatCurrency(o.debt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {fin.payments.length > 0 && (
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 mb-1.5">Tölovlar tarixi</p>
+                    <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                      {fin.payments.map((p) => (
+                        <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="text-slate-600 tabular-nums">{p.date ? p.date.split('-').reverse().join('.') : '—'} · {p.method === 'cash' ? 'Naqd' : 'Karta'}</span>
+                          <span className="shrink-0 tabular-nums font-medium text-slate-900">{formatCurrency(p.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            ) : null}
+    </>
+  )
+  const notesPart = (
+    <>
+            {extraNotes && (
+              <div>
+                <p className="text-base font-bold tracking-tight text-slate-900">Izoh</p>
+                <p className="mt-1 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{extraNotes}</p>
+              </div>
+            )}
+    </>
+  )
+  const historyPart = shown ? <ClientSalesHistory clientId={shown.id} /> : null
+  const deleteButton = (
+            <button
+              type="button"
+              onClick={handleDeleteClient}
+              disabled={loading}
+              className="h-10 px-3 -ml-3 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-rose-200 outline-none disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
+              Öçiriş
+            </button>
+  )
+  const editButton = (
+              <button
+                type="button"
+                onClick={startEditing}
+                disabled={loading}
+                className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none disabled:opacity-50"
+              >
+                <Pencil className="w-4 h-4" aria-hidden="true" />
+                Tahrirlaş
+              </button>
+  )
+  const chatPanel = client?.id ? <ClientChatPanel clientId={client.id} /> : null
+
+  // Telefon (egasi, 2026-12-12): lid oynasidagidek 3 ta katta bölim; tahrirlaş — odatdagi oynada
+  if (!wide && isOpen && shown && !isEditing) {
+    return (
+      <MobileLeadShell title={clientName} onClose={loading ? () => {} : onClose}
+        subtitle={<span className="inline-flex items-center gap-1.5">{idCode ? <b className="tabular-nums">{idCode}</b> : null}<span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />{statusMeta.label}</span>}
+        sections={[
+          ...(split ? [{ id: 'chat', label: 'Yozişma', icon: Send, fill: true, hint: 'Mijoz bilan suhbat', content: chatPanel }] : []),
+          { id: 'client', label: 'Mijoz', icon: User, hint: `${formatDisplayPhone(shown.phone_primary)} · balans, tölovlar`,
+            content: <div className="space-y-5">{infoPart}{finPart}{notesPart}<div className="flex items-center justify-between gap-2 pt-1">{deleteButton}{editButton}</div></div> },
+          { id: 'history', label: 'Tarix', icon: ShoppingBag, hint: `${shown.total_orders || 0} ta buyurtma${shown.last_order_date ? ` · oxirgisi ${formatDate(shown.last_order_date)}` : ''}`,
+            content: <div className="space-y-5">{historyPart}</div> },
+        ]} />
+    )
+  }
+
   return (
     <ClientWindowShell split={split} isOpen={isOpen} closing={closing} onClose={loading ? () => {} : onClose}
-      chat={client?.id ? <ClientChatPanel clientId={client.id} /> : null}>
+      chat={chatPanel}>
       {isEditing ? (
         <form onSubmit={handleSaveEdit} noValidate className="flex-1 flex flex-col min-h-0">
           <div className={cn('flex justify-between gap-4 px-6', split ? cn(SPLIT_HEAD_H, 'shrink-0 items-center border-b border-slate-100') : 'items-start pt-6 pb-4')}>
@@ -1550,150 +1732,18 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 space-y-5">
-            {saveNotice && (
-              <div role="status" className="text-sm">
-                <p className="flex items-center gap-1.5 text-emerald-700">
-                  <Check className="w-4 h-4" aria-hidden="true" />
-                  Özgarişlar saqlandi.
-                </p>
-              </div>
-            )}
+            {infoPart}
 
-            <dl className="rounded-lg border border-slate-200 divide-y divide-slate-200 text-[15px]">
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="font-medium text-slate-600">Mijoz ID</dt>
-                <dd className="font-bold tabular-nums text-slate-900 truncate">{idCode || '—'}</dd>
-              </div>
-              {contactPerson && (
-                <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="font-medium text-slate-600">Mijoz ismi</dt>
-                  <dd className="text-slate-900 truncate">{contactPerson}</dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="font-medium text-slate-600">Telefon</dt>
-                <dd className="text-slate-900 tabular-nums">{formatDisplayPhone(shown.phone_primary)}</dd>
-              </div>
-              {shown.phone_secondary && (
-                <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="font-medium text-slate-600">Qöşimça telefon</dt>
-                  <dd className="text-slate-900 tabular-nums">{formatDisplayPhone(shown.phone_secondary)}</dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="font-medium text-slate-600">Telegram</dt>
-                <dd className="text-slate-900 truncate">
-                  {shown.telegram_username ? (
-                    <a
-                      href={`https://t.me/${shown.telegram_username.replace(/^@/, '')}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-blue-600 hover:underline"
-                    >
-                      @{shown.telegram_username.replace(/^@/, '')}
-                    </a>
-                  ) : '—'}
-                </dd>
-              </div>
-              {shown.email && (
-                <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="font-medium text-slate-600">Email</dt>
-                  <dd className="text-slate-900 truncate" title={shown.email}>{shown.email}</dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="font-medium text-slate-600">Manzil</dt>
-                <dd className="text-slate-900 text-right">{shown.address || '—'}</dd>
-              </div>
-            </dl>
-
-            <dl className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
-              <div className="px-4 py-3">
-                <dt className="text-[13px] font-medium text-slate-600">Buyurtmalar</dt>
-                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">{shown.total_orders || 0} ta</dd>
-              </div>
-              <div className="px-4 py-3">
-                <dt className="text-[13px] font-medium text-slate-600">Oxirgi buyurtma</dt>
-                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
-                  {shown.last_order_date ? formatDate(shown.last_order_date) : '—'}
-                </dd>
-              </div>
-              <div className="px-4 py-3 min-w-0">
-                <dt className="text-[13px] font-medium text-slate-600">Jami xarid</dt>
-                <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">
-                  {formatCurrency(shown.total_spent || 0)}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Moliya: qarz, to'langan, avans; qarzli buyurtmalar va to'lovlar tarixi */}
-            {finLoading ? (
-              <p className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> Tölovlar yuklanmoqda…</p>
-            ) : fin && (fin.summary.orders > 0 || fin.summary.spent > 0) ? (
-              <section aria-label="Mijoz moliyasi" className="space-y-3">
-                {/* Balans: minus — qarz, plyus — oldindan to'lov (qarz va avans bitta raqamda) */}
-                <dl className="grid grid-cols-2 rounded-xl border border-slate-200 divide-x divide-slate-200">
-                  <div className="px-4 py-3 min-w-0">
-                    <dt className="text-[13px] font-medium text-slate-600">Balans</dt>
-                    <dd className="mt-1 text-base font-semibold tabular-nums truncate">
-                      <BalanceValue debt={fin.summary.debt} credit={fin.summary.credit} zero="0 söm" />
-                    </dd>
-                  </div>
-                  <div className="px-4 py-3 min-w-0">
-                    <dt className="text-[13px] font-medium text-slate-600">Tölangan</dt>
-                    <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">{formatCurrency(fin.summary.paid)}</dd>
-                  </div>
-                </dl>
-                {fin.debtOrders.length > 0 && (
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 mb-1.5">Qarzli buyurtmalar</p>
-                    <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-y-auto">
-                      {fin.debtOrders.map((o) => (
-                        <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                          <span className="min-w-0 truncate"><span className="font-semibold tabular-nums text-slate-900">{o.label}</span>{o.name ? <span className="text-slate-600"> · {o.name}</span> : null}</span>
-                          <span className="shrink-0 tabular-nums text-rose-600 font-medium">{formatCurrency(o.debt)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {fin.payments.length > 0 && (
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 mb-1.5">Tölovlar tarixi</p>
-                    <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-y-auto">
-                      {fin.payments.map((p) => (
-                        <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                          <span className="text-slate-600 tabular-nums">{p.date ? p.date.split('-').reverse().join('.') : '—'} · {p.method === 'cash' ? 'Naqd' : 'Karta'}</span>
-                          <span className="shrink-0 tabular-nums font-medium text-slate-900">{formatCurrency(p.amount)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </section>
-            ) : null}
+            {finPart}
 
             {/* Sotuv tarixi: murojaatlar (lidlar) va buyurtmalar */}
-            <ClientSalesHistory clientId={shown.id} />
+            {historyPart}
 
-            {extraNotes && (
-              <div>
-                <p className="text-base font-bold tracking-tight text-slate-900">Izoh</p>
-                <p className="mt-1 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{extraNotes}</p>
-              </div>
-            )}
+            {notesPart}
           </div>
 
           <div className={cn('flex-shrink-0 flex items-center justify-between gap-2 px-6 border-t border-slate-100', split ? SPLIT_FOOT_H : 'py-4')}>
-            <button
-              type="button"
-              onClick={handleDeleteClient}
-              disabled={loading}
-              className="h-10 px-3 -ml-3 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-rose-200 outline-none disabled:opacity-50"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
-              Öçiriş
-            </button>
+            {deleteButton}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1703,15 +1753,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
               >
                 Yopiş
               </button>
-              <button
-                type="button"
-                onClick={startEditing}
-                disabled={loading}
-                className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none disabled:opacity-50"
-              >
-                <Pencil className="w-4 h-4" aria-hidden="true" />
-                Tahrirlaş
-              </button>
+              {editButton}
             </div>
           </div>
         </div>
