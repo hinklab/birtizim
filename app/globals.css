@@ -42,6 +42,9 @@
   @media (max-width: 639px) {
     html { font-size: 100%; }
   }
+  /* Jadval ustunidagi yaşirin yozuv (sr-only, position:absolute) aylanadigan qutidan qoçib, sahifani kenglikka
+     cözib yuborardi (Rahbar paneli: 1213 px) — telefon butun sahifani kiçraytirib körsatardi (12-dek) */
+  :is(th, td) .sr-only { left: 0; top: 0; }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-onest), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

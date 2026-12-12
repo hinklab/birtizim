@@ -170,7 +170,7 @@ export function SupervisorPanel() {
           {/* 2. Bugungi natija */}
           <section className={cn(CARD, 'xl:col-span-2')} aria-label="Bugungi natija">
             <h2 className="text-base font-semibold text-slate-900">Bugungi natija</h2>
-            <dl className="mt-4 grid grid-cols-5 gap-4">
+            <dl className="mt-4 grid grid-cols-3 gap-4 sm:grid-cols-5">
               <Stat label="Kelgan lid" value={data.totals.leads} />
               <Stat label="Boğlanildi" value={data.totals.contacted} />
               <Stat label="Jarayonga ötdi" value={data.totals.progress} />
@@ -202,7 +202,7 @@ export function SupervisorPanel() {
                 </button>
               </div>
             </div>
-            <div className="mt-3 -mx-5 overflow-x-auto">
+            <div className="relative mt-3 -mx-5 overflow-x-auto">
               <table className={cn('w-full min-w-[76rem] text-sm transition-opacity', kpiBusy && 'opacity-60')}>
                 <thead>
                   <tr className="text-slate-500">
