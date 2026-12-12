@@ -4,9 +4,14 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { startAppPush } from '@/lib/push/app'
 
-/** Telefon app'ida kirgan xodimni push'ga ulaydi. Oddiy brauzerda — hech narsa */
+/** Telefon app'ida kirgan xodimni push'ga ulaydi; Windows dasturida — bildirishnoma bosilsa sahifani ochadi. Oddiy brauzerda — hech narsa */
 export function AppPush({ employeeId }: { employeeId?: string | null }) {
   const router = useRouter()
+  useEffect(() => {
+    const desktop = (window as any).birtizimDesktop
+    if (!desktop?.onOpen) return
+    return desktop.onOpen((url: string) => { if (typeof url === 'string' && url.startsWith('/')) router.push(url) })
+  }, [router])
   useEffect(() => {
     if (!employeeId) return
     let stop = () => {}

@@ -1,0 +1,58 @@
+{
+  "name": "birtizim-desktop",
+  "productName": "birtizim",
+  "private": true,
+  "version": "1.0.0",
+  "description": "birtizim — Windows dasturi (Electron). Ichida jonli www.1tzm.com ochiladi.",
+  "author": "birtizim",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "build": {
+    "appId": "com.birtizim.app",
+    "productName": "birtizim",
+    "copyright": "birtizim",
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "birtizim-setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "birtizim",
+      "uninstallDisplayName": "birtizim"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "hinklab",
+        "repo": "birtizim",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -125,7 +125,11 @@ export function NotificationToaster({ employeeId, role }: { employeeId?: string 
     const ch = supabase
       .channel(`notify-${employeeId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `recipient_id=eq.${employeeId}` }, (payload) => {
-        enqueue([payload.new as Note])
+        const n = payload.new as Note
+        enqueue([n])
+        // Windows dasturi (apps/desktop) fonda bo'lsa — Windows bildirishnomasi ham
+        const desktop = (window as any).birtizimDesktop
+        if (desktop && (document.hidden || !document.hasFocus())) desktop.notify({ title: n.title, body: n.body, url: notificationHref(n) })
       })
       .subscribe()
 
