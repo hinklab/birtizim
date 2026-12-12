@@ -1,4 +1,4 @@
--- Chat: «javob shart emas» belgisi (2026-12-12, chat rejasi 3-bosqich). Faqat QO'SHADI — mavjud jadvallar o'zgarmaydi.
+-- Chat: «javob shart emas» belgisi (2026-12-12, chat rejasi 3-bosqich). Faqat QO'SHADI — mavjud jadvallar o'zgarmaydi. Jonli bazaga qo'yildi: 2026-12-12.
 --
 -- Chatda «javob kutyapti» — oxirgi xabar mijozdan bo'lgan suhbat. Mijoz «rahmat» deb yozsa, menejer javob yozmaguncha
 -- suhbat abadiy «javob kutyapti» bo'lib turardi. Endi menejer «Javob shart emas»ni bosadi: shu vaqt bu jadvalga yoziladi
