@@ -41,3 +41,32 @@ npm install
 
 `assets/` dagi rasmlar almashtiriladi, keyin `npm run assets` ishga tushiriladi.
 Manba rasmlar `public/brand/birtizim-logo*.svg` dan chizilgan.
+
+## Push bildirishnoma (telefonga)
+
+Ishlash tartibi:
+1. Xodim app'ga kiradi, app ruxsat so'raydi va telefon tokenini saqlaydi (`push_devices` jadvali).
+2. Bildirishnoma yozilganda bazadagi trigger `/api/push/dispatch` ni chaqiradi.
+3. Bildirishnoma telefonga boradi. Bosilganda kerakli sahifa ochiladi.
+
+Tizimdan chiqilganda telefon push'dan ajratiladi.
+
+Server kalitlari kiritilmaguncha push o'chiq turadi va app ruxsat ham so'ramaydi.
+
+**Egasi bir marta qiladi:**
+
+1. **Baza:** `supabase/migrations/20270101_push_devices.sql` ni Supabase SQL Editor'da ishga tushirish.
+2. **Android (Firebase):**
+   - [console.firebase.google.com](https://console.firebase.google.com) da loyiha ochiladi.
+   - Unga Android app qo'shiladi, paket nomi `com.birtizim.app`.
+   - `google-services.json` yuklab olinib, `apps/mobile/android/app/` ga qo'yiladi. Bu fayl git'ga tushmaydi.
+   - Project settings → Service accounts → **Generate new private key**.
+   - JSON fayl matni to'liq Vercel'ga `FCM_SERVICE_ACCOUNT` sifatida kiritiladi.
+3. **iPhone (Apple):**
+   - Apple Developer → Keys → yangi kalit yaratiladi, unda **Apple Push Notifications service** belgilanadi.
+   - Vercel'ga kiritiladi: `.p8` fayl matni — `APNS_KEY`, kalit ID — `APNS_KEY_ID`, Team ID — `APNS_TEAM_ID`.
+   - Xcode'da: Signing & Capabilities → **+ Capability → Push Notifications** va **Background Modes → Remote notifications**.
+   - Xcode'dan to'g'ridan-to'g'ri o'rnatib sinalganda Vercel'ga `APNS_SANDBOX=1` qo'yiladi. TestFlight va App Store uchun bu o'chiriladi.
+4. Vercel'da **Redeploy**.
+
+Kalitlar faqat Vercel'da turadi, chatga yoki git'ga yozilmaydi.

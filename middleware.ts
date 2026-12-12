@@ -24,6 +24,10 @@ const PUBLIC_ROUTES = [
   '/api/crm/ig-followup',
   // App manifesti — brauzer va app qobig'i uni cookie'siz so'raydi (ichida maxfiy narsa yo'q)
   '/manifest.webmanifest',
+  // Telefon push: bazadagi trigger çaqiradi — o'z kaliti (crm_tick_secret) bilan tekshiriladi
+  '/api/push/dispatch',
+  // Telefon push: chiqishda tokenni o'chirish (login sahifasi, kirmagan holatda) — ichida faqat token bo'yicha o'chiradi
+  '/api/push/unregister',
 ]
 
 /**

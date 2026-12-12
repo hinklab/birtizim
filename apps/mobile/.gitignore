@@ -1,1 +1,4 @@
 node_modules/
+# Firebase sozlamasi — repo ochiq, faylni egasi o'zi qo'yadi (README → Push)
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { forgetAppPush } from '@/lib/push/app'
 import Link from 'next/link'
 import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { MODULES } from '@/lib/modules'
@@ -38,6 +39,8 @@ export default function LoginPage() {
     else try { setCompany(localStorage.getItem(COMPANY_KEY) || '') } catch { /* jim */ }
     setMoved(q.get('kochdi') === '1')
   }, [])
+  // Telefon app'ida tizimdan chiqilgan bo'lsa — telefon push'dan ajratiladi (avvalgi xodim bildirishnomalari kelmasin)
+  useEffect(() => { forgetAppPush() }, [])
   // Xodim yozuvi yöq yoki bloklangan akkaunt kirgan bölsa — izoh chiqadi va sessiya yopiladi (boşqa login bilan kiriş uçun)
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('e') !== 'noaccess') return

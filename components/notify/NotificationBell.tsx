@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Bell, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { notificationHref } from '@/lib/notify/link'
 
 type Note = { id: string; order_id: string | null; kind: string; track: string | null; title: string; body: string | null; urgency: string; created_at: string }
 const SEEN_KEY = 'pf-bell-seen'
@@ -74,10 +75,8 @@ export function NotificationBell({ expanded = true }: { expanded?: boolean }) {
 
   function go(n: Note) {
     setOpen(false)
-    // Dizayn so'rovi (buyurtmasiz) — track: 'dreq:<id>'
-    if (n.kind === 'design_request') { router.push(n.track?.startsWith('dreq:') ? `/design/${n.track.slice(5)}` : '/design'); return }
-    if (n.kind === 'lead') { router.push(n.track?.startsWith('lead:') ? `/leads?lead=${n.track.slice(5)}` : '/leads'); return }
-    if (n.order_id) router.push(n.track === 'design' ? `/orders/${n.order_id}/design` : `/dashboard?highlight=${n.order_id}`)
+    const href = notificationHref(n)
+    if (href) router.push(href)
   }
 
   const rect = btnRef.current?.getBoundingClientRect()

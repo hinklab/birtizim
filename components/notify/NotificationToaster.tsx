@@ -11,6 +11,7 @@ import { AlertTriangle, BellRing, Star, X } from 'lucide-react'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { notificationHref } from '@/lib/notify/link'
 
 type Note = { id: string; order_id: string | null; kind: string; track: string | null; title: string; body: string | null; urgency: string }
 
@@ -155,11 +156,8 @@ export function NotificationToaster({ employeeId, role }: { employeeId?: string 
   const dismiss = useCallback((id: string) => setNotes((prev) => prev.filter((n) => n.id !== id)), [])
   const open = useCallback((n: Note) => {
     dismiss(n.id)
-    // Dizayn so'rovi (buyurtmasiz) — track: 'dreq:<id>'
-    if (n.kind === 'design_request') { router.push(n.track?.startsWith('dreq:') ? `/design/${n.track.slice(5)}` : '/design'); return }
-    if (n.kind === 'lead') { router.push(n.track?.startsWith('lead:') ? `/leads?lead=${n.track.slice(5)}` : '/leads'); return }
-    if (!n.order_id) return
-    router.push(n.track === 'design' ? `/orders/${n.order_id}/design` : `/dashboard?highlight=${n.order_id}`)
+    const href = notificationHref(n)
+    if (href) router.push(href)
   }, [dismiss, router])
 
   // Adminga bildirishnoma yozilmaydi (server) va obuna ham yo'q — ro'yxat bo'sh qoladi

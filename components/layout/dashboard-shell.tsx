@@ -12,6 +12,7 @@ import { SessionGuard } from '@/components/auth/SessionGuard'
 import { PinGate } from '@/components/auth/PinGate'
 import { PerfMonitor } from '@/components/perf/PerfMonitor'
 import { NotificationToaster } from '@/components/notify/NotificationToaster'
+import { AppPush } from '@/components/push/AppPush'
 import type { ProfileUser } from '@/lib/auth/profileUser'
 import { cn } from '@/lib/utils'
 import { usePreventWindowFileDrop } from '@/lib/hooks/useFileDrop'
@@ -134,6 +135,7 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
       <PerfMonitor />
       {/* Bildirishnoma: buyurtma xodimning o'z ishiga kelganda (adminda yo'q) */}
       <NotificationToaster employeeId={user?.employeeId} role={user?.role} />
+      <AppPush employeeId={user?.employeeId} />
       {/* Sayt yopib ochilganda — PIN kod (xodim Sozlamalarda yoqgan bo'lsa) */}
       <PinGate name={user?.fullName || user?.name} avatarUrl={user?.avatarUrl} enabled={user?.pinEnabled} />
       <main
