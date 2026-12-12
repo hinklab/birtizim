@@ -789,3 +789,14 @@ html.dark input:is([type="checkbox"], [type="radio"]):not(.tech-card *) { accent
     min-height: 2.625rem;
   }
 }
+
+/* iPhone/iPad (Safari va bosh ekrandan ochilgan app): 16px dan kiçik yozuv maydoni bosilganda Safari ekranni
+   o'zi kattalaştiradi va joyiga qaytarmaydi (egasi, 12-dek). Faqat iOS'da — Android va kompyuter ko'rinişi özgarmaydi */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
