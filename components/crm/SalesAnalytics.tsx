@@ -6,10 +6,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Phone } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
 import { cn } from '@/lib/utils'
 import type { ManagerStat, SalesAnalyticsData } from '@/lib/crm/salesAnalytics'
+import { EmployeeCalls } from '@/components/crm/LeadCalls'
 
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr']
 const SHORT = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
@@ -40,6 +41,8 @@ export function SalesAnalytics() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // Xodim ustiga bosilgan: uning oxirgi qo'ng'iroqlari (Moi zvonki yozuvlari) jadval ostida ochiladi
+  const [who, setWho] = useState<{ id: string | null; name: string } | null>(null)
 
   const load = useCallback(async (m: string, quiet = false) => {
     if (!quiet) setLoading(true)
@@ -105,7 +108,13 @@ export function SalesAnalytics() {
           <Figures data={data} />
           <Funnel data={data} />
           <History data={data} />
-          <Managers data={data} className="lg:col-span-2" onSave={(employeeId, amount) => savePlan({ employeeId, amount })} />
+          <Managers data={data} className="lg:col-span-2" onSave={(employeeId, amount) => savePlan({ employeeId, amount })}
+            selected={who ? who.id ?? 'none' : null} onOpen={(r) => setWho((w) => ((w?.id ?? 'none') === (r.id ?? 'none') ? null : { id: r.id, name: r.name }))} />
+          {who && (
+            <div className="lg:col-span-2" id="xodim-qongiroqlari">
+              <EmployeeCalls key={who.id ?? 'none'} employeeId={who.id} name={who.name} onClose={() => setWho(null)} />
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -288,7 +297,10 @@ const PILL = {
   low: 'bg-rose-50 text-rose-700',
 } as const
 
-function Managers({ data, className, onSave }: { data: SalesAnalyticsData; className?: string; onSave: (id: string, amount: number) => Promise<boolean> }) {
+function Managers({ data, className, onSave, selected, onOpen }: {
+  data: SalesAnalyticsData; className?: string; onSave: (id: string, amount: number) => Promise<boolean>
+  selected: string | null; onOpen: (r: ManagerStat) => void
+}) {
   return (
     <Card title="Menejerlar reytingi" className={className}>
       {data.managers.length === 0 ? (
@@ -304,17 +316,17 @@ function Managers({ data, className, onSave }: { data: SalesAnalyticsData; class
               </tr>
             </thead>
             <tbody>
-              {data.managers.map((r) => <ManagerRow key={r.id ?? 'none'} r={r} onSave={onSave} />)}
+              {data.managers.map((r) => <ManagerRow key={r.id ?? 'none'} r={r} onSave={onSave} open={selected === (r.id ?? 'none')} onOpen={() => onOpen(r)} />)}
             </tbody>
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-400">Fakt va bitim — menejerga biriktirilgan lidlardan yozilgan buyurtmalar (bekor qilinganlarsiz). Rejani katakka yozing — darhol saqlanadi.</p>
+      <p className="mt-3 text-xs text-slate-400">Fakt va bitim — menejerga biriktirilgan lidlardan yozilgan buyurtmalar (bekor qilinganlarsiz). Rejani katakka yozing — darhol saqlanadi. Xodim ismini bossangiz — uning qöng‘iroqlari va yozuvlari oçiladi.</p>
     </Card>
   )
 }
 
-function ManagerRow({ r, onSave }: { r: ManagerStat; onSave: (id: string, amount: number) => Promise<boolean> }) {
+function ManagerRow({ r, onSave, open, onOpen }: { r: ManagerStat; onSave: (id: string, amount: number) => Promise<boolean>; open: boolean; onOpen: () => void }) {
   const shown = r.plan ? String(r.plan / 1e6).replace('.', ',') : ''
   const [val, setVal] = useState(shown)
   const [busy, setBusy] = useState(false)
@@ -330,8 +342,13 @@ function ManagerRow({ r, onSave }: { r: ManagerStat; onSave: (id: string, amount
   }
 
   return (
-    <tr className="border-t border-slate-100">
-      <th scope="row" className="py-2 pl-5 pr-3 text-left font-medium text-slate-900 whitespace-nowrap">{r.name}</th>
+    <tr className={cn('border-t border-slate-100', open && 'bg-slate-50')}>
+      <th scope="row" className="py-2 pl-5 pr-3 text-left font-medium text-slate-900 whitespace-nowrap">
+        <button type="button" onClick={onOpen} aria-expanded={open} aria-controls="xodim-qongiroqlari"
+          className="inline-flex items-center gap-1.5 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">
+          <Phone className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />{r.name}
+        </button>
+      </th>
       <td className="py-2 px-3 text-right">
         {r.id ? (
           <input value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}

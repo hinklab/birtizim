@@ -44,6 +44,8 @@ export type IntegrationConfig = IntegrationKeys & {
   moizvonki_domain?: string
   moizvonki_user?: string
   moizvonki_api_key?: string
+  /** Moi zvonki xodimi (email) → saytdagi xodim id'si (Sozlamalar → Moi zvonki → «Kim gaplashadi») */
+  moizvonki_users?: Record<string, string>
 }
 
 /** Kompaniyaning hozir ishlaydigan xizmatlari (o'z sozlamasi, bo'lmasa — standart kompaniyada eski Vercel o'zgaruvchilari) */

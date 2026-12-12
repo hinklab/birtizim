@@ -3,6 +3,7 @@ import { serviceClient, requestCompanyId } from '@/lib/storage/access'
 import { matchClient, normalizePhone } from '@/lib/crm/leads'
 import { presignPut } from '@/lib/storage/r2'
 import type { MzCall } from '@/lib/telephony/moizvonki'
+import { integrationConfig } from '@/lib/company/integrations'
 
 // Qo'ng'iroqlar (2026-12-12): Moi zvonki qo'ng'irog'i → `calls` jadvali (supabase/birtizim/09_calls.sql).
 // Yozuv Moi zvonki serverida 30 kun turadi — darhol Cloudflare R2'ga ko'chiriladi (calls/<kompaniya>/<oy>/<id>.<ext>).
@@ -58,18 +59,20 @@ export async function ingestMzCall(c: MzCall): Promise<IngestResult> {
   let id = (existing as { id: string } | null)?.id
   let created = false
   if (!id) {
-    const [leadId, clientId] = await Promise.all([findLead(phone), phone ? matchClient({ phone, telegram: null }) : Promise.resolve(null)])
+    const [leadId, clientId, cfg] = await Promise.all([findLead(phone), phone ? matchClient({ phone, telegram: null }) : Promise.resolve(null), integrationConfig(companyId)])
+    const user = c.user_account ? String(c.user_account).trim().toLowerCase() : ''
+    const employeeId = (user && cfg.moizvonki_users?.[user]) || null
     const { data, error } = await db.from('calls').insert({
       provider: 'moizvonki', ext_id: extId,
       direction: Number(c.direction) === 1 ? 'out' : 'in',
       phone: phone || (c.client_number ? String(c.client_number).slice(0, 40) : null),
       contact_name: c.client_name ? String(c.client_name).slice(0, 200) : null,
-      provider_user: c.user_account ? String(c.user_account).slice(0, 200) : null,
+      provider_user: user ? user.slice(0, 200) : null,
       started_at: startedAt, answered_at: iso(c.answer_time), ended_at: iso(c.end_time),
       duration: Math.max(0, Math.round(Number(c.duration) || 0)),
       answered: Number(c.answered) === 1,
       recording_status: c.recording ? 'pending' : 'none',
-      lead_id: leadId, client_id: clientId,
+      lead_id: leadId, client_id: clientId, employee_id: employeeId,
       raw: { ...c, recording: c.recording ? true : undefined },
     }).select('id').single()
     if (error) {

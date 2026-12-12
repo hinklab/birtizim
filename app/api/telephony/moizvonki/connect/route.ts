@@ -15,6 +15,18 @@ export const maxDuration = 60
 
 const IMPORT_BATCH = 15
 
+/** GET — «Kim gaplashadi» uchun: saqlangan moslik va saytdagi faol xodimlar */
+export async function GET() {
+  const actor = await getFileActor()
+  if (!actor || String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
+  const db = serviceClient()
+  const [cfg, staff] = await Promise.all([
+    db.from('crm_settings').select('value').eq('key', 'integrations').maybeSingle(),
+    db.from('employees').select('id, full_name').eq('is_active', true).order('full_name'),
+  ])
+  return NextResponse.json({ map: ((cfg.data as any)?.value?.moizvonki_users) || {}, staff: staff.data || [] })
+}
+
 export async function POST(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor || String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
@@ -24,6 +36,29 @@ export async function POST(req: NextRequest) {
   if (!cr) return bad('Moi zvonki manzili, email va API kaliti qöyilmagan')
 
   try {
+    //  { action: 'map', user: <Moi zvonki email>, employeeId: <id | null> } — kim gaplashadi; eski qo'ng'iroqlar ham shu xodimga o'tadi
+    if (body?.action === 'map') {
+      const user = String(body.user || '').trim().toLowerCase()
+      const emp = body.employeeId ? String(body.employeeId) : null
+      if (!user || user.length > 200) return bad('Xodim notöğri')
+      const db = serviceClient()
+      if (emp) {
+        const { data: e } = await db.from('employees').select('id').eq('id', emp).maybeSingle()
+        if (!e) return bad('Xodim topilmadi')
+      }
+      const { data } = await db.from('crm_settings').select('value').eq('key', 'integrations').maybeSingle()
+      const c = ((data as { value?: IntegrationConfig } | null)?.value) || {}
+      const map = { ...(c.moizvonki_users || {}) }
+      if (emp) map[user] = emp; else delete map[user]
+      c.moizvonki_users = map
+      const { error } = await db.from('crm_settings').upsert({ key: 'integrations', value: c, updated_at: new Date().toISOString(), updated_by: actor.employeeId })
+      if (error) return bad(error.message, 500)
+      const id = requestCompanyId()
+      if (id) forgetIntegrationConfig(id)
+      await db.from('calls').update({ employee_id: emp }).eq('provider_user', user)
+      return NextResponse.json({ ok: true, map })
+    }
+
     if (body?.action === 'connect') {
       const origin = req.nextUrl.origin
       if (!origin.startsWith('https://')) return bad('Ulaş faqat jonli saytda (https) işlaydi')

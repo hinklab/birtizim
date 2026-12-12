@@ -3,8 +3,9 @@
 // Moi zvonki ulanishini tekshirish (Sozlamalar → Tashqi ulanishlar). Faqat o'qiydi: kalit ishlayaptimi,
 // qo'ng'iroq xabarlari hozir qayerga ketyapti (eski CRM?), kabinetdagi xodimlar, oxirgi 30 kun qo'ng'iroqlari.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { SelectMenu } from '@/components/ui/select-menu'
 
 type Result = {
   hooks: { event: string; url: string }[]
@@ -22,6 +23,27 @@ export function MoizvonkiCheck() {
   const [res, setRes] = useState<Result | null>(null)
   const [act, setAct] = useState<'connect' | 'import' | null>(null)
   const [note, setNote] = useState('')
+  const [map, setMap] = useState<Record<string, string>>({})
+  const [staff, setStaff] = useState<{ id: string; full_name: string }[]>([])
+
+  useEffect(() => {
+    if (!res) return
+    fetch('/api/telephony/moizvonki/connect', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j) { setMap(j.map || {}); setStaff(j.staff || []) } }).catch(() => {})
+  }, [res])
+
+  async function saveMap(user: string, employeeId: string) {
+    setErr('')
+    const r = await fetch('/api/telephony/moizvonki/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'map', user, employeeId: employeeId || null }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) { setErr(j?.error || 'Saqlanmadi'); return }
+    setMap(j.map || {})
+  }
+
+  const mzUsers = res ? Array.from(new Set([
+    ...res.employees.map((e) => (e.email || '').trim().toLowerCase()).filter(Boolean),
+    ...res.calls.byUser.map((u) => u.user.trim().toLowerCase()).filter((u) => u.includes('@')),
+  ])) : []
 
   async function post(action: 'connect' | 'import') {
     setAct(action); setErr(''); setNote('')
@@ -102,6 +124,22 @@ export function MoizvonkiCheck() {
               <p className="mt-1 text-slate-500">{res.calls.byUser.map((u) => `${u.user}: ${u.count}`).join(' · ')}</p>
             )}
           </div>
+
+          {mzUsers.length > 0 && (
+            <div>
+              <p className="font-semibold text-slate-900">Kim gaplaşadi</p>
+              <p className="mt-0.5 text-slate-500">Moi zvonki’dagi har bir telefon qaysi xodimniki — qöng‘iroqlari Analitikada şu xodim ostida çiqadi.</p>
+              <ul className="mt-2 space-y-2">
+                {mzUsers.map((u) => (
+                  <li key={u} className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 truncate text-slate-700">{u}</span>
+                    <SelectMenu value={map[u] || ''} onChange={(v) => void saveMap(u, v)} ariaLabel={`${u} — xodim`} className="h-9 w-56"
+                      options={[{ value: '', label: '— tanlang —' }, ...staff.map((e) => ({ value: e.id, label: e.full_name }))]} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div>
             <p className="font-semibold text-slate-900">Kabinetdagi xodimlar</p>
