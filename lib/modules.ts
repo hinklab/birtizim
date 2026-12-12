@@ -14,6 +14,7 @@ import {
   Trophy,
   History,
   BarChart3,
+  LineChart,
   ClipboardList,
   MessagesSquare,
   ShieldCheck,
@@ -89,6 +90,8 @@ export const NAV_ITEMS: NavItem[] = [
   { module: 'crm', label: 'Vazifalar', href: '/leads/vazifalar', icon: ClipboardList, roles: ['admin', 'manager'] },
   // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
+  // Analitika — savdo paneli: oylik reja, bitimlar, voronka, menejerlar reytingi (faqat admin, 2026-12-12)
+  { module: 'crm', label: 'Analitika', href: '/leads/analitika', icon: LineChart, roles: ['admin'] },
   // Nazorat: muddat, eslatma va jarimalar; menejerga — "Mening natijam"
   { module: 'crm', label: 'Nazorat', href: '/leads/nazorat', icon: ShieldCheck, roles: ['admin', 'manager'] },
 
