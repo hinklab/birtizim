@@ -10,14 +10,25 @@ import { serviceClient, type FileActor } from '@/lib/storage/access'
 import { seesAllLeads } from '@/lib/crm/leads'
 import { crmWork, tashkentDateOf } from '@/lib/crm/obligations'
 
-export type CrmTeam = { supervisors: string[]; talk_min: number }
+/**
+ * KPI maqsadlari (SPEC 2-bo'lim): o1 — birinchi javob, daqiqa (kam bo'lgani yaxshi); o2 — SLA, %; o3 — bog'lanish, %;
+ * o4 — Lid → Jarayon, %; o5 — O'ylab → Jarayon, %; o6 — muddati o'tgan (0); o7 — kunlik faollik, ta
+ */
+export type KpiTargets = { o1: number; o2: number; o3: number; o4: number; o5: number; o6: number; o7: number }
+export const DEFAULT_KPI: KpiTargets = { o1: 15, o2: 90, o3: 70, o4: 15, o5: 30, o6: 0, o7: 40 }
+export type CrmTeam = { supervisors: string[]; talk_min: number; kpi: KpiTargets }
 export const DEFAULT_TALK_MIN = 90
 const UUID = /^[0-9a-f-]{36}$/i
 
 export function normalizeCrmTeam(v: any): CrmTeam {
   const sup = Array.isArray(v?.supervisors) ? v.supervisors.map(String).filter((x: string) => UUID.test(x)) : []
   const t = Math.floor(Number(v?.talk_min))
-  return { supervisors: Array.from(new Set(sup)).slice(0, 10) as string[], talk_min: Number.isFinite(t) && t >= 0 && t <= 600 ? t : DEFAULT_TALK_MIN }
+  const kpi = { ...DEFAULT_KPI }
+  for (const k of Object.keys(DEFAULT_KPI) as (keyof KpiTargets)[]) {
+    const n = Math.floor(Number(v?.kpi?.[k]))
+    if (Number.isFinite(n) && n >= 0 && n <= 1000 && v?.kpi?.[k] !== '' && v?.kpi?.[k] != null) kpi[k] = n
+  }
+  return { supervisors: Array.from(new Set(sup)).slice(0, 10) as string[], talk_min: Number.isFinite(t) && t >= 0 && t <= 600 ? t : DEFAULT_TALK_MIN, kpi }
 }
 
 export async function loadCrmTeam(): Promise<CrmTeam> {

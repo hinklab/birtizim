@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { seesAllLeads, leadEvent } from '@/lib/crm/leads'
+import { syncCompanyFeatures } from '@/lib/company/configServer'
+import { computeKpi, lostReasonsByMonth, type KpiPeriod } from '@/lib/crm/kpi'
+import { currentMonth, salesAnalytics } from '@/lib/crm/salesAnalytics'
 import { employeesOffOn, loadControlLeads } from '@/lib/crm/control'
 import { leadObligations, obligationState } from '@/lib/crm/obligations'
 import {
@@ -18,10 +21,32 @@ export const dynamic = 'force-dynamic'
 const OPEN = ['new', 'no_answer', 'thinking', 'in_progress']
 const WAIT_LIMIT_MIN = 15
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const actor = await getFileActor()
   const access = await supervisorAccess(actor)
   if (!actor || !access) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
+  // ?kpi=today|week|month — operator KPI'lari, bekor sabablari, oylik reja (og'irroq; panel 5 daqiqada bir so'raydi)
+  const kpi = req.nextUrl.searchParams.get('kpi')
+  if (kpi) {
+    if (!['today', 'week', 'month'].includes(kpi)) return NextResponse.json({ error: 'Davr notöğri' }, { status: 400 })
+    try {
+      await syncCompanyFeatures()
+      const team = await loadCrmTeam()
+      const [res, reasons, sales] = await Promise.all([computeKpi(kpi as KpiPeriod, team.kpi), lostReasonsByMonth(), salesAnalytics(currentMonth())])
+      // Oylik reja: hozirgi sur'at bilan oy oxiriga prognoz (ish kunlari bo'yicha)
+      const today = todayTashkent()
+      const passed = sales.workDays.filter((d) => d <= today).length
+      const plan = {
+        plan: sales.plan, fact: sales.fact, workDays: sales.workDays.length, passed,
+        forecast: passed ? Math.round((sales.fact / passed) * sales.workDays.length) : 0,
+        rows: sales.managers.filter((m) => m.kind !== 'none').map((m) => ({ id: m.id, name: m.name, members: m.members, plan: m.plan, fact: m.fact, test: m.kind === 'test' })),
+      }
+      return NextResponse.json({ ...res, targets: team.kpi, reasons, plan })
+    } catch (e: any) {
+      console.error('supervisor kpi:', e?.message || e)
+      return NextResponse.json({ error: e?.message || String(e) }, { status: 500 })
+    }
+  }
   const db = serviceClient()
   const now = Date.now()
   const today = todayTashkent()
@@ -142,7 +167,7 @@ export async function POST(req: NextRequest) {
 
   if (body?.action === 'save_team') {
     if (!seesAllLeads(actor)) return bad('Faqat admin', 403)
-    const value = normalizeCrmTeam({ supervisors: body.supervisors, talk_min: body.talk_min })
+    const value = normalizeCrmTeam({ supervisors: body.supervisors, talk_min: body.talk_min, kpi: body.kpi })
     const { error } = await db.from('crm_settings').upsert({ key: 'crm_team', value, updated_at: nowIso, updated_by: actor.employeeId })
     if (error) return bad(error.message, 500)
     return NextResponse.json({ ok: true, team: value })
