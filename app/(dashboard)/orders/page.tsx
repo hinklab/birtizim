@@ -1411,7 +1411,7 @@ const DraggableCard = memo(function DraggableCard({
                 Joyi oldindan belgilangan (3:2) — rasm yuklanganda karta sakramaydi */}
             {/* Rasm kartaning bir qismi: sudrash va bosish (kartaga kirish) uning ustida ham ishlaydi */}
             {bothPreviews ? (
-              <div className="mt-1.5 aspect-[3/2] grid grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] gap-1.5">
+              <div className="mt-1.5 aspect-[3/2] max-sm:aspect-[2/1] grid grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] gap-1.5">
                 {([[coverPreviewId!, 'Muqova', `${title} muqovasi`], [innerPreviewId!, '1-bet', `${title} — 1-bet`]] as const).map(([id, label, alt]) => (
                   <figure key={id} className="relative min-w-0 rounded-lg border border-slate-200 bg-slate-100 overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1421,7 +1421,7 @@ const DraggableCard = memo(function DraggableCard({
                 ))}
               </div>
             ) : previewId && (
-              <div className="mt-1.5 aspect-[3/2] rounded-lg border border-slate-200 bg-slate-100 overflow-hidden">
+              <div className="mt-1.5 aspect-[3/2] max-sm:aspect-[2/1] rounded-lg border border-slate-200 bg-slate-100 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {previewSrc(previewUrls, previewId) && <img
                   src={previewSrc(previewUrls, previewId)}
@@ -1997,7 +1997,7 @@ const DroppableColumn = memo(function DroppableColumn({
         title={`${column.title} — böş`}
         onContextMenu={onHeaderMenu ? (e) => onHeaderMenu(e, column.key) : undefined}
         className={cn(
-          'flex-none w-14 flex flex-col items-center gap-3 py-3',
+          'flex-none w-14 max-sm:w-11 flex flex-col items-center gap-3 py-3 snap-start',
           col.color,
           'kanban-glass-col rounded-2xl transition-[box-shadow,background-color] duration-200',
           !blocked && (isOver || stageHighlight) && 'ring-2 ring-blue-400 ring-offset-1'
@@ -2017,7 +2017,8 @@ const DroppableColumn = memo(function DroppableColumn({
       className={cn(
         // Kartalar kengroq — kitob nomi, texnik teglar va muddat qisilib qolmasin.
         // min-h-0: ustun taxta balandligidan oshmaydi — kartalar ustun ICHIDA aylanadi (HOLAT.md I1)
-        "flex-1 min-w-[288px] w-[288px] min-h-0 flex flex-col snap-start scroll-ml-3",
+        // Telefonda ustun ekran enida (yonidagisi biroz ko'rinadi) — surilganda ustunma-ustun to'xtaydi
+        "flex-1 min-w-[288px] w-[288px] max-sm:min-w-[calc(100vw-4.5rem)] max-sm:w-[calc(100vw-4.5rem)] min-h-0 flex flex-col snap-start scroll-ml-3",
         isSingleColumn && "max-w-md",
         col.color,
         "kanban-glass-col rounded-2xl p-3 pr-1.5 transition-[box-shadow,background-color] duration-200",
@@ -4174,7 +4175,7 @@ function OrdersPageContent() {
 
         {activeTab === 'orders' && (
           // Telefonda qidiruv alohida qatorda, to'liq enida (filtrlar yonida ~60 px qolib, yozganing ko'rinmasdi)
-          <div className="flex items-center gap-3 sm:gap-4 mb-1.5 max-sm:w-full max-sm:flex-wrap max-sm:gap-y-2">
+          <div className="flex items-center gap-2 sm:gap-4 mb-1.5 max-sm:w-full max-sm:flex-wrap max-sm:gap-y-2">
             {/* Taxta: asosiy yönaliş / UV pechat — admin va menejer (2026-12-07) */}
             {canSwitchLine && <>
             <div role="radiogroup" aria-label="Taxta" className="flex items-center gap-1">
@@ -4386,7 +4387,7 @@ function OrdersPageContent() {
                 <section
                   key={group.id}
                   aria-label={group.title}
-                  className="shrink-0 min-h-0 flex flex-col rounded-2xl border border-white/60 bg-white/25 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
+                  className="shrink-0 min-h-0 flex flex-col rounded-2xl border border-white/60 bg-white/25 p-2 max-sm:p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
                 >
                   {/* Admin: sarlavhada öng tugma — bölimni tahrirlaş (nom, joy, öçiriş) */}
                   <h2 className="px-1.5 pb-2 text-sm font-semibold text-gray-700 shrink-0"

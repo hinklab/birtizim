@@ -78,7 +78,7 @@ export function BoardFilterMenu({ value, onChange, enabled, managers, isAdmin, o
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog"
         className={cn(chip(count > 0), 'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', count === 0 && 'bg-transparent text-slate-500 hover:bg-slate-100')}>
         <Filter className="w-3.5 h-3.5" aria-hidden="true" />
-        Filtr{count > 0 && <span className="tabular-nums">· {count}</span>}
+        <span className="max-sm:sr-only">Filtr</span>{count > 0 && <span className="tabular-nums">· {count}</span>}
       </button>
       {tags.map((t) => (
         <span key={t.key} className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-md bg-slate-100 pl-2.5 pr-1 text-xs font-semibold text-slate-800">
