@@ -1606,8 +1606,9 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
         </span>
   )
   const contactRow = (
-          <div className="flex flex-wrap gap-2">
-            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-11 px-5 inline-flex items-center gap-2 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold"><Phone className="w-5 h-5" />Qönğiroq qiliş</a>}
+          // Telefonda uçala tugma bitta qatorda (egasi, 2026-12-12): teng ustunlar, kiçikroq bo'şliq, "Qönğiroq"
+          <div className="flex gap-1.5 sm:flex-wrap sm:gap-2 [&>*]:max-sm:flex-1 [&>*]:max-sm:min-w-0 [&>*]:max-sm:justify-center [&>*]:max-sm:px-1.5 [&>*]:max-sm:gap-1 [&>*]:max-sm:text-[13px]">
+            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-11 px-5 inline-flex items-center gap-2 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold"><Phone className="w-5 h-5" />Qönğiroq<span className="max-sm:hidden">&nbsp;qiliş</span></a>}
             {/* "Nusxalaş" örniga — Instagram (egasi, 2026-11-28). Username yöq bo'lsa — kulrang, Kontakt'da kiritiladi */}
             {a.ig
               ? <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-pink-700')}><InstagramLogo className="w-5 h-5" />Instagram</a>
