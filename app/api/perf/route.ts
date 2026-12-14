@@ -22,13 +22,16 @@ export async function POST(req: NextRequest) {
   const device = {
     cores: Number(d.cores) || null, memory: Number(d.memory) || null,
     net: clip(d.net, 20) || null, screen: clip(d.screen, 20) || null, ua: clip(d.ua, 160) || null,
+    rtt: Number.isFinite(Number(d.rtt)) && d.rtt !== null ? Math.round(Number(d.rtt)) : null,
+    downlink: Number.isFinite(Number(d.downlink)) && d.downlink !== null ? Number(d.downlink) : null,
   }
   const rows = list
     .filter((e) => KINDS.has(e?.kind) && Number.isFinite(Number(e?.ms)) && Number(e.ms) > 0)
     .map((e) => ({
       employee_id: actor.employeeId, kind: e.kind as string,
       page: clip(e.page, 120).split('?')[0] || '/', duration_ms: Math.min(600_000, Math.round(Number(e.ms))),
-      detail: e.detail ? clip(e.detail, 200).split('?')[0] : null, device,
+      // So'rov qatori (?…) olib taşlanadi, «· kutiş …» izohi qoladi
+      detail: e.detail ? clip(e.detail, 200).replace(/\?[^ ·]*/, '') : null, device,
     }))
   if (!rows.length) return NextResponse.json({ ok: true, saved: 0 })
   const { error } = await serviceClient().from('perf_events').insert(rows)

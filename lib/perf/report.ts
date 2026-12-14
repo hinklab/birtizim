@@ -33,9 +33,11 @@ export function startPerfReport(): () => void {
     queue.push({ ...e, page: location.pathname, ms: Math.round(e.ms) })
   }
   const device = () => {
-    const n = navigator as Navigator & { deviceMemory?: number; connection?: { effectiveType?: string } }
+    const n = navigator as Navigator & { deviceMemory?: number; connection?: { effectiveType?: string; rtt?: number; downlink?: number } }
     return {
       cores: n.hardwareConcurrency || null, memory: n.deviceMemory || null, net: n.connection?.effectiveType || null,
+      // Brauzer bahosi: serverga borib-keliş vaqti (ms) va tezlik (Mbit/s) — sekinlik internetdanmi, bilish uçun
+      rtt: n.connection?.rtt ?? null, downlink: n.connection?.downlink ?? null,
       screen: `${window.screen.width}x${window.screen.height}`, ua: navigator.userAgent,
     }
   }
@@ -62,9 +64,26 @@ export function startPerfReport(): () => void {
   }
   // Sahifa oçilişidagi birinçi soniyalar hisobga olinmaydi (kod yuklanayotganda uzun vazifa — odatiy hol)
   const started = performance.now()
-  watch('longtask', {}, (e) => { if (e.duration >= LONG_MS && e.startTime - started > 3000) push({ kind: 'longtask', page: '', ms: e.duration }) })
+  // Çop etiş oynasi (window.print) oçiq turgan vaqt «qotiş» emas — texnik kartada 8 s lik soxta yozuvlar şundan edi
+  let printFrom = -1, printTo = -1
+  const onBeforePrint = () => { printFrom = performance.now(); printTo = Infinity }
+  const onAfterPrint = () => { printTo = performance.now() }
+  window.addEventListener('beforeprint', onBeforePrint)
+  window.addEventListener('afterprint', onAfterPrint)
+  const duringPrint = (e: PerformanceEntry) => printFrom >= 0 && e.startTime <= printTo + 1000 && e.startTime + e.duration >= printFrom - 1000
+  watch('longtask', {}, (e) => {
+    if (e.duration >= LONG_MS && e.startTime - started > 3000 && !duringPrint(e)) push({ kind: 'longtask', page: '', ms: e.duration })
+  })
+  // Fayl sudraş hodisalari (dragover…) kiritilmaydi: sudraş paytida brauzer ekranni kam çizadi va ölçov buni «keç javob»
+  // deb sanaydi (14.12 da 34 ta soxta yozuv). Bir xil hodisa ketma-ket kelsa — 3 soniyada bitta yozuv (eng uzuni)
+  const lastInput = new Map<string, { at: number; ev: Ev }>()
   watch('event', { durationThreshold: INPUT_MS } as PerformanceObserverInit, (e) => {
-    if (e.duration >= INPUT_MS) push({ kind: 'input', page: '', ms: e.duration, detail: e.name })
+    if (e.duration < INPUT_MS || /^drag|^drop$/.test(e.name) || duringPrint(e)) return
+    const prev = lastInput.get(e.name)
+    if (prev && e.startTime - prev.at < 3000) { prev.ev.ms = Math.max(prev.ev.ms, Math.round(e.duration)); return }
+    const before = queue.length
+    push({ kind: 'input', page: '', ms: e.duration, detail: e.name })
+    if (queue.length > before) lastInput.set(e.name, { at: e.startTime, ev: queue[queue.length - 1] })
   })
   watch('resource', {}, (e) => {
     const r = e as PerformanceResourceTiming
@@ -73,7 +92,11 @@ export function startPerfReport(): () => void {
     try { const u = new URL(r.name); path = (u.origin === location.origin ? '' : u.host) + u.pathname } catch { path = r.name }
     // O'z hisobotimiz, fayl yuklaş (katta fayl uzoq ketadi — bu qotiş emas) va Realtime kiritilmaydi
     if (path.startsWith('/api/perf') || /\/api\/files|\/storage\/|r2\.cloudflarestorage|\/realtime\//.test(path)) return
-    push({ kind: 'request', page: '', ms: r.duration, detail: path })
+    // Server javobini kutiş (so'rov ketgandan birinçi baytgaça) va yuklab oliş — qaysi qismi sekin ekanini körsatadi.
+    // Boşqa domenlar (Supabase) uçun brauzer bu vaqtlarni bermaydi (0) — unda faqat umumiy vaqt yoziladi
+    const wait = r.responseStart > 0 && r.requestStart > 0 ? Math.round(r.responseStart - r.requestStart) : 0
+    const down = r.responseEnd > 0 && r.responseStart > 0 ? Math.round(r.responseEnd - r.responseStart) : 0
+    push({ kind: 'request', page: '', ms: r.duration, detail: wait ? `${path} · kutiş ${wait} ms, yuklaş ${down} ms` : path })
   })
 
   const timer = window.setInterval(() => flush(), FLUSH_MS)
@@ -84,6 +107,8 @@ export function startPerfReport(): () => void {
     window.clearInterval(timer)
     document.removeEventListener('visibilitychange', onHide)
     window.removeEventListener('pagehide', onHide)
+    window.removeEventListener('beforeprint', onBeforePrint)
+    window.removeEventListener('afterprint', onAfterPrint)
     observers.forEach((o) => o.disconnect())
     flush(true)
   }

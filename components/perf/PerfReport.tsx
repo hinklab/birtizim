@@ -13,7 +13,7 @@ type Row = { id: number; created_at: string; kind: string; page: string; duratio
 type Data = {
   ready: boolean; days?: number; total?: number
   byEmployee?: Group[]; byPage?: Group[]; byKind?: Group[]; recent?: Row[]
-  devices?: { who: string; device: { cores?: number | null; memory?: number | null; net?: string | null; screen?: string | null } }[]
+  devices?: { who: string; device: { cores?: number | null; memory?: number | null; net?: string | null; screen?: string | null; rtt?: number | null; downlink?: number | null } }[]
 }
 
 const KIND: Record<string, string> = { longtask: 'Sahifa qotdi', input: 'Bosişga keç javob', request: 'Sekin so‘rov' }
@@ -93,7 +93,7 @@ export function PerfReport() {
               {table('Turi bo‘yiça', data.byKind, 'Nima böldi')}
               {table('Xodim bo‘yiça', data.byEmployee, 'Xodim', (g) => {
                 const d = dev.get(g.name)
-                return d ? [d.cores ? `${d.cores} yadro` : '', d.memory ? `${d.memory} GB` : '', d.net || '', d.screen || ''].filter(Boolean).join(' · ') : ''
+                return d ? [d.cores ? `${d.cores} yadro` : '', d.memory ? `${d.memory} GB` : '', d.net ? `internet: ${d.net}` : '', d.rtt ? `javob ${d.rtt} ms` : '', d.downlink ? `${d.downlink} Mbit/s` : '', d.screen || ''].filter(Boolean).join(' · ') : ''
               })}
               {table('Sahifa bo‘yiça', data.byPage, 'Sahifa')}
               <div>
