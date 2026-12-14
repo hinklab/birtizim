@@ -2,6 +2,7 @@
 
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { DateInput } from '@/components/ui/date-input'
+import { isStaleData } from '@/lib/perf/freshness'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { m } from 'motion/react'
 import { Wallet, TrendingUp, TrendingDown, X, Loader2, Calendar as CalendarIcon, Coins, ChevronLeft, ChevronRight, Plus, Minus, HandCoins, Landmark, ShoppingBag, Pencil, Trash2, Lock, FileSpreadsheet, AlertCircle, CheckCircle2, Building, CreditCard, Banknote } from 'lucide-react'
@@ -201,7 +202,10 @@ function DayGroupedBody({ items, kind, renderRow, empty, showSums }: {
  * canSeeTotals — umumiy tushum va savdo (kunlik/oylik jami, Kunlik savdo, kalendar, xarajatlar tarkibi):
  * faqat admin (Asoschi ham admin) va hisobçi. Menejer kirim/chiqimni kiritadi va ro'yxatni ko'radi, jamlarni emas.
  */
-export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotals: boolean; role?: string }) {
+/** Server tayyorlab bergan boşlanğiç ma'lumot (page.tsx): sahifa oçilgaç brauzer bazaga 4 ta sörov yubormaydi (2026-12-14, tezlik 3-bosqiç) */
+export type FinanceInitial = { clients: any[]; orders: any[]; expenses: any[]; openings: any[]; generatedAt: number }
+
+export default function FinanceClient({ canSeeTotals, role = '', initial }: { canSeeTotals: boolean; role?: string; initial?: FinanceInitial }) {
   // Yopilgan oylar (finance_month_locks): yozuvlarni faqat admin özgartiradi — boşqalarga tahrir/öçiriş tugmalari körinmaydi
   const { locks: monthLocks, reload: reloadLocks } = useMonthLocks()
   const lockedSet = useMemo(() => new Set(monthLocks.map((l) => l.month)), [monthLocks])
@@ -292,9 +296,19 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
   const orderMoneyRef = useRef(createOrderMoneyFilter())
 
   useEffect(() => {
-    fetchTransactions()
-    fetchClients()
-    fetchOrdersDebt()
+    if (initial) {
+      // Server ma'lumoti darhol qöyiladi; u eskirgan bölsa (router keşidan oçilgan sahifa) — fonda yangilanadi
+      setClients(initial.clients as ClientOption[])
+      applyOrders(initial.orders, initial.openings)
+      applyTransactions(initial.expenses)
+      txLoadedRef.current = true
+      setLoading(false)
+      if (isStaleData(initial.generatedAt)) { fetchTransactions(); fetchClients(); fetchOrdersDebt() }
+    } else {
+      fetchTransactions()
+      fetchClients()
+      fetchOrdersDebt()
+    }
 
     // Realtime: ketma-ket kelgan o'zgarishlar bitta yuklashga yig'iladi (0.8 s kutib). Ayniqsa `orders` —
     // Kanbanda har sudrashda hodisa keladi, oldin har biri qarzni qayta so'rardi.
@@ -383,6 +397,24 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
     }
   }
 
+  /** Buyurtmalar va boşlanğiç qoldiqlardan qarzlarni hisoblab qöyadi (server ma'lumoti va qayta yuklaş uçun umumiy) */
+  function applyOrders(activeOrders: any[], openings: any[]) {
+    orderMoneyRef.current.seed(activeOrders)
+    setMoneyOrders(activeOrders.map((o) => ({ ...o, client: Array.isArray(o.client) ? o.client[0] ?? null : o.client ?? null })) as MoneyOrder[])
+    const debtOrders = activeOrders.filter((o) => o.remaining_paid === false)
+    const total = debtOrders.reduce((sum, o) => sum + (Number(o.remaining_amount) || 0), 0)
+    // Boshlang'ich qoldiqning to'lanmagan qismi ham mijozlar qarziga qo'shiladi
+    const ob = openings as { id: string; client_id: string; amount: number; as_of: string; note: string; remaining: number; client: MoneyOrder['client'] }[]
+    const obDebts: MoneyOrder[] = ob.filter((b) => b.remaining > 0).map((b) => ({
+      id: b.id, order_number: 'Qoldiq', telegram_card_no: null, order_name: b.note, quantity: null,
+      total_amount: b.amount, remaining_amount: b.remaining, remaining_paid: false,
+      created_at: `${b.as_of}T07:00:00Z`, client_id: b.client_id, client: b.client, order_items: null,
+    }))
+    setOpeningDebts(obDebts)
+    setOrdersDebt(total + obDebts.reduce((s, o) => s + (Number(o.remaining_amount) || 0), 0))
+    setDebtOrdersCount(debtOrders.length + obDebts.length)
+  }
+
   async function fetchOrdersDebt() {
     try {
       // Bitta so'rov: qarz (to'lanmaganlar) va buyurtmalar summasi (hammasi) shu ro'yxatdan hisoblanadi
@@ -398,26 +430,26 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
 
       if (error) throw error
       markLoad('orders', '')
-      if (activeOrders) {
-        orderMoneyRef.current.seed(activeOrders as any[])
-        setMoneyOrders((activeOrders as any[]).map((o) => ({ ...o, client: Array.isArray(o.client) ? o.client[0] ?? null : o.client ?? null })) as MoneyOrder[])
-        const debtOrders = activeOrders.filter((o) => o.remaining_paid === false)
-        const total = debtOrders.reduce((sum, o) => sum + (Number(o.remaining_amount) || 0), 0)
-        // Boshlang'ich qoldiqning to'lanmagan qismi ham mijozlar qarziga qo'shiladi
-        const ob = ((await openingsP)?.balances || []) as { id: string; client_id: string; amount: number; as_of: string; note: string; remaining: number; client: MoneyOrder['client'] }[]
-        const obDebts: MoneyOrder[] = ob.filter((b) => b.remaining > 0).map((b) => ({
-          id: b.id, order_number: 'Qoldiq', telegram_card_no: null, order_name: b.note, quantity: null,
-          total_amount: b.amount, remaining_amount: b.remaining, remaining_paid: false,
-          created_at: `${b.as_of}T07:00:00Z`, client_id: b.client_id, client: b.client, order_items: null,
-        }))
-        setOpeningDebts(obDebts)
-        setOrdersDebt(total + obDebts.reduce((s, o) => s + (Number(o.remaining_amount) || 0), 0))
-        setDebtOrdersCount(debtOrders.length + obDebts.length)
-      }
+      if (activeOrders) applyOrders(activeOrders as any[], ((await openingsP)?.balances || []) as any[])
     } catch (e) {
       console.warn('Orders debt fetch error:', e)
       markLoad('orders', 'Buyurtmalar va qarzlar')
     }
+  }
+
+  function applyTransactions(data: any[]) {
+    setTransactions(data.map(d => ({
+      id: d.id,
+      type: d.category === 'income' || d.category === 'income_cash' || d.amount > 0 ? 'income' : 'expense',
+      category: d.category,
+      payment_method: d.category === 'income_cash' || d.category === 'expense_cash' ? 'cash' : 'card',
+      amount: Math.abs(d.amount),
+      description: d.description || 'Amal',
+      date: d.date || '2026-10-01',
+      created_at: d.created_at || d.date,
+      client_id: d.client_id ?? null,
+      expense_category: d.expense_category ?? null
+    })))
   }
 
   // Spinner faqat birinchi yuklashda — keyingi yangilanishlarda jadval almashib miltillamaydi
@@ -431,20 +463,7 @@ export default function FinanceClient({ canSeeTotals, role = '' }: { canSeeTotal
         .order('created_at', { ascending: false })
       if (error) throw error
       markLoad('tx', '')
-      if (data) {
-        setTransactions(data.map(d => ({
-          id: d.id,
-          type: d.category === 'income' || d.category === 'income_cash' || d.amount > 0 ? 'income' : 'expense',
-          category: d.category,
-          payment_method: d.category === 'income_cash' || d.category === 'expense_cash' ? 'cash' : 'card',
-          amount: Math.abs(d.amount),
-          description: d.description || 'Amal',
-          date: d.date || '2026-10-01',
-          created_at: d.created_at || d.date,
-          client_id: d.client_id ?? null,
-          expense_category: d.expense_category ?? null
-        })))
-      }
+      if (data) applyTransactions(data)
     } catch (e) {
       console.warn('Finance fetch error:', e)
       markLoad('tx', 'Kirim va çiqimlar')
