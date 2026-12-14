@@ -72,6 +72,7 @@ export function CallList({ calls, withContact }: { calls: Call[]; withContact?: 
               ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-full" /></div>
               : c.recording_status === 'pending' ? <p className="mt-1 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
               : c.recording_status === 'failed' ? <p className="mt-1 text-xs text-amber-700">Yozuv köçmadi</p>
+              : c.recording_status === 'saved' ? <p className="mt-1 text-xs text-amber-700">Yozuv saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)</p>
               : c.answered ? <p className="mt-1 text-xs text-slate-400">Yozuv yöq</p> : null}
           </li>
         )
@@ -98,7 +99,8 @@ export function CallEntry({ call: c }: { call: Call }) {
       {c.audio
         ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-full" /></div>
         : c.recording_status === 'pending' ? <p className="mt-0.5 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
-        : c.recording_status === 'failed' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv köçmadi</p> : null}
+        : c.recording_status === 'failed' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv köçmadi</p>
+        : c.recording_status === 'saved' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)</p> : null}
       <p className="mt-0.5 text-xs text-slate-400 tabular-nums">{when(c.started_at)}{c.employee ? `, ${c.employee}` : ''}{c.line ? ` · ${c.line}` : ''}</p>
     </>
   )

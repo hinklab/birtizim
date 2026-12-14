@@ -205,6 +205,7 @@ export function CallsPage() {
                         {c.audio ? <VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-64" />
                           : c.recording_status === 'pending' ? <span className="text-xs text-slate-500">köçirilmoqda…</span>
                           : c.recording_status === 'failed' ? <span className="text-xs text-amber-700">köçmadi</span>
+                          : c.recording_status === 'saved' ? <span className="text-xs text-amber-700" title="Yozuv saqlangan, lekin bu serverda fayl omboriga (R2) ulanmagan — tinglab bölmaydi">saqlangan, oçilmadi</span>
                           : <span className="text-xs text-slate-400">yozuv yöq</span>}
                       </td>
                     </tr>
@@ -242,7 +243,7 @@ const CallMenu = forwardRef<HTMLDivElement, {
   const c = ctx.row
   const kind = `${c.direction === 'out' ? 'Çiquvçi' : 'Kiruvçi'}${c.answered ? '' : ', javobsiz'}`
   const phone = c.phone ? (/^\+998\d{9}$/.test(c.phone) ? formatPhone(c.phone) : c.phone) : '—'
-  const rec = c.audio ? 'saqlangan' : c.recording_status === 'pending' ? 'köçirilmoqda' : c.recording_status === 'failed' ? 'köçmadi' : 'yöq'
+  const rec = c.audio ? 'saqlangan' : c.recording_status === 'pending' ? 'köçirilmoqda' : c.recording_status === 'failed' ? 'köçmadi' : c.recording_status === 'saved' ? 'saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)' : 'yöq'
   const stage = c.lead_id ? (c.lead_stage ? LEAD_STAGE_LABELS[c.lead_stage as keyof typeof LEAD_STAGE_LABELS] || c.lead_stage : 'bor') : 'lidlarda yöq'
   const items: [string, string][] = [
     ['Turi', kind], ['Mijoz', c.client_name || '—'], ['Kim gaplaşdi', c.employee || 'biriktirilmagan'],
