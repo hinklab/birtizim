@@ -435,14 +435,14 @@ export default function ProfilePage() {
         <div className="space-y-5">
           {/* PIN kod — Sozlamalarga kira olmaydigan xodimlar (bosmaçi, işçi) ham shu yerda yoqadi */}
           <PinSettings />
-          {/* CRM xabarlari Telegram'ga (Nazorat sahifasidan ko'chdi, 2026-12-12) — CRM'ga kiradigan xodimlarga */}
-          {['admin', 'manager', 'uv', 'cc_supervisor'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
           <PerformancePanel />
         </div>
 
-        {/* 3-ustun: orqa fon — tanlangan zahoti saqlanadi */}
-        <div className="lg:col-span-2 min-[1700px]:col-span-1">
+        {/* 3-ustun: orqa fon — tanlangan zahoti saqlanadi; Telegram xabarlari */}
+        <div className="lg:col-span-2 min-[1700px]:col-span-1 space-y-5">
           <BackgroundPicker initialUrl={shellUser?.backgroundUrl || ''} />
+          {/* CRM xabarlari Telegram'ga (Nazorat sahifasidan ko'chdi, 2026-12-12) — CRM'ga kiradigan xodimlarga; o'ng ustunda (egasi, 14.12) */}
+          {['admin', 'manager', 'uv', 'cc_supervisor'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
         </div>
         </div>
       </div>
