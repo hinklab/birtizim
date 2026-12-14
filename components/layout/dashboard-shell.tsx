@@ -12,6 +12,7 @@ import { TabHotkeys } from '@/components/layout/TabHotkeys'
 import { SessionGuard } from '@/components/auth/SessionGuard'
 import { PinGate } from '@/components/auth/PinGate'
 import { PerfMonitor } from '@/components/perf/PerfMonitor'
+import { OfflineBanner } from '@/components/layout/OfflineBanner'
 import { NotificationToaster } from '@/components/notify/NotificationToaster'
 import { AppPush } from '@/components/push/AppPush'
 import type { ProfileUser } from '@/lib/auth/profileUser'
@@ -134,6 +135,8 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
       {user?.id !== 'demo' && <SessionGuard />}
       {/* Sekin kompyuterda xiralashtirish avtomatik o'chadi (Profil → Bu kompyuter) */}
       <PerfMonitor />
+      {/* Internet uzilganda hamma sahifada lenta */}
+      <OfflineBanner />
       {/* Bildirishnoma: buyurtma xodimning o'z ishiga kelganda (adminda yo'q) */}
       <NotificationToaster employeeId={user?.employeeId} role={user?.role} />
       <AppPush employeeId={user?.employeeId} />
