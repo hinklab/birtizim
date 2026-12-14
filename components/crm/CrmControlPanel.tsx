@@ -91,7 +91,9 @@ export function CrmControlPanel() {
       last = top
       if (same < 2 && ++tries < 24) return
       clearInterval(iv)
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      // Bölim ekran tepasiga yaqin keladi: kompyuterda 40 px, telefonda yuqori panel (64 px) ostida
+      const gap = window.matchMedia('(min-width: 1024px)').matches ? 40 : 76
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - gap), behavior: 'smooth' })
       flashT = setTimeout(() => {
         el.classList.remove('flash-3'); void el.offsetWidth; el.classList.add('flash-3')
         flashT = setTimeout(() => el.classList.remove('flash-3'), 2600)
@@ -150,7 +152,7 @@ export function CrmControlPanel() {
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Ish vaqti */}
-      <section id="ish-vaqti" className={cn(BLOCK, 'scroll-mt-20')}>
+      <section id="ish-vaqti" className={cn(BLOCK, 'scroll-mt-20 lg:scroll-mt-10')}>
         <div className={HEAD}>
           <div>
             <h2 className="text-base font-semibold text-slate-900">Ish vaqti</h2>
@@ -182,7 +184,7 @@ export function CrmControlPanel() {
       </section>
 
       {/* Jarima */}
-      <section id="jarima" className={cn(BLOCK, 'scroll-mt-20')}>
+      <section id="jarima" className={cn(BLOCK, 'scroll-mt-20 lg:scroll-mt-10')}>
         <div className={HEAD}>
           <div>
             <h2 className="text-base font-semibold text-slate-900">Jarima</h2>
