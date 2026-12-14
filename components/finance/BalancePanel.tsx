@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, CreditCard, Banknote, DollarSign, Loader2, Pencil, X } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
+import { MonthInput } from '@/components/ui/month-input'
 import { cn } from '@/lib/utils'
 
 type Sums = { card: number; cash: number }
@@ -177,7 +178,7 @@ export function BalancePanel({ refreshKey }: { refreshKey: number }) {
             <div className="space-y-4">
               <div>
                 <label htmlFor="bal-month" className={LABEL}>Oy</label>
-                <input id="bal-month" type="month" className={INPUT} value={edit.month} onChange={(e) => setEdit({ ...edit, month: e.target.value })} required />
+                <MonthInput id="bal-month" className={INPUT} value={edit.month} onChange={(v) => setEdit({ ...edit, month: v })} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

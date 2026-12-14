@@ -4,6 +4,7 @@
 // Ball = Tayyorlash + 1 nusxa balli × nusxa soni; "Bajarildi"da hisoblanadi, buyurtma "Tayyor"ga o'tganda tasdiqlanadi.
 
 import { SelectMenu } from '@/components/ui/select-menu'
+import { MonthInput } from '@/components/ui/month-input'
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Loader2, Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -231,8 +232,8 @@ export function KpiPanel() {
             <h2 className="text-base font-semibold text-slate-900">Xodimlar natijasi</h2>
             <p className="text-xs text-slate-500 mt-0.5">Ball «Bajarildi» bilan darhol beriladi; buyurtma Tayyor bölganda — har bir işlaganga +{fmt(bonus)} bonus.</p>
           </div>
-          <input aria-label="Oy" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-500" />
+          <MonthInput aria-label="Oy" value={month} onChange={(v) => v && setMonth(v)}
+            className="h-9 w-40 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 hover:border-slate-300" />
         </div>
         {summary.length === 0 ? (
           <p className="px-6 py-8 text-sm text-slate-500 text-center">Bu oyda hali ball yozilmagan.</p>
