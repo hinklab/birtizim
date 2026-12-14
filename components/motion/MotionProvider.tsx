@@ -7,7 +7,7 @@
 
 import { LazyMotion, MotionConfig } from 'motion/react'
 
-const loadFeatures = () => import('motion/react').then((mod) => mod.domMax)
+const loadFeatures = () => import('./features').then((mod) => mod.default)
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
   return (
