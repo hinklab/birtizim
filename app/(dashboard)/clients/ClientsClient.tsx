@@ -34,6 +34,7 @@ import { VipPaymentModal } from '@/components/clients/VipPaymentModal'
 import { ClientSalesHistory } from '@/components/clients/ClientSalesHistory'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { isStaleData } from '@/lib/perf/freshness'
+import { useChatSignal } from '@/lib/crm/chatLive'
 import { formatCurrency, formatDate, formatDayShort } from '@/lib/utils/format'
 
 type ClientFinance = { orders: number; ordersSum: number; debt: number; paid: number; spent: number; credit: number; lastActivity: string | null; openingSum?: number }
@@ -1041,11 +1042,14 @@ function ClientChatPanel({ clientId }: { clientId: string }) {
     ch.subscribe()
     let lastPoll = Date.now()
     const poll = () => { lastPoll = Date.now(); void load() }
-    const i = setInterval(() => { if (document.visibilityState === 'visible') poll() }, 30_000)
+    // Zaxira so'rov — 2 daqiqada bir (avval 30 s): Telegram/Instagram xabari signali darhol keladi (useChatSignal, 2026-12-14)
+    const i = setInterval(() => { if (document.visibilityState === 'visible') poll() }, 120_000)
     const onVis = () => { if (document.visibilityState === 'visible' && Date.now() - lastPoll > 30_000) poll() }
     document.addEventListener('visibilitychange', onVis)
     return () => { if (t) clearTimeout(t); clearInterval(i); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch) }
   }, [clientId, load, leadKey])
+
+  useChatSignal(() => void load())
 
   const tgHandle = data?.telegram?.username || data?.telegram_handle || null
   const channels: ChannelSpec[] = []

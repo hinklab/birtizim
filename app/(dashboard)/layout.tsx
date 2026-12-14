@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { DashboardShell } from '@/components/layout/dashboard-shell'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth/currentUser'
-import { serviceClient } from '@/lib/storage/access'
+import { requestCompanyId, serviceClient } from '@/lib/storage/access'
 import { getCompanyConfig } from '@/lib/company/configServer'
 import { companyServices } from '@/lib/company/integrations'
 
@@ -61,6 +61,7 @@ export default async function DashboardLayout({
     employeeId: employeeId,
     position: positionName || undefined,
     pinEnabled,
+    companyId: requestCompanyId(),
     printPrinters: printPrinters?.length ? printPrinters : ['riso', 'epson'], // /api/user/prefs bilan bir xil standart
   }
 

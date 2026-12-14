@@ -1,3 +1,4 @@
+import { signalChats } from '@/lib/crm/chatSignal'
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import { companyServices } from '@/lib/company/integrations'
@@ -78,6 +79,7 @@ export async function recordMessages(c: McContact, msgs: ChatMessage[]) {
     const { error } = await db.rpc('append_mc_message', { p_contact: c.id, p_ig: c.ig_username, p_name: c.name, p_msg: m })
     if (error) { console.error('append_mc_message:', error.message); return }
   }
+  await signalChats()
   const { data: contact } = await db.from('manychat_contacts').select('lead_id, messages').eq('contact_id', c.id).maybeSingle()
   const transcript = ((contact?.messages as ChatMessage[]) || [])
   const leadId = contact?.lead_id as string | null

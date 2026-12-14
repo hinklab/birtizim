@@ -5,12 +5,13 @@
 // (harakati lid oynasidagi suhbat bilan bir xil): suhbatlar qatori → suhbat ichida yozişma (Instagram, Telegram), qöng‘iroq.
 // Kimga: admin, menejer (faqat o'ziga biriktirilganlar), call center rahbari (hammasi, kim yozişayotgani bilan).
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { MessagesSquare } from 'lucide-react'
 import { CHAT_OPEN_EVENT, SAVE_KEY } from '@/lib/crm/chatDock'
 import { createClient } from '@/lib/supabase/client'
+import { useChatSignal } from '@/lib/crm/chatLive'
 
 // Panel kodi (Yozişmalar, lidlar, chat — yuzlab KB) faqat kerak bölganda yuklanadi: tugma ustiga kelinganda
 // oldindan, bosilganda — oçiladi. Avval bu kod har sahifa bilan birga yuklanardi (2026-12-14, tezlik 1-bosqiç)
@@ -36,6 +37,9 @@ export function CrmChatDock() {
       if (r.ok) setWaiting((await r.json()).waiting ?? 0)
     } catch { /* son körinmaydi */ }
   }, [])
+  // Telegram/Instagram xabari signali (lidsiz suhbatlar ham) — son darhol yangilanadi
+  const kickRef = useRef<(() => void) | null>(null)
+  useChatSignal(() => kickRef.current?.())
   useEffect(() => {
     void load()
     // Son qaçon yangilanadi (2026-12-14, tezlik 1-bosqiç — avval har 30 soniyada so'ralardi, kun bo'yi har oçiq oynada):
@@ -56,7 +60,9 @@ export function CrmChatDock() {
     window.addEventListener('focus', onBack)
     document.addEventListener('visibilitychange', onBack)
     window.addEventListener('pf-notify', kick)
+    kickRef.current = kick
     return () => {
+      kickRef.current = null
       window.clearInterval(i)
       if (timer) window.clearTimeout(timer)
       void supabase.removeChannel(ch)

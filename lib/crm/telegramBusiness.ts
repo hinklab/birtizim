@@ -1,3 +1,4 @@
+import { signalChats } from '@/lib/crm/chatSignal'
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
 import { botCall, clientBotToken } from '@/lib/clientBot/telegram'
@@ -128,6 +129,7 @@ export async function handleBusinessMessage(m: any) {
 
   const { error } = await db.rpc('append_tg_message', { p_chat: chatId, p_username: username, p_name: name, p_bc: conn.id, p_msg: msg })
   if (error) console.error('append_tg_message:', error.message)
+  else await signalChats() // kutiladi: serverless funksiya javobdan keyin töxtab qolişi mumkin
 
   // Lid: avval bog'langan chat, so'ng lidning Telegram username'i bo'yicha
   // Kompaniya Telegram akkaunti — zavod lidlari (UV lidlari alohida, 2026-12-07)
@@ -189,6 +191,7 @@ export async function sendBusinessToChat(chatId: number | null, bcId: string | n
   }
   const { error } = await serviceClient().rpc('append_tg_message', { p_chat: chatId, p_username: null, p_name: null, p_bc: conn.id, p_msg: msg })
   if (error) console.error('append_tg_message:', error.message)
+  else await signalChats() // kutiladi: serverless funksiya javobdan keyin töxtab qolişi mumkin
   return { error: null, msg }
 }
 
@@ -226,6 +229,7 @@ export async function sendBusinessMediaToChat(
   }
   const { error } = await serviceClient().rpc('append_tg_message', { p_chat: chatId, p_username: null, p_name: null, p_bc: conn.id, p_msg: msg })
   if (error) console.error('append_tg_message:', error.message)
+  else await signalChats() // kutiladi: serverless funksiya javobdan keyin töxtab qolişi mumkin
   return { error: null, msg }
 }
 

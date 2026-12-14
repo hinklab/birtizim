@@ -12,6 +12,7 @@ import { TelegramLogo } from '@/components/crm/BrandIcons'
 import { Modal } from '@/components/ui/modal'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { ago } from '@/components/crm/LeadsBoard'
+import { useChatSignal } from '@/lib/crm/chatLive'
 import { cn } from '@/lib/utils'
 
 export type TgItem = {
@@ -38,9 +39,11 @@ export function useTgChats(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     void load()
-    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30_000)
+    // Zaxira so'rov — 2 daqiqada bir (avval 30 s): yangi xabar signali darhol keladi (useChatSignal, 2026-12-14)
+    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 120_000)
     return () => window.clearInterval(i)
   }, [enabled, load])
+  useChatSignal(() => { if (enabled) void load() })
   return { items, managers, err, load }
 }
 
@@ -113,9 +116,11 @@ export function TgChatView({ item, canManage, managers = [], onBack, onChanged, 
   }, [item.chat_id])
   useEffect(() => {
     void load()
-    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 15_000)
+    // Zaxira so'rov — daqiqada bir (avval 15 s): yangi xabar signali darhol keladi (useChatSignal, 2026-12-14)
+    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60_000)
     return () => window.clearInterval(i)
   }, [load])
+  useChatSignal(() => void load())
 
   const cur = chat || item
   async function assign(managerId: string) {
