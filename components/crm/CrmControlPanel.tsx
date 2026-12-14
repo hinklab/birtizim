@@ -74,6 +74,31 @@ export function CrmControlPanel() {
     }
   }, [])
   useEffect(() => { void load() }, [load])
+  // «Qoidalar» havolasi (Analitika, Nazorat): /settings?tab=crm#jarima — bölimga olib boriladi va u 3 marta yonib-öçadi (2026-12-14)
+  const loaded = Boolean(p)
+  useEffect(() => {
+    if (!loaded) return
+    const id = window.location.hash.slice(1)
+    if (!id || !document.getElementById(id)) return
+    // Yuqoridagi bölimlar (bosqiçlar, shakllar) keyinroq yuklanib sahifani suradi — bölim joyi tinçiguniça kutiladi
+    let last = -1, same = 0, tries = 0
+    let flashT: ReturnType<typeof setTimeout> | undefined
+    const iv = setInterval(() => {
+      const el = document.getElementById(id)
+      if (!el) { clearInterval(iv); return }
+      const top = Math.round(el.getBoundingClientRect().top + window.scrollY)
+      same = top === last ? same + 1 : 0
+      last = top
+      if (same < 2 && ++tries < 24) return
+      clearInterval(iv)
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      flashT = setTimeout(() => {
+        el.classList.remove('flash-3'); void el.offsetWidth; el.classList.add('flash-3')
+        flashT = setTimeout(() => el.classList.remove('flash-3'), 2600)
+      }, 600)
+    }, 250)
+    return () => { clearInterval(iv); if (flashT) clearTimeout(flashT) }
+  }, [loaded])
 
   const edit = (patch: Partial<Penalties>) => { setP((x) => (x ? { ...x, ...patch } : x)); setDirty(true); setSaved(false) }
   async function post(body: Record<string, unknown>) {
@@ -125,7 +150,7 @@ export function CrmControlPanel() {
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Ish vaqti */}
-      <section className={BLOCK}>
+      <section id="ish-vaqti" className={cn(BLOCK, 'scroll-mt-20')}>
         <div className={HEAD}>
           <div>
             <h2 className="text-base font-semibold text-slate-900">Ish vaqti</h2>
@@ -157,7 +182,7 @@ export function CrmControlPanel() {
       </section>
 
       {/* Jarima */}
-      <section className={BLOCK}>
+      <section id="jarima" className={cn(BLOCK, 'scroll-mt-20')}>
         <div className={HEAD}>
           <div>
             <h2 className="text-base font-semibold text-slate-900">Jarima</h2>

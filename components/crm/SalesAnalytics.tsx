@@ -454,7 +454,7 @@ function ControlStats({ rows, current, penaltiesOn, canEdit, className }: { rows
   ]
   return (
     <Card title="Nazorat" className={className}
-      action={canEdit && <Link href="/settings?tab=crm" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"><Settings className="w-3.5 h-3.5" aria-hidden="true" />Qoidalar</Link>}>
+      action={canEdit && <Link href="/settings?tab=crm#jarima" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"><Settings className="w-3.5 h-3.5" aria-hidden="true" />Qoidalar</Link>}>
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
         {items.map((i) => (
           <div key={i.label} className="border-l-2 border-slate-200 pl-3">

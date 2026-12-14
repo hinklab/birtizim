@@ -814,3 +814,12 @@ html.dark input:is([type="checkbox"], [type="radio"]):not(.tech-card *) { accent
     font-size: 16px !important;
   }
 }
+
+/* Havola bilan kelingan bölim 3 marta yonib-öçadi (Analitika → «Qoidalar» → Sozlamalar, 2026-12-14).
+   outline — çunki panellarning foni va soyasi !important bilan qotirilgan (animatsiya ularni özgartira olmaydi) */
+@keyframes flash-3 {
+  0%, 100% { outline-color: rgba(245, 158, 11, 0); }
+  50% { outline-color: rgba(245, 158, 11, 1); }
+}
+.flash-3 { outline: 4px solid rgba(245, 158, 11, 0); outline-offset: 3px; animation: flash-3 0.8s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .flash-3 { animation: none; outline-color: rgba(245, 158, 11, 1); } }

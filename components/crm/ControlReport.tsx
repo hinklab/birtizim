@@ -101,7 +101,7 @@ export function ControlReport() {
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           </button>
           {all && (
-            <Link href="/settings?tab=crm" className="h-10 px-3.5 max-sm:w-10 max-sm:px-0 justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5" title="Qoidalar">
+            <Link href="/settings?tab=crm#jarima" className="h-10 px-3.5 max-sm:w-10 max-sm:px-0 justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5" title="Qoidalar">
               <Settings className="w-4 h-4" aria-hidden="true" /><span className="max-sm:sr-only">Qoidalar</span>
             </Link>
           )}
