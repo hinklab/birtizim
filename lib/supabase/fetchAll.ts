@@ -8,6 +8,10 @@
 // orasida qator takrorlanishi yoki tushib qolishi mumkin.
 
 const PAGE = 1000
+/** Bir vaqtda so'raladigan sahifalar soni. 2026-12-14: sahifalar ketma-ket o'qilardi — dekabrda 1 751 ta ish yozuvi
+ *  bor, reyting har safar bazaga ikki marta navbatma-navbat borardi. Endi sahifalar juft-juft bir vaqtda olinadi:
+ *  2 000 qatorgaça — bitta aylaniş. 1 000 dan kam bölsa bitta ortiqça (boş) so'rov ketadi — u arzon. */
+const PARALLEL = 2
 
 export async function fetchAllRows<T = any>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
@@ -15,12 +19,18 @@ export async function fetchAllRows<T = any>(
   maxRows = 50_000,
 ): Promise<T[]> {
   const out: T[] = []
-  for (let from = 0; from < maxRows; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1)
-    if (error) throw new Error(error.message)
-    const rows = data || []
-    out.push(...rows)
-    if (rows.length < PAGE) break
+  for (let from = 0; from < maxRows; from += PAGE * PARALLEL) {
+    const starts = Array.from({ length: PARALLEL }, (_, i) => from + i * PAGE).filter((a) => a < maxRows)
+    const pages = await Promise.all(starts.map((a) => page(a, a + PAGE - 1)))
+    let done = false
+    for (const { data, error } of pages) {
+      if (error) throw new Error(error.message)
+      const rows = data || []
+      // To'liq bölmagan sahifadan keyingilar boş böladi (tartib barqaror) — ular qöşilmaydi
+      if (!done) out.push(...rows)
+      if (rows.length < PAGE) done = true
+    }
+    if (done) break
   }
   return out
 }
