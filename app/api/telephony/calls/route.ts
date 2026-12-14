@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * GET ?employee=<id|none> — xodimning oxirgi 50 qo'ng'iroqi (Analitika, faqat admin).
  */
 // line — kompaniya raqami (qaysi telefondan gaplashilgan), team — umumiy raqam bo'lsa jamoa qatori (lib/telephony/lines.ts)
-const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team, client:clients(first_name, last_name, company_name)'
+const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team, client_id, client:clients(first_name, last_name, company_name, total_orders)'
 
 /** Yozuv havolasi. R2 sozlanmagan joyda (lokal kompyuter) — null: röyxat baribir çiqadi, faqat tinglab bölmaydi */
 function audioUrl(key: string, startedAt: string): string | null {
@@ -34,6 +34,7 @@ function shape({ recording_key, ...c }: any, teams?: Map<string, string>) {
     line: c.line ? formatLine(c.line) : null,
     // Mijoz ismi: bazadagi mijoz, bo'lmasa telefon kontaktidagi nom; faqat raqam bo'lsa — bo'sh
     client_name: (c.client && (c.client.company_name || [c.client.first_name, c.client.last_name].filter(Boolean).join(' ').trim())) || c.contact_name || null,
+    client_orders: c.client?.total_orders ?? null,
     client: undefined,
     audio: c.recording_status === 'saved' && recording_key ? audioUrl(recording_key, c.started_at) : null,
   }
@@ -80,6 +81,31 @@ async function handle(req: NextRequest) {
     const { data, error } = await q.order('started_at', { ascending: false }).limit(101)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     const rows = (data || []) as any[]
+    // Mijoz (egasi, 2026-12-14): qöng'iroqqa mijoz boğlanmagan bölsa — raqami bo'yiça bazadagi mijoz topiladi.
+    // Mijoz bölsa qator binafşa, lid rangi undan keyin
+    try {
+      const need = Array.from(new Set(rows.filter((c) => !c.client_id && c.phone).map((c) => String(c.phone).replace(/\D/g, '').slice(-9)).filter((d) => d.length === 9)))
+      const pat = (d: string) => `%${d.slice(0, 2)}%${d.slice(2, 5)}%${d.slice(5, 7)}%${d.slice(7)}`
+      const found: any[] = []
+      for (let i = 0; i < need.length; i += 25) {
+        const part = need.slice(i, i + 25)
+        const or = part.flatMap((d) => [`phone_primary.ilike.${pat(d)}`, `phone_secondary.ilike.${pat(d)}`]).join(',')
+        const { data } = await db.from('clients').select('id, first_name, last_name, company_name, total_orders, phone_primary, phone_secondary').or(or).limit(200)
+        found.push(...((data || []) as any[]))
+      }
+      const byDigits = new Map<string, any>()
+      for (const cl of found) for (const ph of [cl.phone_primary, cl.phone_secondary]) {
+        const d = String(ph || '').replace(/\D/g, '').slice(-9)
+        if (d.length === 9 && !byDigits.has(d)) byDigits.set(d, cl)
+      }
+      for (const c of rows) {
+        if (c.client_id || !c.phone) continue
+        const cl = byDigits.get(String(c.phone).replace(/\D/g, '').slice(-9))
+        if (cl) { c.client_id = cl.id; c.client = cl }
+      }
+    } catch (e: any) {
+      console.error('calls client match:', e?.message || e)
+    }
     // Qator rangi (egasi, 2026-12-12): lid bosqiçi — lidga boğlangan yoki şu raqamdagi lid (eng yangisi).
     // Lid yöq — notanish raqam (to'q sariq), jarayon/buyurtma — yaşil, bekor — qizil
     try {

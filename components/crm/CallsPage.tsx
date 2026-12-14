@@ -17,11 +17,13 @@ import { VoiceNote } from '@/components/crm/VoiceNote'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { LEAD_STAGE_LABELS } from '@/lib/crm/stages'
 
-type Row = Call & { lead_id?: string | null; lead_stage?: string | null }
+type Row = Call & { lead_id?: string | null; lead_stage?: string | null; client_id?: string | null; client_orders?: number | null }
 
-/** Qator foni — mijoz holati (egasi, 2026-12-12): lidda yöq raqam — to'q sariq, jarayon/buyurtma — yaşil, bekor — qizil */
+/** Qator foni — mijoz holati (egasi, 2026-12-12): lidda yöq raqam — to'q sariq, jarayon/buyurtma — yaşil, bekor — qizil.
+ *  Bazadagi mijoz (2026-12-14) — binafşa, lid rangidan oldin */
 function rowTone(c: Row): { cls: string; label: string } | null {
   if (!c.phone) return null
+  if (c.client_id) return { cls: 'bg-violet-50/80', label: 'Bazadagi mijoz' }
   if (!c.lead_id) return { cls: 'bg-orange-50/80', label: 'Lidlarda yöq raqam' }
   if (c.lead_stage === 'in_progress' || c.lead_stage === 'won') return { cls: 'bg-emerald-50/80', label: 'Lid muvaffaqiyatli' }
   if (c.lead_stage === 'lost') return { cls: 'bg-rose-50/80', label: 'Lid bekor bölgan' }
@@ -196,7 +198,14 @@ export function CallsPage() {
                           ? <Link href={`/leads?lead=${c.lead_id}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">{phone}</Link>
                           : <span className="font-semibold text-slate-900">{phone}</span>}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">{c.client_name || ''}</td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        {c.client_id ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Link href={`/clients?client=${c.client_id}`} className="underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">{c.client_name || 'Mijoz'}</Link>
+                            <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-2xs font-semibold text-violet-800">Mijoz</span>
+                          </span>
+                        ) : c.client_name || ''}
+                      </td>
                       <td className="py-2.5 px-3 font-medium text-slate-800">{c.employee || <span className="font-normal text-amber-700">biriktirilmagan</span>}</td>
                       <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-500">{c.line || '—'}</td>
                       <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-500">{when(c.started_at)}</td>
@@ -223,7 +232,8 @@ export function CallsPage() {
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500" aria-label="Qator ranglari">
-        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-orange-100 ring-1 ring-orange-200" />lidlarda yöq raqam</span>
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-violet-100 ring-1 ring-violet-200" />bazadagi mijoz</span>
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-orange-100 ring-1 ring-orange-200" />notanish raqam (na mijoz, na lid)</span>
         <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-emerald-100 ring-1 ring-emerald-200" />jarayonda yoki buyurtma berdi</span>
         <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-rose-100 ring-1 ring-rose-200" />bekor bölgan</span>
         <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-white ring-1 ring-slate-200" />yangi, öylayapti va boşqa bosqiçlar</span>
@@ -250,6 +260,7 @@ const CallMenu = forwardRef<HTMLDivElement, {
     ['Qaysi raqamdan', c.line || '—'], ['Vaqt', when(c.started_at)], ['Davomiyligi', c.answered ? dur(c.duration) : '—'],
     ['Yozuv', rec], ['Lid', stage],
   ]
+  if (c.client_id) items.splice(1, 1, ['Mijoz', `${c.client_name || 'bazada'}${c.client_orders ? `, ${c.client_orders} ta buyurtma` : ''}`])
   return (
     <div ref={ref} role="menu" aria-label={`${phone} — qöng‘iroq`} onContextMenu={(e) => e.preventDefault()}
       style={{ position: 'fixed', left: ctx.x, top: ctx.y, maxHeight: 'calc(100dvh - 16px)' }}
@@ -261,6 +272,9 @@ const CallMenu = forwardRef<HTMLDivElement, {
         </dl>
       </div>
       <div className="py-1">
+        {c.client_id && (
+          <Link role="menuitem" href={`/clients?client=${c.client_id}`} className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Mijozni oçiş</Link>
+        )}
         {c.lead_id && (
           <Link role="menuitem" href={`/leads?lead=${c.lead_id}`} className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Lidni oçiş</Link>
         )}

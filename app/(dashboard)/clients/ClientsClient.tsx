@@ -2029,6 +2029,19 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
     setSelectedClient(client)
     setIsDetailModalOpen(true)
   }
+  // ?client=<id> (Qöng'iroqlar sahifasidan, 2026-12-14): mijozlar yuklangaç şu mijoz kartasi oçiladi, havola tozalanadi
+  const urlClientDone = useRef(false)
+  useEffect(() => {
+    if (urlClientDone.current || !clients.length) return
+    const id = new URLSearchParams(window.location.search).get('client')
+    if (!id) { urlClientDone.current = true; return }
+    const found = clients.find((c) => c.id === id)
+    urlClientDone.current = true
+    if (found) openClientDetail(found)
+    const u = new URL(window.location.href); u.searchParams.delete('client')
+    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clients])
 
   // Holat filtrlari — tagi chizilgan tablar (Xodimlar sahifasi uslubida)
   const statusTabs: { key: typeof statusFilter; label: string; count: number; dot?: string }[] = useMemo(() => [
