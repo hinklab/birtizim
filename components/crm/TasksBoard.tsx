@@ -124,7 +124,7 @@ export function TasksBoard() {
   }, [tasks, showDone, now])
 
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-8 py-6 sm:py-8">
+    <div className="p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/leads" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors">

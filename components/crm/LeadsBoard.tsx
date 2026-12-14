@@ -1047,6 +1047,14 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
       window.removeEventListener('resize', offResize)
     }
   }, [ctx])
+  // Menyu çizilgaç haqiqiy balandligi ölçanadi: ekran pastidan çiqsa yuqoriga suriladi (izohlar uzun bölsa ham)
+  useLayoutEffect(() => {
+    const el = ctxRef.current
+    if (!ctx || !el) return
+    const h = el.offsetHeight
+    const y = Math.max(8, Math.min(ctx.y, window.innerHeight - h - 8))
+    if (y !== ctx.y) setCtx({ x: ctx.x, y })
+  }, [ctx])
   const openCtx = (e: React.MouseEvent) => {
     e.preventDefault()
     setMenu(null)
@@ -1183,8 +1191,8 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         )}
       </div>
       {ctx && createPortal(
-        <div ref={ctxRef} role="menu" aria-label={`${leadTitle(l)} — amallar`} style={{ position: 'fixed', left: ctx.x, top: ctx.y }}
-          className="z-[60] w-72 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-sm"
+        <div ref={ctxRef} role="menu" aria-label={`${leadTitle(l)} — amallar`} style={{ position: 'fixed', left: ctx.x, top: ctx.y, maxHeight: 'calc(100dvh - 16px)' }}
+          className="z-[60] w-72 rounded-xl border border-slate-200 bg-white shadow-xl overflow-y-auto overscroll-contain text-sm"
           onContextMenu={(e) => e.preventDefault()}>
           {/* Ma'lumot */}
           <div className="px-3.5 py-3 border-b border-slate-100 bg-slate-50/70 space-y-1">
