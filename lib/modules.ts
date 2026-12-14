@@ -21,6 +21,8 @@ import {
   ShieldCheck,
   Warehouse,
   Megaphone,
+  GraduationCap,
+  Clock,
 } from 'lucide-react'
 
 export type ModuleId = 'mes' | 'crm' | 'pos' | 'wms' | 'hr' | 'marketing'
@@ -110,6 +112,10 @@ export const NAV_ITEMS: NavItem[] = [
   // ── HR ──
   // Xodimlar va braklar — admin, menejer, sotuvchi (API ham shunday tekshiradi)
   { module: 'hr', label: 'Xodimlar', href: '/employees', icon: UserCog, roles: ['admin', 'manager', 'sales'], hotkey: 'X' },
+  // Darsliklar — video darslar va test (2026-12-14): hamma xodimga (har kim o'z lavozimiga biriktirilganini ko'radi), admin yuklaydi
+  { module: 'hr', label: 'Darsliklar', href: '/darslik', icon: GraduationCap },
+  // Onlayn vaqt — xodim saytda qancha faol bo'lgani (2026-12-14): hozircha faqat admin (Asoschi ham admin)
+  { module: 'hr', label: 'Onlayn vaqt', href: '/onlayn', icon: Clock, roles: ['admin'] },
 
   // ── Hali bo'sh bo'limlar ──
   { module: 'wms', label: 'Ombor', href: '/wms', icon: Warehouse, roles: ['admin', 'manager'] },
@@ -161,6 +167,8 @@ const PATH_MODULES: Array<[string, ModuleId]> = [
   ['/clients', 'crm'],
   ['/finance', 'pos'],
   ['/employees', 'hr'],
+  ['/darslik', 'hr'],
+  ['/onlayn', 'hr'],
   ['/wms', 'wms'],
   ['/marketing', 'marketing'],
 ]
@@ -180,7 +188,8 @@ export function moduleOfPath(pathname: string): ModuleId | null {
 export function blockedRedirect(pathname: string, role: string, cfg: CompanyConfig): string | null {
   const mod = moduleOfPath(pathname)
   // Call center rahbari — faqat CRM (va o'z profili): boshqa bo'lim yoki Sozlamalar manzili ochilsa, o'z paneliga qaytadi
-  if (role === 'cc_supervisor' && ((mod && mod !== 'crm') || pathname === '/settings' || pathname.startsWith('/settings/'))) return '/leads/rahbar'
+  // Darsliklar — hammaga (call center rahbari ham o'z darsligini ko'radi)
+  if (role === 'cc_supervisor' && pathname !== '/darslik' && ((mod && mod !== 'crm') || pathname === '/settings' || pathname.startsWith('/settings/'))) return '/leads/rahbar'
   if (!mod) return null
   if (!isModuleOn(cfg, mod)) return '/'
   // Manzilga eng aniq mos keladigan band (/leads/hisobot — "Hisobot", "Lidlar" emas)
