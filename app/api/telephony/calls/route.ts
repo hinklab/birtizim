@@ -142,3 +142,23 @@ async function handle(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ calls: ((data || []) as any[]).map((c) => shape(c, teams)) })
 }
+
+/**
+ * Qo'ng'iroqni o'chirish (egasi, 2026-12-14): faqat admin, Qo'ng'iroqlar sahifasida o'ng tugma menyusidan. DELETE ?id=<uuid>
+ * Faqat bazadagi qator o'chadi — yozuv fayli R2'da qoladi (birtizim R2'dan fayl o'chirmaydi)
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const actor = await getFileActor()
+    if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin öçira oladi' }, { status: 403 })
+    const id = req.nextUrl.searchParams.get('id') || ''
+    if (!UUID_RE.test(id)) return NextResponse.json({ error: 'qöng‘iroq notöğri' }, { status: 400 })
+    const { data, error } = await serviceClient().from('calls').delete().eq('id', id).select('id')
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!data?.length) return NextResponse.json({ error: 'Qöng‘iroq topilmadi' }, { status: 404 })
+    return NextResponse.json({ ok: true })
+  } catch (e: any) {
+    return NextResponse.json({ error: `Öçirilmadi: ${e?.message || e}` }, { status: 500 })
+  }
+}

@@ -4,15 +4,18 @@
 // Har qatorda: kim gaplashgan (xodim yoki jamoa — umumiy raqam), kompaniyaning qaysi raqamidan, kim bilan, qachon,
 // qancha va yozuvni tinglash. Filtrlar: kim, raqam, faqat yozuvi borlar, mijoz raqami yoki ismi.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { Loader2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search } from 'lucide-react'
+import { Loader2, Trash2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
 import { SelectMenu } from '@/components/ui/select-menu'
 import type { Call } from '@/components/crm/LeadCalls'
 import { formatPhone } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 import { VoiceNote } from '@/components/crm/VoiceNote'
+import { useDashboardUser } from '@/components/layout/dashboard-shell'
+import { LEAD_STAGE_LABELS } from '@/lib/crm/stages'
 
 type Row = Call & { lead_id?: string | null; lead_stage?: string | null }
 
@@ -72,6 +75,48 @@ export function CallsPage() {
   useEffect(() => { void load() }, [load])
 
   const filtered = Boolean(who || line || rec || q)
+
+  // Admin: qator ustida sichqonçaning öng tugmasi — tafsilotlar va öçiriş (egasi, 2026-12-14)
+  const isAdmin = String(useDashboardUser()?.role || '').toLowerCase() === 'admin'
+  const [ctx, setCtx] = useState<{ row: Row; x: number; y: number; confirm?: boolean; busy?: boolean; err?: string } | null>(null)
+  const ctxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!ctx) return
+    const inside = (e: Event) => Boolean(ctxRef.current?.contains(e.target as Node))
+    const close = (e: Event) => { if (!inside(e)) setCtx(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setCtx(null) }
+    const off = () => setCtx(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', off)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', off)
+    }
+  }, [ctx])
+  // Menyu ekrandan çiqmasin: çizilgaç ölçanib, kerak bölsa çapga/yuqoriga suriladi
+  useLayoutEffect(() => {
+    const el = ctxRef.current
+    if (!ctx || !el) return
+    const x = Math.max(8, Math.min(ctx.x, window.innerWidth - el.offsetWidth - 8))
+    const y = Math.max(8, Math.min(ctx.y, window.innerHeight - el.offsetHeight - 8))
+    if (x !== ctx.x || y !== ctx.y) setCtx({ ...ctx, x, y })
+  }, [ctx])
+  const removeCall = async (row: Row) => {
+    setCtx((c) => (c ? { ...c, busy: true, err: '' } : c))
+    try {
+      const r = await fetch(`/api/telephony/calls?id=${row.id}`, { method: 'DELETE' })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
+      setRows((prev) => (prev ? prev.filter((x) => x.id !== row.id) : prev))
+      setCtx(null)
+    } catch (e: any) {
+      setCtx((c) => (c ? { ...c, busy: false, err: e?.message || 'Öçirilmadi' } : c))
+    }
+  }
 
   return (
     <div className="px-4 sm:px-6 py-5">
@@ -140,7 +185,8 @@ export function CallsPage() {
                   const phone = c.phone ? (/^\+998\d{9}$/.test(c.phone) ? formatPhone(c.phone) : c.phone) : '—'
                   const tone = rowTone(c)
                   return (
-                    <tr key={c.id} title={tone?.label} className={cn('border-t border-slate-100 align-middle', tone?.cls)}>
+                    <tr key={c.id} title={tone?.label} className={cn('border-t border-slate-100 align-middle', tone?.cls, ctx?.row.id === c.id && 'outline outline-2 -outline-offset-2 outline-slate-400')}
+                      onContextMenu={isAdmin ? (e) => { e.preventDefault(); setCtx({ row: c, x: e.clientX, y: e.clientY }) } : undefined}>
                       {/* Turi — faqat ikonka (yashil — gaplaşildi, qizil — javobsiz); nomi sichqoncha ostida va ekran o'quvçiga */}
                       <td className="py-2.5 pl-5 pr-2" title={kind}>
                         <Icon className={cn('w-4 h-4', c.answered ? 'text-emerald-600' : 'text-rose-600')} aria-label={kind} />
@@ -181,7 +227,62 @@ export function CallsPage() {
         <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-rose-100 ring-1 ring-rose-200" />bekor bölgan</span>
         <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-white ring-1 ring-slate-200" />yangi, öylayapti va boşqa bosqiçlar</span>
       </div>
-      <p className="mt-2 text-xs text-slate-400">Yozuvlar Moi zvonki'dan saytga köçiriladi va şu yerda saqlanadi. Umumiy raqamdan gaplaşilgan qöng‘iroq jamoaga yoziladi. Mijoz raqami bosilsa — lid kartasi oçiladi. Ikonka: yaşil — gaplaşildi, qizil — javobsiz; ustiga sichqonçani olib borsangiz kiruvçi yoki çiquvçi ekani yoziladi.</p>
+      {ctx && createPortal(<CallMenu ref={ctxRef} ctx={ctx} onConfirm={() => setCtx({ ...ctx, confirm: true, err: '' })}
+        onCancel={() => setCtx({ ...ctx, confirm: false, err: '' })} onDelete={() => void removeCall(ctx.row)} />, document.body)}
+      <p className="mt-2 text-xs text-slate-400">Yozuvlar Moi zvonki'dan saytga köçiriladi va şu yerda saqlanadi. Umumiy raqamdan gaplaşilgan qöng‘iroq jamoaga yoziladi. Mijoz raqami bosilsa — lid kartasi oçiladi. Ikonka: yaşil — gaplaşildi, qizil — javobsiz; ustiga sichqonçani olib borsangiz kiruvçi yoki çiquvçi ekani yoziladi.{isAdmin && ' Qator ustida sichqonçaning öng tugmasi — tafsilotlar va öçiriş.'}</p>
     </div>
   )
 }
+
+/** Admin menyusi: qöng'iroq tafsilotlari va öçiriş (ikki bosqiçli: «Öçiriş…» → «Ha, öçirilsin») */
+const CallMenu = forwardRef<HTMLDivElement, {
+  ctx: { row: Row; x: number; y: number; confirm?: boolean; busy?: boolean; err?: string }
+  onConfirm: () => void; onCancel: () => void; onDelete: () => void
+}>(function CallMenu({ ctx, onConfirm, onCancel, onDelete }, ref) {
+  const c = ctx.row
+  const kind = `${c.direction === 'out' ? 'Çiquvçi' : 'Kiruvçi'}${c.answered ? '' : ', javobsiz'}`
+  const phone = c.phone ? (/^\+998\d{9}$/.test(c.phone) ? formatPhone(c.phone) : c.phone) : '—'
+  const rec = c.audio ? 'saqlangan' : c.recording_status === 'pending' ? 'köçirilmoqda' : c.recording_status === 'failed' ? 'köçmadi' : 'yöq'
+  const stage = c.lead_id ? (c.lead_stage ? LEAD_STAGE_LABELS[c.lead_stage as keyof typeof LEAD_STAGE_LABELS] || c.lead_stage : 'bor') : 'lidlarda yöq'
+  const items: [string, string][] = [
+    ['Turi', kind], ['Mijoz', c.client_name || '—'], ['Kim gaplaşdi', c.employee || 'biriktirilmagan'],
+    ['Qaysi raqamdan', c.line || '—'], ['Vaqt', when(c.started_at)], ['Davomiyligi', c.answered ? dur(c.duration) : '—'],
+    ['Yozuv', rec], ['Lid', stage],
+  ]
+  return (
+    <div ref={ref} role="menu" aria-label={`${phone} — qöng‘iroq`} onContextMenu={(e) => e.preventDefault()}
+      style={{ position: 'fixed', left: ctx.x, top: ctx.y, maxHeight: 'calc(100dvh - 16px)' }}
+      className="z-[60] w-72 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white text-sm shadow-xl">
+      <div className="border-b border-slate-100 bg-slate-50/70 px-3.5 py-3">
+        <p className="font-semibold tabular-nums text-slate-900">{phone}</p>
+        <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+          {items.map(([k, v]) => (<Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="min-w-0 break-words text-slate-800">{v}</dd></Fragment>))}
+        </dl>
+      </div>
+      <div className="py-1">
+        {c.lead_id && (
+          <Link role="menuitem" href={`/leads?lead=${c.lead_id}`} className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Lidni oçiş</Link>
+        )}
+        {!ctx.confirm ? (
+          <button role="menuitem" type="button" onClick={onConfirm}
+            className="flex w-full items-center gap-2 border-t border-slate-100 px-3.5 py-2 text-left font-medium text-rose-600 hover:bg-rose-50">
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Qöng‘iroqni öçiriş…
+          </button>
+        ) : (
+          <div className="border-t border-slate-100 px-3.5 py-2.5">
+            <p className="text-xs text-slate-600">Qöng‘iroq röyxatdan öçiriladi. Buni qaytarib bölmaydi.</p>
+            {ctx.err && <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">{ctx.err}</p>}
+            <div className="mt-2 flex gap-2">
+              <button type="button" disabled={ctx.busy} onClick={onDelete}
+                className="h-9 flex-1 rounded-lg bg-rose-600 px-3 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                {ctx.busy ? 'Öçirilmoqda…' : 'Ha, öçirilsin'}
+              </button>
+              <button type="button" disabled={ctx.busy} onClick={onCancel}
+                className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">Yöq</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+})
