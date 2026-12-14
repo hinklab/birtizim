@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { getCrmWork } from '@/lib/crm/workConfig'
+import { supervisorAccess } from '@/lib/crm/team'
 
 export const dynamic = 'force-dynamic'
 
-// Onlayn vaqt hisoboti (hozircha faqat admin — egasi, 14.12; call center rahbari va boshqalar — ruxsatdan keyin).
+// Onlayn vaqt hisoboti: admin va call center rahbari (faqat operatorlari) — egasi, 14.12.
 // GET ?date=YYYY-MM-DD            — kun: har xodim uchun vaqt chizig'i (faol / harakatsiz / boshqa oynada) va jamlar
 // GET ?date=YYYY-MM-DD&days=7     — hafta (date — birinchi kun): har kun bo'yicha jamlar
 // Bir nechta varaq — birlashtiriladi (bir paytda eng yaxshi holat olinadi, vaqt ikki marta sanalmaydi).
@@ -44,7 +45,9 @@ const sumIn = (segs: Seg[], s: State, from: number, to: number) =>
 export async function GET(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if ((actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin uçun' }, { status: 403 })
+  // Admin — hamma xodim; call center rahbari — faqat operatorlar (menejer va call center, Rahbar paneli bilan bir xil), o'zisiz
+  const access = await supervisorAccess(actor)
+  if (!access) return NextResponse.json({ error: 'Faqat admin va call center rahbari uçun' }, { status: 403 })
 
   const sp = req.nextUrl.searchParams
   const today = ymdOf(Date.now())
@@ -86,7 +89,7 @@ export async function GET(req: NextRequest) {
 
   const now = Date.now()
   const people = ((emps.data || []) as any[])
-    .filter((e) => e.role !== 'admin')
+    .filter((e) => e.role !== 'admin' && (access.admin || (['manager', 'callcenter'].includes(e.role) && e.id !== actor.employeeId)))
     .map((e) => {
       const segs = merge(byEmp.get(e.id) || [], from, Math.min(to, Math.max(from, now)))
       const perDay = windows.map((w) => {
