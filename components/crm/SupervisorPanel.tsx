@@ -20,6 +20,7 @@ import { ago, leadName, leadTitle, type Lead } from '@/components/crm/LeadsBoard
 import { applyStageConfig, stageLabelOfLead } from '@/lib/crm/stages'
 import { hm } from '@/components/crm/TalkTime'
 import { downloadCsv, toCsv } from '@/lib/csv'
+import { useLiveReload } from '@/lib/hooks/useLiveReload'
 import { cn } from '@/lib/utils'
 import { formatPhone } from '@/lib/utils/format'
 
@@ -101,11 +102,9 @@ export function SupervisorPanel() {
       setKpi(j)
     } catch (e: any) { setActErr(e.message) } finally { setKpiBusy(false) }
   }, [])
-  useEffect(() => {
-    void load()
-    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30_000)
-    return () => window.clearInterval(i)
-  }, [load])
+  useEffect(() => { void load() }, [load])
+  // Lidlarda özgariş bölganda (Realtime) — darhol; zaxira — har 90 soniyada (avval har 30 soniyada, 2026-12-14)
+  useLiveReload(load, { tables: ['leads'], fallbackMs: 90_000, minGapMs: 4000, channel: 'crm_supervisor' })
   useEffect(() => {
     void loadKpi(period)
     const i = window.setInterval(() => { if (document.visibilityState === 'visible') void loadKpi(period) }, 5 * 60_000)

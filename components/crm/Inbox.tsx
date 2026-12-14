@@ -19,6 +19,7 @@ import { LeadChat, ago, leadName, leadTitle, type Lead } from '@/components/crm/
 import { LoadError } from '@/components/ui/load-error'
 import { applyStageConfig, stageLabelOfLead } from '@/lib/crm/stages'
 import { cn } from '@/lib/utils'
+import { useLiveReload } from '@/lib/hooks/useLiveReload'
 import { SAVE_KEY, CHAT_OPEN_EVENT } from '@/lib/crm/chatDock'
 
 type Msg = { text: string; at: string; from?: 'client' | 'bot' | 'manager'; channel?: 'telegram' | 'instagram' }
@@ -95,11 +96,9 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
     }
   }, [])
   useEffect(() => { void load() }, [load])
-  // Yangi xabarlar: har 20 soniyada (faqat sahifa körinib turganda)
-  useEffect(() => {
-    const i = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 20_000)
-    return () => clearInterval(i)
-  }, [load])
+  // Yangi xabarlar: lidlarda özgariş bölganda (Realtime) — darhol; zaxira — har 90 soniyada. Avval har 20 soniyada
+  // butun röyxat so'ralardi (2026-12-14, tezlik 5-bosqiç)
+  useLiveReload(load, { tables: ['leads'], fallbackMs: 90_000, channel: dock ? 'crm_inbox_dock' : 'crm_inbox' })
 
   // Suhbat — kamida bitta xabari bor lid; eng yangi xabar tepada
   // Panelda menejer faqat o'ziga biriktirilgan suhbatlarni ko'radi (biriktirilmaganlari — admin va rahbarda)
