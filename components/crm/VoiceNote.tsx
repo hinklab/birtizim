@@ -33,7 +33,9 @@ async function loadPeaks(src: string): Promise<number[] | null> {
   const hit = peaksCache.get(src)
   if (hit) return hit
   try {
-    const buf = await fetch(src).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    // no-store: <audio> şu faylni CORS'siz yuklab brauzer keşiga qöygan bölsa, keşdagi javob fetch'ga berilmaydi
+    // (CORS sarlavhasi yöq) va to'lqin çiqmay qolardi — ba'zi qöng'iroqlarda tekis çiziq sababi şu edi (2026-12-14)
+    const buf = await fetch(src, { cache: 'no-store' }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
     const Ctx = window.AudioContext || (window as any).webkitAudioContext
     const ctx: AudioContext = new Ctx()
     const audio = await ctx.decodeAudioData(buf)
@@ -58,6 +60,14 @@ async function loadPeaks(src: string): Promise<number[] | null> {
   }
 }
 
+/** To'lqinlar navbati: bir vaqtda bitta fayl yuklanadi (röyxatda 100 ta yozuv bölsa ham sahifa oğirlaşmaydi) */
+let queue: Promise<unknown> = Promise.resolve()
+function queuePeaks(src: string): Promise<number[] | null> {
+  const job = queue.then(() => loadPeaks(src))
+  queue = job.catch(() => null)
+  return job
+}
+
 const fmt = (t: number) => {
   if (!Number.isFinite(t) || t < 0) t = 0
   const s = Math.floor(t)
@@ -71,14 +81,31 @@ let nowPlaying: HTMLAudioElement | null = null
  * `tone`: 'tg' — chatdagi Telegram uslubi (ko'k); 'ink' — sayt rangi (qo'ng'iroq yozuvlari, 2026-12-12).
  * `className` — o'lcham (standart 300 px).
  */
-export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', className, lazy = false }: {
+export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', className, lazy = false, peaks: given, onPeaks }: {
   src: string; duration?: number | null; ours?: boolean; tone?: 'tg' | 'ink'; className?: string
-  /** Röyxatda (Qöng'iroqlar, lid tarixi): fayl ▶ bosilgunça yuklanmaydi — 100 ta qator 100 ta faylni tortmasin (2026-12-14) */
+  /** Röyxatda (Qöng'iroqlar, lid tarixi): to'lqin faqat qator ekranda körinsa va navbat bilan hisoblanadi, ovoz fayli
+   *  ▶ bosilgunça pleyerga yuklanmaydi — 100 ta qator 100 ta faylni birdan tortmasin (2026-12-14) */
   lazy?: boolean
+  /** Bazada saqlangan tayyor to'lqin (bölsa fayl umuman yuklanmaydi) va yangi hisoblangan to'lqinni saqlaş */
+  peaks?: number[] | null
+  onPeaks?: (peaks: number[]) => void
 }) {
   const audioRef = useRef<HTMLAudioElement>(null)
-  const [peaks, setPeaks] = useState<number[] | null>(() => peaksCache.get(src) ?? null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const ready = Array.isArray(given) && given.length === BARS ? given : null
+  const [peaks, setPeaks] = useState<number[] | null>(() => ready ?? peaksCache.get(src) ?? null)
   const [wanted, setWanted] = useState(!lazy)
+  const onPeaksRef = useRef(onPeaks)
+  onPeaksRef.current = onPeaks
+  // Röyxatda: qator ekranga kirganda to'lqin navbatga qöyiladi
+  useEffect(() => {
+    if (!lazy || wanted || peaks) return
+    const el = boxRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') { setWanted(true); return }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setWanted(true); io.disconnect() } }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [lazy, wanted, peaks])
   const [playing, setPlaying] = useState(false)
   const [loading, setLoading] = useState(false)
   const [time, setTime] = useState(0)
@@ -89,11 +116,14 @@ export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', clas
     let alive = true
     if (!peaks) {
       const saved = storedPeaks(src)
-      if (saved) { peaksCache.set(src, saved); setPeaks(saved) }
-      else if (wanted) loadPeaks(src).then((p) => { if (alive) setPeaks(p ?? Array(BARS).fill(0.3)) })
+      if (saved) { peaksCache.set(src, saved); setPeaks(saved); onPeaksRef.current?.(saved) }
+      else if (wanted) (lazy ? queuePeaks(src) : loadPeaks(src)).then((p) => {
+        if (p) onPeaksRef.current?.(p)
+        if (alive) setPeaks(p ?? Array(BARS).fill(0.3))
+      })
     }
     return () => { alive = false }
-  }, [src, peaks, wanted])
+  }, [src, peaks, wanted, lazy])
 
   const toggle = async () => {
     const a = audioRef.current
@@ -125,7 +155,7 @@ export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', clas
     : { btn: 'bg-sky-500 text-white', on: 'bg-sky-500', off: 'bg-slate-300', meta: 'text-slate-500', speed: 'text-slate-600 hover:bg-slate-100' }
 
   return (
-    <div className={cn('flex items-center gap-3 w-[300px] max-w-full py-0.5', className)}>
+    <div ref={boxRef} className={cn('flex items-center gap-3 w-[300px] max-w-full py-0.5', className)}>
       <audio ref={audioRef} src={src} preload={lazy ? 'none' : 'metadata'}
         onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setTotal(d) }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}

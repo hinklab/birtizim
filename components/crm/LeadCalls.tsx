@@ -14,6 +14,8 @@ import { VoiceNote } from '@/components/crm/VoiceNote'
 export type Call = {
   id: string; direction: 'in' | 'out'; phone: string | null; contact_name: string | null; started_at: string; duration: number; answered: boolean
   recording_status: 'none' | 'pending' | 'saved' | 'failed'; audio: string | null
+  /** Bazada saqlangan ovoz to'lqini (44 ta ustun, 0…1) — bölsa fayl to'lqin uçun yuklanmaydi */
+  peaks?: number[] | null
   /** Kim gaplashdi: xodim, jamoa qatori (umumiy raqam) yoki Moi zvonki hisobi */
   employee: string | null
   /** Kompaniyaning qaysi raqamidan gaplashilgan */
@@ -21,6 +23,15 @@ export type Call = {
   /** Mijoz ismi (bazadagi mijoz yoki telefon kontakti); faqat raqam bo'lsa — null */
   client_name?: string | null
   lead_id?: string | null
+}
+
+/** Hisoblangan to'lqinni bazaga yozadi (har qöng'iroq uçun bir marta; xato bölsa — jim, keyingi safar yana urinadi) */
+const sentPeaks = new Set<string>()
+export function saveCallPeaks(id: string, peaks: number[]) {
+  if (sentPeaks.has(id)) return
+  sentPeaks.add(id)
+  void fetch('/api/telephony/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, peaks }) })
+    .then((r) => { if (!r.ok) sentPeaks.delete(id) }).catch(() => sentPeaks.delete(id))
 }
 
 const dur = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -69,7 +80,7 @@ export function CallList({ calls, withContact }: { calls: Call[]; withContact?: 
               </p>
             )}
             {c.audio
-              ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy className="w-full" /></div>
+              ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy peaks={c.peaks} onPeaks={c.peaks ? undefined : (p) => saveCallPeaks(c.id, p)} className="w-full" /></div>
               : c.recording_status === 'pending' ? <p className="mt-1 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
               : c.recording_status === 'failed' ? <p className="mt-1 text-xs text-amber-700">Yozuv köçmadi</p>
               : c.recording_status === 'saved' ? <p className="mt-1 text-xs text-amber-700">Yozuv saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)</p>
@@ -97,7 +108,7 @@ export function CallEntry({ call: c }: { call: Call }) {
         <span className="text-slate-600">{c.direction === 'out' ? 'çiquvçi' : 'kiruvçi'}{c.answered ? `, ${dur(c.duration)}` : ', javobsiz'}</span>
       </p>
       {c.audio
-        ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy className="w-full" /></div>
+        ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy peaks={c.peaks} onPeaks={c.peaks ? undefined : (p) => saveCallPeaks(c.id, p)} className="w-full" /></div>
         : c.recording_status === 'pending' ? <p className="mt-0.5 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
         : c.recording_status === 'failed' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv köçmadi</p>
         : c.recording_status === 'saved' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)</p> : null}

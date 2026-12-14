@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * GET ?employee=<id|none> — xodimning oxirgi 50 qo'ng'iroqi (Analitika, faqat admin).
  */
 // line — kompaniya raqami (qaysi telefondan gaplashilgan), team — umumiy raqam bo'lsa jamoa qatori (lib/telephony/lines.ts)
-const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team, client_id, client:clients(first_name, last_name, company_name, total_orders)'
+const SELECT = 'id, direction, phone, contact_name, provider_user, started_at, duration, answered, recording_status, recording_key, employee_id, employee:employees(full_name), line:raw->>src_number, team:raw->>team, peaks:raw->peaks, client_id, client:clients(first_name, last_name, company_name, total_orders)'
 
 /** Yozuv havolasi. R2 sozlanmagan joyda (lokal kompyuter) — null: röyxat baribir çiqadi, faqat tinglab bölmaydi */
 function audioUrl(key: string, startedAt: string): string | null {
@@ -180,6 +180,33 @@ async function handle(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   const teams = await teamsP
   return NextResponse.json({ calls: ((data || []) as any[]).map((c) => shape(c, teams)) })
+}
+
+/**
+ * Ovoz to'lqinini saqlaş (2026-12-14): POST { id, peaks: number[44] }. To'lqin brauzerda fayldan bir marta hisoblanadi
+ * va şu yerga yoziladi (calls.raw.peaks) — keyin hamma xodimda röyxat bilan birga keladi, fayl qayta yuklanmaydi.
+ * Allaqaçon saqlangan bölsa özgarmaydi. CRM'ga kiradigan har qanday xodim yuborişi mumkin.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const actor = await getFileActor()
+    if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!canUseLeads(actor)) return NextResponse.json({ error: 'CRM bölimiga ruxsat yöq' }, { status: 403 })
+    const body = await req.json().catch(() => null)
+    const id = String(body?.id || '')
+    const peaks = Array.isArray(body?.peaks) ? (body.peaks as unknown[]).map((v) => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100) / 100) : []
+    if (!UUID_RE.test(id) || peaks.length !== 44) return NextResponse.json({ error: 'notöğri' }, { status: 400 })
+    const db = serviceClient()
+    const { data: row } = await db.from('calls').select('id, raw').eq('id', id).maybeSingle()
+    if (!row) return NextResponse.json({ error: 'Qöng‘iroq topilmadi' }, { status: 404 })
+    const raw = ((row as any).raw || {}) as Record<string, unknown>
+    if (Array.isArray(raw.peaks)) return NextResponse.json({ ok: true, kept: true })
+    const { error } = await db.from('calls').update({ raw: { ...raw, peaks } }).eq('id', id)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ ok: true })
+  } catch (e: any) {
+    return NextResponse.json({ error: `Saqlanmadi: ${e?.message || e}` }, { status: 500 })
+  }
 }
 
 /**
