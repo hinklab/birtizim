@@ -12,6 +12,7 @@ import { TabHotkeys } from '@/components/layout/TabHotkeys'
 import { SessionGuard } from '@/components/auth/SessionGuard'
 import { PinGate } from '@/components/auth/PinGate'
 import { PerfMonitor } from '@/components/perf/PerfMonitor'
+import { PresenceTracker } from '@/components/presence/PresenceTracker'
 import { OfflineBanner } from '@/components/layout/OfflineBanner'
 import { NotificationToaster } from '@/components/notify/NotificationToaster'
 import { AppPush } from '@/components/push/AppPush'
@@ -140,6 +141,8 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
       {/* Bildirishnoma: buyurtma xodimning o'z ishiga kelganda (adminda yo'q) */}
       <NotificationToaster employeeId={user?.employeeId} role={user?.role} />
       <AppPush employeeId={user?.employeeId} />
+      {/* Onlayn vaqt: xodim saytda qancha faol (admin o'lchanmaydi; hisobot — HR → Onlayn vaqt) */}
+      {user?.id !== 'demo' && String(user?.role || '').toLowerCase() !== 'admin' && <PresenceTracker employeeId={user?.employeeId} />}
       {/* Yozişmalar — o'ng pastdagi chat tugmasi (admin, menejer, call center rahbari); CRM yoqilgan kompaniyada */}
       {['admin', 'manager', 'cc_supervisor'].includes(String(user?.role || '').toLowerCase()) && !company.modulesOff?.includes('crm') && <CrmChatDock />}
       {/* Sayt yopib ochilganda — PIN kod (xodim Sozlamalarda yoqgan bo'lsa) */}

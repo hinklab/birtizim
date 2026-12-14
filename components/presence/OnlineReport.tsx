@@ -1,0 +1,244 @@
+'use client'
+
+// HR → Onlayn vaqt (admin): xodim ish kunida saytda qancha faol bo'lgani.
+// Kun: har xodim — vaqt chizig'i (yashil faol, sariq harakatsiz, och sariq boshqa oynada, bo'sh — oflayn) va jamlar.
+// Hafta: har kun bo'yicha faol vaqt va ish vaqtidan foizi.
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Clock, Loader2, Phone } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+type State = 'active' | 'idle' | 'away'
+type Day = { date: string; workMs: number; active: number; idle: number; away: number; activeAll: number; first: number | null; last: number | null; lateMin: number | null }
+type Person = { id: string; name: string; role: string; position: string | null; segments?: { s: State; a: number; b: number }[]; days: Day[]; callMs: number; lastSeen: number | null; lastState: State | null }
+type Report = { date: string; days: number; from: number; to: number; now: number; work: { startHour: number; endHour: number; days: number[] }; windows: { date: string; work: { a: number; b: number } | null }[]; people: Person[] }
+
+const TZ = 5 * 3600_000
+const ymd = (ms: number) => new Date(ms + TZ).toISOString().slice(0, 10)
+const addDays = (d: string, n: number) => ymd(Date.parse(`${d}T00:00:00Z`) - TZ + n * 86_400_000)
+const hm = (ms: number | null) => (ms == null ? '—' : new Date(ms + TZ).toISOString().slice(11, 16))
+const dur = (ms: number) => {
+  const m = Math.round(ms / 60_000)
+  return m >= 60 ? `${Math.floor(m / 60)} s ${String(m % 60).padStart(2, '0')} daq` : `${m} daq`
+}
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
+const WEEKDAY = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']
+const dayLabel = (d: string) => {
+  const t = new Date(`${d}T00:00:00Z`)
+  return `${WEEKDAY[t.getUTCDay()]}, ${String(t.getUTCDate()).padStart(2, '0')}.${String(t.getUTCMonth() + 1).padStart(2, '0')}`
+}
+const mondayOf = (d: string) => { const wd = new Date(`${d}T00:00:00Z`).getUTCDay(); return addDays(d, -((wd + 6) % 7)) }
+
+const COLOR: Record<State, string> = { active: 'bg-emerald-500', idle: 'bg-amber-400', away: 'bg-amber-200' }
+const LABEL: Record<State, string> = { active: 'Faol', idle: 'Harakatsiz', away: 'Boşqa oynada' }
+
+export function OnlineReport() {
+  const today = ymd(Date.now())
+  const [mode, setMode] = useState<'day' | 'week'>('day')
+  const [date, setDate] = useState(today)
+  const [r, setR] = useState<Report | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const qDate = mode === 'week' ? mondayOf(date) : date
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/presence/report?date=${qDate}${mode === 'week' ? '&days=7' : ''}`, { cache: 'no-store' })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) { setErr(j?.error || `HTTP ${res.status}`); return }
+      setErr(null); setR(j)
+    } finally { setLoading(false) }
+  }, [qDate, mode])
+  useEffect(() => { void load() }, [load])
+
+  const step = (n: number) => setDate((d) => { const x = addDays(d, n * (mode === 'week' ? 7 : 1)); return x > today ? today : x })
+
+  return (
+    <div className="px-4 sm:px-6 py-5">
+      <header className="flex items-end justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3.5">
+          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true"><Clock className="w-5 h-5" /></span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Onlayn vaqt</h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Xodim saytda qancha faol bölgani{r ? ` · ish vaqti ${String(r.work.startHour).padStart(2, '0')}:00–${String(r.work.endHour).padStart(2, '0')}:00` : ''}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 flex-wrap">
+          <div role="tablist" className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
+            {(['day', 'week'] as const).map((m) => (
+              <button key={m} role="tab" type="button" aria-selected={mode === m} onClick={() => setMode(m)}
+                className={cn('h-8 px-3 rounded-md text-sm', mode === m ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}>
+                {m === 'day' ? 'Kun' : 'Hafta'}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex items-center gap-1">
+            <button type="button" onClick={() => step(-1)} className="w-8 h-8 rounded-md border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-50" aria-label="Oldingi"><ChevronLeft className="w-4 h-4" /></button>
+            <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-8 px-2 rounded-md border border-slate-200 bg-white text-sm" />
+            <button type="button" onClick={() => step(1)} disabled={date >= today} className="w-8 h-8 rounded-md border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-50 disabled:opacity-40" aria-label="Keyingi"><ChevronRight className="w-4 h-4" /></button>
+            {date !== today && <button type="button" onClick={() => setDate(today)} className="ml-1 h-8 px-3 rounded-md text-sm text-slate-600 hover:bg-slate-100">Bugun</button>}
+          </div>
+          {loading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" aria-label="Yuklanmoqda" />}
+        </div>
+      </header>
+
+      {err && <p className="mt-4 rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-3">{err}</p>}
+      {r && (mode === 'day' ? <DayView r={r} /> : <WeekView r={r} />)}
+      <p className="mt-4 text-xs text-slate-400 max-w-3xl">
+        Faol — sayt ochiq, oyna tanlangan va oxirgi 10 daqiqada harakat bor (call center: qöng‘iroq vaqti ham). Harakatsiz — 10 daqiqadan köp harakat yöq.
+        Boşqa oynada — boşqa varaq yoki dastur tanlangan. Böş joy — oflayn. Ma'lumot brauzerdan 10 daqiqada bir marta keladi.
+        Seh xodimlari (stanokdagi iş) saytda körinmaydi.
+      </p>
+    </div>
+  )
+}
+
+function DayView({ r }: { r: Report }) {
+  const w = r.windows[0]?.work
+  // Chiziq oralig'i: ish vaqtidan 1 soat oldin/keyin, yozuvlar chetga chiqsa — kengayadi
+  const range = useMemo(() => {
+    const d0 = r.from
+    let a = w ? w.a - 3600_000 : d0 + 8 * 3600_000
+    let b = w ? w.b + 3600_000 : d0 + 20 * 3600_000
+    for (const p of r.people) for (const s of p.segments || []) { a = Math.min(a, s.a); b = Math.max(b, s.b) }
+    a = Math.max(d0, Math.floor((a - d0) / 3600_000) * 3600_000 + d0)
+    b = Math.min(d0 + 86_400_000, Math.ceil((b - d0) / 3600_000) * 3600_000 + d0)
+    return { a, b }
+  }, [r, w])
+  const span = range.b - range.a
+  const x = (ms: number) => `${((Math.max(range.a, Math.min(range.b, ms)) - range.a) / span) * 100}%`
+  const hours = Array.from({ length: Math.round(span / 3600_000) + 1 }, (_, i) => range.a + i * 3600_000)
+  const isToday = ymd(r.now) === r.date
+
+  const seen = r.people.filter((p) => p.days[0].activeAll > 0)
+  const team = seen.reduce((n, p) => ({ a: n.a + p.days[0].active, w: n.w + p.days[0].workMs }), { a: 0, w: 0 })
+
+  return (
+    <div className="mt-4 rounded-xl border border-slate-200 bg-white">
+      <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-700">
+          <b>{dayLabel(r.date)}</b>{!w && ' · dam olish kuni'}
+          {w && seen.length > 0 && <> · saytga kirgan {seen.length} xodim · örtaça faollik <b>{pct(team.a, team.w)}%</b></>}
+        </p>
+        <div className="flex items-center gap-4 text-xs text-slate-600">
+          {(['active', 'idle', 'away'] as const).map((s) => <span key={s} className="inline-flex items-center gap-1.5"><span className={cn('w-3 h-2.5 rounded-sm', COLOR[s])} />{LABEL[s]}</span>)}
+          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm bg-slate-100 border border-slate-200" />Oflayn</span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[980px]">
+          <thead>
+            <tr className="text-left text-xs text-slate-500">
+              <th className="py-2 pl-5 pr-3 font-medium w-56">Xodim</th>
+              <th className="py-2 px-3 font-medium">
+                <div className="relative h-4">
+                  {hours.map((h) => <span key={h} className="absolute -translate-x-1/2 tabular-nums" style={{ left: x(h) }}>{hm(h).slice(0, 2)}</span>)}
+                </div>
+              </th>
+              <th className="py-2 px-3 font-medium text-right w-28">Faol</th>
+              <th className="py-2 px-3 font-medium text-right w-32">Işlamagan</th>
+              <th className="py-2 px-3 font-medium text-right w-16">%</th>
+              <th className="py-2 pr-5 pl-3 font-medium text-right w-24">Kirdi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.people.map((p) => {
+              const d = p.days[0]
+              const none = d.activeAll === 0 && !(p.segments || []).length
+              const onlineNow = isToday && p.lastSeen != null && r.now - p.lastSeen < 12 * 60_000
+              return (
+                <tr key={p.id} className={cn('border-t border-slate-100', none && 'text-slate-400')}>
+                  <td className="py-2.5 pl-5 pr-3">
+                    <div className="flex items-center gap-2">
+                      <span className={cn('w-2 h-2 rounded-full shrink-0', onlineNow ? (p.lastState === 'active' ? 'bg-emerald-500' : 'bg-amber-400') : 'bg-slate-200')}
+                        title={onlineNow ? `Hozir saytda (${LABEL[p.lastState || 'away'].toLowerCase()})` : p.lastSeen ? `Oxirgi: ${hm(p.lastSeen)}` : 'Bugun kirmagan'} />
+                      <span className="min-w-0">
+                        <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')}>{p.name}</span>
+                        <span className="block text-xs text-slate-400 truncate">{p.position || p.role}</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-3">
+                    <div className="relative h-5 rounded bg-slate-100 overflow-hidden">
+                      {w && <div className="absolute inset-y-0 bg-white/70 border-x border-dashed border-slate-300" style={{ left: x(w.a), width: `calc(${x(w.b)} - ${x(w.a)})` }} />}
+                      {(p.segments || []).map((s, i) => (
+                        <div key={i} className={cn('absolute inset-y-0.5', COLOR[s.s], s.s === 'active' ? 'rounded-[2px]' : '')}
+                          style={{ left: x(s.a), width: `max(1px, calc(${x(s.b)} - ${x(s.a)}))` }}
+                          title={`${LABEL[s.s]}: ${hm(s.a)}–${hm(s.b)} (${dur(s.b - s.a)})`} />
+                      ))}
+                      {isToday && <div className="absolute inset-y-0 w-px bg-slate-900/40" style={{ left: x(r.now) }} />}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums">
+                    {none ? '—' : dur(d.active)}
+                    {p.callMs > 0 && <span className="block text-[11px] text-slate-400 inline-flex items-center gap-1 justify-end"><Phone className="w-3 h-3" />{dur(p.callMs)}</span>}
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums">{d.workMs && !none ? dur(Math.max(0, d.workMs - d.active)) : '—'}</td>
+                  <td className={cn('py-2.5 px-3 text-right tabular-nums font-medium', none ? '' : pct(d.active, d.workMs) >= 70 ? 'text-emerald-700' : pct(d.active, d.workMs) >= 40 ? 'text-amber-700' : 'text-rose-700')}>
+                    {d.workMs && !none ? `${pct(d.active, d.workMs)}%` : '—'}
+                  </td>
+                  <td className="py-2.5 pr-5 pl-3 text-right tabular-nums">
+                    {hm(d.first)}
+                    {d.lateMin != null && d.lateMin >= 10 && <span className="block text-[11px] text-rose-600">{dur(d.lateMin * 60_000)} kech</span>}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function WeekView({ r }: { r: Report }) {
+  return (
+    <div className="mt-4 rounded-xl border border-slate-200 bg-white overflow-x-auto">
+      <table className="w-full text-sm min-w-[900px]">
+        <thead>
+          <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
+            <th className="py-2.5 pl-5 pr-3 font-medium w-56">Xodim</th>
+            {r.windows.map((w) => <th key={w.date} className={cn('py-2.5 px-2 font-medium text-center', !w.work && 'text-slate-300')}>{dayLabel(w.date)}</th>)}
+            <th className="py-2.5 pr-5 pl-3 font-medium text-right">Hafta</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.people.map((p) => {
+            const act = p.days.reduce((n, d) => n + d.active, 0)
+            const wk = p.days.reduce((n, d) => n + d.workMs, 0)
+            const none = p.days.every((d) => d.activeAll === 0)
+            return (
+              <tr key={p.id} className={cn('border-b border-slate-50 last:border-0', none && 'text-slate-400')}>
+                <td className="py-2.5 pl-5 pr-3">
+                  <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')}>{p.name}</span>
+                  <span className="block text-xs text-slate-400 truncate">{p.position || p.role}</span>
+                </td>
+                {p.days.map((d) => {
+                  const v = pct(d.active, d.workMs)
+                  return (
+                    <td key={d.date} className="py-2.5 px-2 text-center tabular-nums">
+                      {d.workMs && d.activeAll ? (
+                        <span title={`Faol ${dur(d.active)} · kirdi ${hm(d.first)}`}
+                          className={cn('inline-block min-w-[3.5rem] rounded-md px-2 py-1 text-xs font-medium', v >= 70 ? 'bg-emerald-50 text-emerald-800' : v >= 40 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700')}>
+                          {dur(d.active).replace(' daq', 'd').replace(' s ', 's ')}
+                          <span className="block text-[10px] opacity-70">{v}%</span>
+                        </span>
+                      ) : <span className="text-slate-300">—</span>}
+                    </td>
+                  )
+                })}
+                <td className="py-2.5 pr-5 pl-3 text-right tabular-nums">
+                  {none ? '—' : <><span className="font-medium text-slate-900">{dur(act)}</span><span className="block text-xs text-slate-500">{pct(act, wk)}% ish vaqtidan</span></>}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
