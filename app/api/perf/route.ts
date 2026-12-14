@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 /**
  * Qotish va sekin so'rovlar jurnali (2026-12-14, tezlik 4-bosqiç; jadval — supabase/birtizim/10_perf_events.sql).
  *  POST { events: [{ kind, page, ms, detail? }], device } — brauzer yuboradi (components/perf/PerfMonitor.tsx)
- *  GET  ?days=7 — hisobot, faqat admin: { ready, total, byEmployee, byPage, byKind, recent }
+ *  GET  ?days=7 — Diagnostika (faqat admin): vaqt bo'yiça sayt holati bali { points, avg, worst, byKind, byPage }
  * Jadval hali yaratilmagan bölsa — xato emas: POST jim qabul qiladi, GET { ready: false } qaytaradi.
  */
 const KINDS = new Set(['longtask', 'input', 'request'])
@@ -39,35 +39,58 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: !error, saved: error ? 0 : rows.length })
 }
 
+// Sayt holati bali (0–100) vaqt bo'yiça — Diagnostika çizig'i (egasi, 14.12: xodim bo'yiça emas, umumiy sayt ishlaşi).
+// Har hodisa «jarima» beradi: qotiş eng og'ir, keyin bosişga keç javob, keyin sekin so'rov. Bitta hodisa ko'pi bilan
+// CAP ms hisoblanadi — tasdiqlaş oynasi oçiq turgan 2 daqiqa bitta yozuv bilan butun kunni qizil qilmasin.
+const WEIGHT: Record<string, number> = { longtask: 6, input: 4, request: 2 } // 1 soniya uçun ball
+const CAP: Record<string, number> = { longtask: 8000, input: 5000, request: 8000 }
+const penalty = (kind: string, ms: number) => (WEIGHT[kind] || 2) * Math.min(ms, CAP[kind] || 8000) / 1000
+const TZ = 5 * 3600_000 // Toşkent
+
 export async function GET(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
   const days = Math.min(30, Math.max(1, Number(req.nextUrl.searchParams.get('days')) || 7))
-  const since = new Date(Date.now() - days * 86_400_000).toISOString()
+  // Bölak: 1 kun — 30 daqiqa, 7 kun — 1 soat, 30 kun — 6 soat (ekran eniga ~50–170 nuqta)
+  const step = (days <= 1 ? 0.5 : days <= 7 ? 1 : 6) * 3600_000
+  const end = Math.ceil((Date.now() + TZ) / step) * step - TZ
+  const start = end - Math.ceil(days * 86_400_000 / step) * step
   const { data, error } = await serviceClient().from('perf_events')
-    .select('id, created_at, kind, page, duration_ms, detail, device, employee:employees(full_name)')
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(5000)
+    .select('created_at, kind, page, duration_ms')
+    .gte('created_at', new Date(start).toISOString()).order('created_at', { ascending: true }).limit(20000)
   if (error) {
     if (MISSING(error.message)) return NextResponse.json({ ready: false })
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
-  const rows = ((data || []) as any[]).map((r) => ({ ...r, who: r.employee?.full_name || 'Noma’lum', employee: undefined }))
-  const group = (key: (r: any) => string) => {
-    const m = new Map<string, { name: string; count: number; total: number; max: number; kinds: Record<string, number> }>()
-    for (const r of rows) {
-      const k = key(r)
-      const g = m.get(k) || { name: k, count: 0, total: 0, max: 0, kinds: {} }
-      g.count++; g.total += r.duration_ms; g.max = Math.max(g.max, r.duration_ms); g.kinds[r.kind] = (g.kinds[r.kind] || 0) + 1
-      m.set(k, g)
-    }
-    return Array.from(m.values()).map((g) => ({ ...g, avg: Math.round(g.total / g.count) })).sort((a, b) => b.count - a.count).slice(0, 30)
+  const rows = (data || []) as { created_at: string; kind: string; page: string; duration_ms: number }[]
+  const n = Math.round((end - start) / step)
+  const buckets = Array.from({ length: n }, (_, i) => ({ t: start + i * step, pen: 0, count: 0, kinds: {} as Record<string, number>, worst: null as null | { kind: string; page: string; ms: number } }))
+  const byKind = new Map<string, { kind: string; count: number; total: number; max: number }>()
+  const byPage = new Map<string, { page: string; count: number; pen: number }>()
+  for (const r of rows) {
+    const i = Math.floor((Date.parse(r.created_at) - start) / step)
+    if (i < 0 || i >= n) continue
+    const b = buckets[i]
+    const pen = penalty(r.kind, r.duration_ms)
+    b.pen += pen; b.count++; b.kinds[r.kind] = (b.kinds[r.kind] || 0) + 1
+    if (!b.worst || pen > penalty(b.worst.kind, b.worst.ms)) b.worst = { kind: r.kind, page: r.page, ms: r.duration_ms }
+    const k = byKind.get(r.kind) || { kind: r.kind, count: 0, total: 0, max: 0 }
+    k.count++; k.total += Math.min(r.duration_ms, CAP[r.kind] || 8000); k.max = Math.max(k.max, r.duration_ms); byKind.set(r.kind, k)
+    const p = byPage.get(r.page) || { page: r.page, count: 0, pen: 0 }
+    p.count++; p.pen += pen; byPage.set(r.page, p)
   }
+  // Ball sekin pasayadi: bitta 3 s lik sekin so'rov ≈ 90, ko'p muammo — 0 ga yaqinlaşadi, lekin hammasi bir xil 0 bo'lib qolmaydi
+  const score = (pen: number) => Math.round(100 * Math.exp(-pen / 60))
+  const busy = buckets.filter((b) => b.count)
+  // Davr bahosi faqat iş soatlari (08–20, Toşkent) bo'yiça — tungi tinç soatlar muammoni yaşirmasin
+  const work = buckets.filter((b) => { const h = new Date(b.t + TZ).getUTCHours(); return step >= 6 * 3600_000 ? h >= 6 && h < 20 : h >= 8 && h < 20 })
   return NextResponse.json({
-    ready: true, days, total: rows.length,
-    byEmployee: group((r) => r.who), byPage: group((r) => r.page), byKind: group((r) => r.kind),
-    // Xodim bo'yiça kompyuter: oxirgi yozuvdagi quvvat
-    devices: Array.from(new Map(rows.slice().reverse().map((r) => [r.who, r.device])).entries()).map(([who, device]) => ({ who, device })),
-    recent: rows.slice(0, 60),
+    ready: true, days, step, total: rows.length,
+    points: buckets.map((b) => ({ t: b.t, score: score(b.pen), count: b.count, kinds: b.kinds, worst: b.worst })),
+    avg: work.length ? Math.round(work.reduce((s, b) => s + score(b.pen), 0) / work.length) : 100,
+    worst: busy.length ? Math.min(...busy.map((b) => score(b.pen))) : 100,
+    byKind: Array.from(byKind.values()).map((k) => ({ ...k, avg: Math.round(k.total / k.count) })).sort((a, b) => b.count - a.count),
+    byPage: Array.from(byPage.values()).sort((a, b) => b.pen - a.pen).slice(0, 5),
   })
 }

@@ -4,7 +4,7 @@ import { PhoneInput } from '@/components/ui/phone-input'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { m } from 'motion/react'
-import { Loader2, Save, Building2, DollarSign, Calculator, Check, Printer, FileText, ArrowRight, User, Zap, AlertTriangle, BookOpen, Info, Tag, Map, Settings, Gauge, KeyRound, Timer, ShieldCheck } from 'lucide-react'
+import { Loader2, Save, Building2, DollarSign, Calculator, Check, Printer, FileText, ArrowRight, User, Zap, AlertTriangle, BookOpen, Info, Tag, Map, Settings, Gauge, KeyRound, Timer, ShieldCheck, Activity } from 'lucide-react'
 import { KpiPanel } from '@/components/kpi/KpiPanel'
 import { hasFeature } from '@/lib/company/features'
 import { CrmControlPanel } from '@/components/crm/CrmControlPanel'
@@ -13,6 +13,7 @@ import { LeadFormEditor } from '@/components/crm/LeadFormEditor'
 import { StagesEditor } from '@/components/crm/StagesEditor'
 import { IntegrationsPanel } from '@/components/company/IntegrationsPanel'
 import { LeadTimePanel } from '@/components/reports/LeadTimePanel'
+import { SiteHealth } from '@/components/perf/SiteHealth'
 import { PinSettings } from '@/components/auth/PinSettings'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { FactoryFloorMap } from '@/components/production/factory-floor-map'
@@ -26,7 +27,7 @@ import { MODULES, type ModuleId } from '@/lib/modules'
 
 /** Sozlamalar bo'limlarga bo'lingan (egasi, 2026-12-10): har bo'limda faqat o'ziga tegishlisi + umumiy (kompaniya, PIN).
  *  Bosh ekrandagi "Sozlamalar" (?bolim=all) — hammasi, bo'lim nomi bilan. Bo'lim: ?bolim=<id>, bo'lmasa oxirgi ochilgan bo'lim */
-const TAB_MODULE: Record<string, ModuleId | null> = { agency: null, pin: null, kpi: 'mes', mapping: 'mes', leadtime: 'mes', crm: 'crm' }
+const TAB_MODULE: Record<string, ModuleId | null> = { agency: null, pin: null, kpi: 'mes', mapping: 'mes', leadtime: 'mes', crm: 'crm', diag: null }
 interface AgencySettings {
   name: string
   address: string
@@ -87,7 +88,7 @@ function SaveButton({ onClick, saving, saved, disabled }: { onClick: () => void;
 
 export default function SettingsPage() {
   // Mapping (seh xaritasi) vaqtincha Dashboard'dan shu yerga ko'chirilgan — ustida ishlangach qaytariladi
-  const [activeTab, setActiveTab] = useState<'mapping' | 'agency' | 'kpi' | 'pin' | 'leadtime' | 'crm'>('agency')
+  const [activeTab, setActiveTab] = useState<'mapping' | 'agency' | 'kpi' | 'pin' | 'leadtime' | 'crm' | 'diag'>('agency')
   // KPI (ball jadvali va natijalar) va Mapping (seh xaritasi) — ishlab chiqilayotgan davrda faqat admin;
   // boshqalarga tab umuman ko'rinmaydi (?tab=mapping havolasi ham ochmaydi)
   const role = (useDashboardUser()?.role || '').toLowerCase()
@@ -112,6 +113,7 @@ export default function SettingsPage() {
     if (t === 'mapping' && isAdmin) setActiveTab('mapping')
     if (t === 'kpi' && isAdmin) setActiveTab('kpi')
     if (t === 'pin') setActiveTab('pin')
+    if (t === 'diag' && isAdmin) setActiveTab('diag')
     if (t === 'muddatlar' && canSeeLeadTime) setActiveTab('leadtime')
     if (t === 'crm' && isAdmin) setActiveTab('crm')
   }, [isAdmin, canSeeLeadTime])
@@ -152,6 +154,8 @@ export default function SettingsPage() {
     ...(canSeeLeadTime && booksOn ? [{ key: 'leadtime', label: 'Muddatlar', icon: Timer }] as const : []),
     // CRM nazorati (jarima, ta'til) — faqat admin
     ...(isAdmin ? [{ key: 'crm', label: 'CRM nazorati', icon: ShieldCheck }] as const : []),
+    // Diagnostika — butun sayt ishlaşi (qotiş, sekin so'rov) vaqt bo'yiça çiziq; faqat admin (Profildan köçdi, 14.12)
+    ...(isAdmin ? [{ key: 'diag', label: 'Diagnostika', icon: Activity }] as const : []),
   ].filter((t) => {
     const mod = TAB_MODULE[t.key]
     if (!mod) return true
@@ -159,7 +163,7 @@ export default function SettingsPage() {
     return scope === 'all' || scope === mod
   })
   // Telefonda yorliqlar bitta qatorga siğişi uçun qisqa nomlar (surilmaydi, ikkinçi qatorga tuşmaydi)
-  const TAB_SHORT: Record<string, string> = { agency: 'Kompaniya', pin: 'PIN kod', kpi: 'KPI', mapping: 'Mapping', leadtime: 'Muddat', crm: 'CRM nazorati' }
+  const TAB_SHORT: Record<string, string> = { agency: 'Kompaniya', pin: 'PIN kod', kpi: 'KPI', mapping: 'Mapping', leadtime: 'Muddat', crm: 'CRM nazorati', diag: 'Diagnostika' }
   const tabLabel = (t: { key: string; label: string }) => {
     const mod = TAB_MODULE[t.key]
     return scope === 'all' && mod ? `${MODULES.find((x) => x.id === mod)?.short}: ${t.label}` : t.label
@@ -224,6 +228,7 @@ export default function SettingsPage() {
         {/* KPI — faqat admin */}
         {activeTab === 'kpi' && isAdmin && booksOn && <KpiPanel />}
         {activeTab === 'pin' && <PinSettings />}
+        {activeTab === 'diag' && isAdmin && <SiteHealth />}
         {activeTab === 'leadtime' && canSeeLeadTime && booksOn && <LeadTimePanel />}
         {activeTab === 'crm' && isAdmin && (
           <div className="space-y-4">
