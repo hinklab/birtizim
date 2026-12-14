@@ -80,9 +80,15 @@ export function CrmControlPanel() {
     if (!loaded) return
     const id = window.location.hash.slice(1)
     if (!id || !document.getElementById(id)) return
-    // Yuqoridagi bölimlar (bosqiçlar, shakllar) keyinroq yuklanib sahifani suradi — bölim joyi tinçiguniça kutiladi
+    // Yuqoridagi bölimlar (bosqiçlar, shakllar) keyinroq yuklanib sahifani suradi — bölim joyi tinçiguniça kutiladi.
+    // Jonli saytda ma'lumot sekinroq keladi: aylantirilgandan keyin ham 4 soniya kuzatiladi — joy surilsa, tuzatiladi
+    // (foydalanuvçi özi aylantirsa — tegilmaydi).
     let last = -1, same = 0, tries = 0
     let flashT: ReturnType<typeof setTimeout> | undefined
+    let watch: ReturnType<typeof setInterval> | undefined
+    let userMoved = false
+    const stop = () => { userMoved = true }
+    const gapPx = () => (window.matchMedia('(min-width: 1024px)').matches ? 40 : 76)
     const iv = setInterval(() => {
       const el = document.getElementById(id)
       if (!el) { clearInterval(iv); return }
@@ -92,14 +98,25 @@ export function CrmControlPanel() {
       if (same < 2 && ++tries < 24) return
       clearInterval(iv)
       // Bölim ekran tepasiga yaqin keladi: kompyuterda 40 px, telefonda yuqori panel (64 px) ostida
-      const gap = window.matchMedia('(min-width: 1024px)').matches ? 40 : 76
-      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - gap), behavior: 'smooth' })
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - gapPx()), behavior: 'smooth' })
+      window.addEventListener('wheel', stop, { passive: true })
+      window.addEventListener('touchmove', stop, { passive: true })
+      window.addEventListener('keydown', stop)
+      const until = Date.now() + 4000
+      watch = setInterval(() => {
+        if (userMoved || Date.now() > until) { clearInterval(watch); return }
+        const off = el.getBoundingClientRect().top - gapPx()
+        if (Math.abs(off) > 6) window.scrollTo({ top: Math.max(0, window.scrollY + off) })
+      }, 400)
       flashT = setTimeout(() => {
         el.classList.remove('flash-3'); void el.offsetWidth; el.classList.add('flash-3')
         flashT = setTimeout(() => el.classList.remove('flash-3'), 2600)
       }, 600)
     }, 250)
-    return () => { clearInterval(iv); if (flashT) clearTimeout(flashT) }
+    return () => {
+      clearInterval(iv); if (watch) clearInterval(watch); if (flashT) clearTimeout(flashT)
+      window.removeEventListener('wheel', stop); window.removeEventListener('touchmove', stop); window.removeEventListener('keydown', stop)
+    }
   }, [loaded])
 
   const edit = (patch: Partial<Penalties>) => { setP((x) => (x ? { ...x, ...patch } : x)); setDirty(true); setSaved(false) }
