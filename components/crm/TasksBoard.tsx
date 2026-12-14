@@ -9,6 +9,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Check, Plus, Trash2, X } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
+import { SelectMenu } from '@/components/ui/select-menu'
+import { DateInput } from '@/components/ui/date-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +31,9 @@ const input = 'h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm tex
 const pad = (n: number) => String(n).padStart(2, '0')
 /** <input type="datetime-local"> qiymati (mahalliy vaqt) */
 const toLocalInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+/** Vaqt röyxati: 08:00–20:00, har 30 daqiqa; tanlangan vaqt röyxatda bölmasa (masalan 18:15) — u ham qöşiladi */
+const TIMES = Array.from({ length: 25 }, (_, i) => `${pad(8 + Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`)
+const timeOptions = (cur: string) => (cur && !TIMES.includes(cur) ? [...TIMES, cur].sort() : TIMES).map((t) => ({ value: t, label: t }))
 /** Bugundan `days` kun keyin, soat 10:00 */
 const dayAt10 = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(10, 0, 0, 0); return d }
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -155,12 +160,16 @@ export function TasksBoard() {
         <div className="flex flex-wrap gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Nima qiliş kerak? Masalan: narx taklifini yuboriş"
             aria-label="Vazifa" className={cn(input, 'flex-1 max-sm:order-1 max-sm:min-w-0 max-sm:basis-[calc(100%-3.5rem)] sm:min-w-[14rem]')} />
-          <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Muddat" className={cn(input, 'tabular-nums max-sm:order-3 max-sm:min-w-0 max-sm:flex-1')} />
+          {/* Muddat: saytning öz kalendari va vaqt röyxati (brauzerning ko'k oynasi örniga, 2026-12-14) */}
+          <div className="flex gap-2 max-sm:order-3 max-sm:min-w-0 max-sm:flex-1">
+            <DateInput value={due.slice(0, 10)} onChange={(d) => d && setDue(`${d}T${due.slice(11, 16) || '10:00'}`)} aria-label="Muddat sanasi"
+              className={cn(input, 'tabular-nums w-36 max-sm:min-w-0 max-sm:flex-1')} />
+            <SelectMenu value={due.slice(11, 16)} onChange={(t) => setDue(`${due.slice(0, 10)}T${t}`)} ariaLabel="Muddat vaqti" className="h-10 w-[5.5rem] shrink-0 tabular-nums"
+              options={timeOptions(due.slice(11, 16))} />
+          </div>
           {me.all && managers.length > 0 && (
-            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Masʼul" className={cn(input, 'max-sm:order-4 max-sm:w-[6.5rem] max-sm:px-2')}>
-              <option value="">Özimga</option>
-              {managers.filter((m) => m.id !== me.id).map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-            </select>
+            <SelectMenu value={assignee} onChange={setAssignee} ariaLabel="Masʼul" className="h-10 min-w-[11rem] max-sm:order-4 max-sm:w-[6.5rem] max-sm:min-w-0"
+              options={[{ value: '', label: 'Özimga' }, ...managers.filter((m) => m.id !== me.id).map((m) => ({ value: m.id, label: m.full_name }))]} />
           )}
           <button type="submit" disabled={!title.trim() || !due || busy === 'new'}
             aria-label="Vazifa qöşiş"

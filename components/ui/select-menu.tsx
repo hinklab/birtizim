@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+const LIST_MAX_H = 300
+
 export function SelectMenu<T extends string>({ value, options, onChange, ariaLabel, className }: {
   value: T
   options: { value: T; label: string }[]
@@ -27,7 +29,8 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
   function openMenu() {
     const r = btnRef.current?.getBoundingClientRect()
     if (!r) return
-    const height = options.length * 36 + 12
+    // Uzun röyxat (masalan vaqtlar) ekrandan çiqmaydi: balandlik çegaralanadi, içida aylanadi
+    const height = Math.min(options.length * 36 + 12, LIST_MAX_H)
     const up = r.bottom + height + 8 > window.innerHeight && r.top > height
     setPos({ left: r.left, top: up ? r.top - height - 4 : r.bottom + 4, width: Math.max(r.width, 160), up })
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
@@ -47,6 +50,11 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
     const maxLeft = window.innerWidth - w - 8
     if (pos.left > maxLeft) setPos({ ...pos, left: Math.max(8, maxLeft) })
   }, [open, pos])
+  // Faol band körinib tursin (oçilganda tanlangan vaqt, strelkalar bilan yurilganda)
+  useEffect(() => {
+    if (!open) return
+    document.getElementById(`${id}-opt-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [open, active, id])
 
   // Tashqarida bosilsa, aylantirilsa yoki oyna o'lchami o'zgarsa — yopiladi
   useEffect(() => {
@@ -56,13 +64,15 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
       if (!btnRef.current?.contains(t) && !listRef.current?.contains(t)) setOpen(false)
     }
     const close = () => setOpen(false)
+    // Röyxatning öz içida aylantiriş yopmaydi
+    const onScroll = (e: Event) => { if (!listRef.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', onDown)
     window.addEventListener('resize', close)
-    window.addEventListener('scroll', close, true)
+    window.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('mousedown', onDown)
       window.removeEventListener('resize', close)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
     }
   }, [open])
 
@@ -107,8 +117,8 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
           id={`${id}-list`}
           role="listbox"
           aria-label={ariaLabel}
-          style={{ position: 'fixed', left: pos.left, top: pos.top, minWidth: Math.min(pos.width, window.innerWidth - 16), maxWidth: 'calc(100vw - 16px)' }}
-          className="z-[150] p-1.5 rounded-xl border border-slate-200 bg-white shadow-xl animate-in fade-in zoom-in-95 duration-100"
+          style={{ position: 'fixed', left: pos.left, top: pos.top, maxHeight: LIST_MAX_H, minWidth: Math.min(pos.width, window.innerWidth - 16), maxWidth: 'calc(100vw - 16px)' }}
+          className="z-[150] p-1.5 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white shadow-xl animate-in fade-in zoom-in-95 duration-100"
         >
           {options.map((o, i) => {
             const selected = o.value === value
@@ -128,7 +138,7 @@ export function SelectMenu<T extends string>({ value, options, onChange, ariaLab
                 )}
               >
                 <span className="whitespace-nowrap">{o.label}</span>
-                {selected ? <Check className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" /> : <span className="w-4" aria-hidden="true" />}
+                {selected ? <Check className="w-4 h-4 text-slate-900 shrink-0" aria-hidden="true" /> : <span className="w-4" aria-hidden="true" />}
               </li>
             )
           })}
