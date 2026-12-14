@@ -46,7 +46,7 @@ const field =
   'w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 const labelCls = 'block text-sm font-medium text-slate-800 mb-1.5'
 const blockCls = 'rounded-xl border border-slate-200 bg-white'
-const blockHeader = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200 rounded-t-xl'
+const blockHeader = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200 rounded-t-xl'
 
 export default function ProfilePage() {
   const router = useRouter()

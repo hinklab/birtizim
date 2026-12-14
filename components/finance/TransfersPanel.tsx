@@ -71,7 +71,7 @@ export function TransfersPanel({ month, canChange, onChanged }: {
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white overflow-hidden" aria-label="Ötkazmalar">
-      <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <ArrowLeftRight className="w-5 h-5 text-slate-500" aria-hidden="true" />
           <div>

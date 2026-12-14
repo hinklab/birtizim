@@ -132,7 +132,7 @@ export function EmployeesClient({ initialEmployees, initialPositions, canManage,
 
   return (
     <MotionProvider>
-    <div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto">
+    <div className="px-4 sm:px-6 py-5">
       <header className="flex items-end justify-between gap-4 max-sm:flex-wrap max-sm:gap-y-3">
         <div className="flex items-center gap-3.5">
           <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">

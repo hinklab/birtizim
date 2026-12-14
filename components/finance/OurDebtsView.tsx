@@ -220,7 +220,7 @@ function ModalShell({ title, subtitle, onClose, children }: { title: string; sub
   return (
     <Modal isOpen onClose={onClose} contentClassName="max-w-md">
       <div className="bg-white rounded-xl w-full overflow-hidden">
-        <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-slate-900">{title}</h3>
             {subtitle && <p className="mt-0.5 text-sm text-slate-500 truncate">{subtitle}</p>}

@@ -1,7 +1,7 @@
 // Moliya serverda tayyorlanayotganda — sahifa shaklidagi skelet (HOLAT.md T14)
 export default function FinanceLoading() {
   return (
-    <div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto" role="status" aria-label="Yuklanmoqda">
+    <div className="px-4 sm:px-6 py-5" role="status" aria-label="Yuklanmoqda">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-slate-100" />

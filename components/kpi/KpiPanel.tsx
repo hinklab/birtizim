@@ -16,7 +16,7 @@ type SumRow = { employee_id: string; name: string; confirmed: number; jobs: numb
 type Recent = { id: string; order_number: string | null; track: string; name: string; share: number; quantity: number | null; pages: number | null; points: number | null; created_at: string; confirmed_at: string | null; voided_at: string | null }
 
 const BLOCK = 'rounded-xl border border-slate-200 bg-white'
-const HEAD = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3'
+const HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3'
 const INPUT = 'h-9 w-20 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 tabular-nums text-right focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none'
 const MODE_LABEL: Record<Rate['mode'], string> = { flat: 'Qat\'iy', per16: 'Har 16 betga', per100: 'Har 100 betga', per100thin: 'Har 100 betga + yupqa ×20', tiers: 'Qalinlik böyiça' }
 
@@ -89,7 +89,7 @@ export function KpiPanel() {
   if (!rates) return <p className={cn(BLOCK, 'p-6 flex items-center gap-2 text-sm text-slate-500')}><Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…</p>
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         Sinov davri: ballni faqat admin köradi. Ball <b>Tayyorlaş + 1 nusxa balli × nusxa soni</b>, "Bajarildi" bosilgan paytdagi jadval böyiça hisoblanadi
         va darhol beriladi. Buyurtma <b>Tayyor</b>ga ötganda işlaganlarga +1 bonus. Brak bölsa — şu buyurtma bali qaytarib olinadi (brak bölmagan qism xodimlariniki qoladi).

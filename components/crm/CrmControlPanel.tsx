@@ -21,7 +21,7 @@ type DayOff = { id: number; employee_id: string; from_date: string; to_date: str
 type Manager = { id: string; full_name: string; role: string }
 
 const BLOCK = 'rounded-xl border border-slate-200 bg-white overflow-hidden'
-const HEAD = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3'
+const HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3'
 const INPUT = 'h-9 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 tabular-nums outline-none'
 const BTN = 'h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-50'
 const DAYS = ['Yak', 'Du', 'Se', 'Ço', 'Pa', 'Ju', 'Şa']
@@ -150,7 +150,7 @@ export function CrmControlPanel() {
   )
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-4">
       {/* Ish vaqti */}
       <section id="ish-vaqti" className={cn(BLOCK, 'scroll-mt-20 lg:scroll-mt-10')}>
         <div className={HEAD}>

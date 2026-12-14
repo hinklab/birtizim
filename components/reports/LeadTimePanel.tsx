@@ -13,7 +13,7 @@ import type { LeadDist, LeadPeriod, LeadReport, LeadSegmentKey } from '@/lib/ord
 type Report = LeadReport & { from: string; to: string }
 
 const BLOCK = 'rounded-xl border border-slate-200 bg-white overflow-hidden'
-const HEAD = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200'
+const HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200'
 const TITLE = 'text-base font-semibold text-slate-900'
 const TH = 'px-3 py-2 text-left text-xs font-semibold text-slate-500 whitespace-nowrap'
 const TD = 'px-3 py-2.5 text-sm text-slate-800 tabular-nums whitespace-nowrap'
@@ -112,7 +112,7 @@ export function LeadTimePanel() {
   const empty = Boolean(data) && data!.counts.orders === 0
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section className={BLOCK}>
         <div className={cn(HEAD, 'flex flex-wrap items-center justify-between gap-3')}>
           <div className="min-w-0">

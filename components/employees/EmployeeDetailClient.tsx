@@ -83,7 +83,7 @@ export function EmployeeDetailClient({ initialEmployee, defects: initialDefects,
 
   return (
     <MotionProvider>
-    <m.div className="px-4 sm:px-8 py-8 max-w-6xl mx-auto" variants={sectionParent} initial="hidden" animate="show">
+    <m.div className="px-4 sm:px-6 py-5" variants={sectionParent} initial="hidden" animate="show">
       <Link href="/employees" className="group inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 outline-none focus-visible:underline">
         <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-0.5" aria-hidden="true" /> Xodimlar
       </Link>
@@ -158,7 +158,7 @@ export function EmployeeDetailClient({ initialEmployee, defects: initialDefects,
 
       {/* 2-blok: braklar */}
       <m.section variants={sectionItem} className="mt-5 rounded-xl border border-slate-200 bg-white overflow-hidden" aria-labelledby="defects-h">
-        <div className="flex items-baseline justify-between gap-4 px-6 py-4 bg-slate-50/80 border-b border-slate-200">
+        <div className="flex items-baseline justify-between gap-4 px-5 py-3 bg-slate-50/80 border-b border-slate-200">
           <h2 id="defects-h" className="flex items-center gap-2 text-base font-semibold text-slate-900">
             <AlertTriangle className={cn('w-4 h-4', totalBooks ? 'text-rose-500' : 'text-slate-400')} aria-hidden="true" /> Braklar
           </h2>

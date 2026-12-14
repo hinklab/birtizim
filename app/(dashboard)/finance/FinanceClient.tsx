@@ -88,7 +88,7 @@ const ICON_BTN_RING = 'w-8 h-8 rounded-lg ring-1 ring-slate-200 bg-white hover:b
 const ROW_ACTION = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-300'
 const ROW_ACTION_DANGER = 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-300'
 const BLOCK = 'rounded-xl border border-slate-200 bg-white'
-const BLOCK_HEAD = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200'
+const BLOCK_HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200'
 const BLOCK_TITLE = 'text-base font-semibold text-slate-900'
 // Sticky sarlavha: to'liq slate-50 (shaffof bo'lsa ostidagi qatorlar ko'rinib qoladi)
 const THEAD = 'sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500'
@@ -950,7 +950,7 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
 
   return (
     <MotionProvider>
-    <m.div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto" variants={sectionParent} initial="hidden" animate="show">
+    <m.div className="px-4 sm:px-6 py-5" variants={sectionParent} initial="hidden" animate="show">
       {loadErrText.length > 0 && (
         <LoadError className="mb-6" message={`${loadErrText.join(', ')} yuklanmadi — jamlar notöğri bölişi mumkin`}
           onRetry={() => { fetchClients(); fetchOrdersDebt(); fetchTransactions() }} />

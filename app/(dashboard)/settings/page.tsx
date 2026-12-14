@@ -52,7 +52,7 @@ const LABEL = 'block text-sm font-medium text-slate-800 mb-1.5'
 const BTN_PRIMARY = 'h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2'
 const BTN_SECONDARY = 'h-10 px-4 rounded-lg ring-1 ring-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-300'
 const BLOCK = 'rounded-xl border border-slate-200 bg-white'
-const BLOCK_HEAD = 'px-6 py-4 bg-slate-50/80 border-b border-slate-200'
+const BLOCK_HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200'
 const BLOCK_TITLE = 'text-base font-semibold text-slate-900'
 const NOTE = 'rounded-lg border border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-600'
 
@@ -172,7 +172,7 @@ export default function SettingsPage() {
 
   return (
     <MotionProvider>
-    <m.div className="px-4 sm:px-8 py-8 max-w-6xl mx-auto" variants={sectionParent} initial="hidden" animate="show">
+    <m.div className="px-4 sm:px-6 py-5" variants={sectionParent} initial="hidden" animate="show">
       <m.header variants={sectionItem} className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
@@ -226,7 +226,7 @@ export default function SettingsPage() {
         {activeTab === 'pin' && <PinSettings />}
         {activeTab === 'leadtime' && canSeeLeadTime && booksOn && <LeadTimePanel />}
         {activeTab === 'crm' && isAdmin && (
-          <div className="space-y-6">
+          <div className="space-y-4">
             <StagesEditor />
             <ReasonsEditor />
             <LeadFormEditor />

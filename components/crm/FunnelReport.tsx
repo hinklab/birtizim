@@ -43,7 +43,7 @@ export function FunnelReport() {
   useEffect(() => { void load(days) }, [days, load])
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-8 py-6 sm:py-8">
+    <div className="px-4 sm:px-6 py-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/leads" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors">
@@ -66,7 +66,7 @@ export function FunnelReport() {
       {!data && loading && <p className="mt-10 text-sm text-slate-500">Yuklanmoqda…</p>}
 
       {data && (
-        <div className={cn('mt-8 space-y-10 transition-opacity', loading && 'opacity-50')}>
+        <div className={cn('mt-5 space-y-6 transition-opacity', loading && 'opacity-50')}>
           {data.total === 0 ? (
             <p className="text-sm text-slate-600">Bu davrda lid kelmagan. Davrni kengaytirib köring.</p>
           ) : (

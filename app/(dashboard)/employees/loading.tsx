@@ -1,7 +1,7 @@
 // Xodimlar sahifasi serverda tayyorlanayotgan qisqa vaqt — sahifa shaklidagi tinch skelet
 export default function EmployeesLoading() {
   return (
-    <div className="px-4 sm:px-8 py-8 max-w-7xl mx-auto" role="status" aria-label="Yuklanmoqda">
+    <div className="px-4 sm:px-6 py-5" role="status" aria-label="Yuklanmoqda">
       <div className="h-7 w-32 rounded bg-slate-100" />
       <div className="mt-2 h-4 w-40 rounded bg-slate-100" />
       <div className="mt-3 h-10 border-b border-slate-200" />

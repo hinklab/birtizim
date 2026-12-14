@@ -93,7 +93,7 @@ export function BackgroundPicker({ initialUrl }: { initialUrl: string }) {
   const hasImage = Boolean(url) && url !== 'none'
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
-      <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200 rounded-t-xl">
+      <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 rounded-t-xl">
         <h2 className="text-base font-semibold text-slate-900">Orqa fon</h2>
         <p className="mt-0.5 text-xs text-slate-500">Faqat sizda körinadi, oq va qorong'i rejimda ham. Rasm qöyilmasa — fon tekis.</p>
       </div>

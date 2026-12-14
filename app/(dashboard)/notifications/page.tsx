@@ -128,7 +128,7 @@ export default function NotificationsPage() {
 
   return (
     <MotionProvider>
-      <div className="px-4 sm:px-8 py-8 max-w-5xl mx-auto">
+      <div className="px-4 sm:px-6 py-5 max-w-5xl mx-auto">
         {/* Sarlavha */}
         <header className="flex items-end justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3.5">
