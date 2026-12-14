@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Loader2, Phone } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DateInput } from '@/components/ui/date-input'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { useLivePresence, type LivePerson } from '@/lib/presence/live'
 
@@ -84,7 +85,7 @@ export function OnlineReport() {
           </div>
           <div className="inline-flex items-center gap-1">
             <button type="button" onClick={() => step(-1)} className="w-8 h-8 rounded-md border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-50" aria-label="Oldingi"><ChevronLeft className="w-4 h-4" /></button>
-            <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-8 px-2 rounded-md border border-slate-200 bg-white text-sm" />
+            <DateInput value={date} max={today} onChange={(v) => v && setDate(v)} aria-label="Sana" className="h-8 w-36 pl-2.5 pr-1 rounded-md border border-slate-200 bg-white text-sm" />
             <button type="button" onClick={() => step(1)} disabled={date >= today} className="w-8 h-8 rounded-md border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-50 disabled:opacity-40" aria-label="Keyingi"><ChevronRight className="w-4 h-4" /></button>
             {date !== today && <button type="button" onClick={() => setDate(today)} className="ml-1 h-8 px-3 rounded-md text-sm text-slate-600 hover:bg-slate-100">Bugun</button>}
           </div>

@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
+import { DateInput } from '@/components/ui/date-input'
 import { IncomeAllocations, type Allocation } from '@/components/finance/IncomeAllocations'
 import { cn } from '@/lib/utils'
 
@@ -122,8 +123,8 @@ export function VipPaymentModal({ clientId, clientName, clientCode, debt, onClos
             </div>
             <div>
               <label htmlFor="vip-pay-date" className="block text-sm font-medium text-slate-800">Sana</label>
-              <input id="vip-pay-date" type="date" value={date} onChange={(e) => setDate(e.target.value)}
-                className="mt-1.5 h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-slate-400" />
+              <DateInput id="vip-pay-date" value={date} onChange={setDate}
+                className="mt-1.5 h-10 pl-3 pr-1 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus-within:border-slate-400" />
             </div>
           </div>
 
