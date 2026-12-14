@@ -10,6 +10,7 @@ import { POSTPRESS_LABELS, PRINT_TRACK_LABELS } from '@/lib/orders/workflow'
 //      muqova braki    → ichki qism ishlari (Bosma PDF, 1-qirqiş, Tikiş) bali qoladi;
 //      butun kitob     → hammasi qaytariladi.
 
+// Standart qiymat: KPI jadvalida 'bonus' qatori bo'lmasa. 2026-12-14 dan admin Sozlamalar → KPI'da o'zgartiradi (kpi_rates, track='bonus').
 export const READY_BONUS = 1 // 2026-12-02: 0,2 → 0,3; 2026-12-03: 0,3 → 1 (egasi, 30.11 dan qayta hisoblangan)
 export const BONUS_TRACK = 'bonus'
 const INNER_TRACKS = new Set(['pechat', 'rezka1', 'tikish'])
@@ -49,13 +50,17 @@ export async function awardReadyBonus(orderId: string) {
     const workers = Array.from(new Set(list.filter((l) => l.track !== BONUS_TRACK).map((l) => l.employee_id)))
     if (!workers.length) return
     const orderNumber = list[0]?.order_number ?? null
+    // Bonus balli — Tayyor bo'lgan paytdagi KPI jadvalidan (keyin o'zgartirilsa, berilgan bonuslar o'zgarmaydi)
+    const { data: rate } = await db.from('kpi_rates').select('setup_points').eq('track', BONUS_TRACK).maybeSingle()
+    const bonus = rate && Number.isFinite(Number(rate.setup_points)) ? Number(rate.setup_points) : READY_BONUS
+    if (!(bonus > 0)) return
     const now = new Date().toISOString()
     const { error } = await db.from('work_logs').insert(workers.map((employee_id) => ({
       order_id: orderId, order_number: orderNumber, stage: 'cutting', track: BONUS_TRACK, employee_id,
-      share: 1, points: READY_BONUS, confirmed_at: now,
+      share: 1, points: bonus, confirmed_at: now,
     })))
     if (error) { console.error('awardReadyBonus:', error.message); return }
-    await notifyPoints(workers.map((employee_id) => ({ employee_id, points: READY_BONUS, reason: 'buyurtma Tayyor — bonus', orderId, orderNumber })))
+    await notifyPoints(workers.map((employee_id) => ({ employee_id, points: bonus, reason: 'buyurtma Tayyor — bonus', orderId, orderNumber })))
   } catch (e: any) {
     console.error('awardReadyBonus:', e?.message || e)
   }

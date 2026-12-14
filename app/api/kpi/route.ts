@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { monthSummary } from '@/lib/kpi/summary'
+import { BONUS_TRACK, READY_BONUS } from '@/lib/kpi/award'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,9 +29,10 @@ export async function GET(req: NextRequest) {
   const m = /^\d{4}-\d{2}$/.test(req.nextUrl.searchParams.get('month') || '')
     ? req.nextUrl.searchParams.get('month')!
     : new Date().toISOString().slice(0, 7)
-  const [rates, emps] = await Promise.all([
+  const [rates, emps, bonusRow] = await Promise.all([
     db.from('kpi_rates').select('*').order('track'),
     db.from('employees').select('id, full_name, role, is_active'),
+    db.from('kpi_rates').select('setup_points').eq('track', BONUS_TRACK).maybeSingle(),
   ])
   if (rates.error) {
     const missing = /kpi_rates|schema cache/.test(rates.error.message)
@@ -51,6 +53,8 @@ export async function GET(req: NextRequest) {
     staff: (emps.data || []).filter((e: any) => e.is_active && ['printer', 'worker'].includes(e.role)).map((e: any) => ({ id: e.id, name: e.full_name }))
       .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))),
     summary,
+    // Tayyor bonusi: jadvalda qator yöq bölsa — avvalgi qiymat (kodda)
+    bonus: bonusRow.data ? Number(bonusRow.data.setup_points) : READY_BONUS,
   })
 }
 
@@ -84,6 +88,18 @@ export async function PUT(req: NextRequest) {
       ...(workers !== undefined ? { workers: workers.length ? workers : null } : {}),
     }).eq('track', r.track)
     if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 })
+  }
+  // Tayyor bonusi (kpi_rates, track = 'bonus'): qator yöq bölsa — birinçi saqlaşda yaratiladi (company_id ni baza qöyadi)
+  if (body?.bonus !== undefined) {
+    const b = Number(body.bonus)
+    if (!(b >= 0 && b <= 100)) return NextResponse.json({ error: 'Tayyor bonusi 0 dan 100 gaça bölishi kerak' }, { status: 400 })
+    const patch = { setup_points: b, per_copy: 0, mode: 'flat', tiers: null, updated_at: new Date().toISOString(), updated_by: actor!.employeeId }
+    const { data: upd, error: bErr } = await db.from('kpi_rates').update(patch).eq('track', BONUS_TRACK).select('track')
+    if (bErr) return NextResponse.json({ error: bErr.message }, { status: 500 })
+    if (!upd?.length) {
+      const { error: insErr } = await db.from('kpi_rates').insert({ track: BONUS_TRACK, label: 'Tayyor bonusi', ...patch })
+      if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 })
+    }
   }
   return NextResponse.json({ ok: true })
 }

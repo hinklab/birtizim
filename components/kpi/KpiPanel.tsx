@@ -28,6 +28,8 @@ export function KpiPanel() {
   const [rates, setRates] = useState<Rate[] | null>(null)
   const [summary, setSummary] = useState<SumRow[]>([])
   const [staff, setStaff] = useState<Staff[]>([])
+  // Tayyor bonusi — buyurtma Tayyor bölganda unda işlagan har bir xodimga (egasi, 14.12: KPI'da özgartiriladi)
+  const [bonus, setBonus] = useState<number>(1)
   const [loadErr, setLoadErr] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -42,7 +44,7 @@ export function KpiPanel() {
       const r = await fetch(`/api/kpi?month=${month}`, { cache: 'no-store' })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
-      if (!opts.keepRates) { setRates(j.rates); setDirty(false) }
+      if (!opts.keepRates) { setRates(j.rates); if (typeof j.bonus === 'number') setBonus(j.bonus); setDirty(false) }
       setSummary(j.summary || [])
       setStaff(j.staff || [])
     } catch (e: any) {
@@ -69,7 +71,7 @@ export function KpiPanel() {
     setSaving(true)
     setSaveErr('')
     try {
-      const r = await fetch('/api/kpi', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rates }) })
+      const r = await fetch('/api/kpi', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rates, bonus }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       setSaved(true)
@@ -88,7 +90,7 @@ export function KpiPanel() {
     <div className="space-y-4">
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         Sinov davri: ballni faqat admin köradi. Ball <b>Tayyorlaş + 1 nusxa balli × nusxa soni</b>, "Bajarildi" bosilgan paytdagi jadval böyiça hisoblanadi
-        va darhol beriladi. Buyurtma <b>Tayyor</b>ga ötganda işlaganlarga +1 bonus. Brak bölsa — şu buyurtma bali qaytarib olinadi (brak bölmagan qism xodimlariniki qoladi).
+        va darhol beriladi. Buyurtma <b>Tayyor</b>ga ötganda işlaganlarga +{fmt(bonus)} bonus. Brak bölsa — şu buyurtma bali qaytarib olinadi (brak bölmagan qism xodimlariniki qoladi).
       </p>
 
       {/* Ball jadvali */}
@@ -196,6 +198,19 @@ export function KpiPanel() {
                   <td className="px-6 py-3 text-right font-semibold tabular-nums text-slate-900">{fmt(points(r, exQty, exPages))}</td>
                 </tr>
               ))}
+              {/* Tayyor bonusi — yangi qiymat faqat bundan keyin Tayyor bölgan buyurtmalarga beriladi */}
+              <tr className="align-top">
+                <td className="px-6 py-3">
+                  <span className="font-medium text-slate-900">Tayyor bonusi</span>
+                  <p className="mt-1 text-xs text-slate-500">Buyurtma Tayyor bölganda unda işlagan har bir xodimga, bir marta</p>
+                </td>
+                <td className="px-3 py-2.5 text-right">
+                  <input aria-label="Tayyor bonusi balli" type="number" min={0} step={0.5} value={bonus}
+                    onChange={(e) => { setBonus(Math.max(0, +e.target.value || 0)); setDirty(true); setSaved(false) }} className={INPUT} />
+                </td>
+                <td className="px-3 py-3 text-xs text-slate-400">nusxaga bog'liq emas</td>
+                <td className="px-6 py-3 text-right font-semibold tabular-nums text-slate-900">{fmt(bonus)}</td>
+              </tr>
             </tbody>
           </table>
         </div>
