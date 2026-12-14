@@ -20,6 +20,25 @@ export const dynamic = 'force-dynamic'
 // CRM lidlar: GET — kanban ma'lumoti; POST — amallar. Kirish: menejerlar, asoşçi, Admin paneli.
 // Menejer faqat o'z lidlarini (va hali biriktirilmaganlarini) ko'radi va o'zgartiradi; admin — hammasini.
 
+/**
+ * Röyxat uçun yengil yozişma (2026-12-14, tezlik 2-bosqiç): har kanalning (Telegram, Instagram) faqat oxirgi xabari.
+ * Kartadagi oxirgi xabar, «javob kutyapti» muddati va kanal belgilari şundan hisoblanadi; to'liq yozişma lid
+ * oçilganda alohida olinadi (?id=…&part=messages). Avval har lid butun yozişmasi bilan har yangilanişda kelardi.
+ */
+function lightLead<T extends { messages?: unknown }>(l: T): T & { msg_count: number; msgs_partial: boolean } {
+  const all = Array.isArray(l.messages) ? (l.messages as any[]) : []
+  const keep = new Set<number>()
+  const seen = new Set<string>()
+  for (let i = all.length - 1; i >= 0 && seen.size < 2; i--) {
+    const ch = all[i]?.channel === 'telegram' ? 'telegram' : 'instagram'
+    if (!seen.has(ch)) { seen.add(ch); keep.add(i) }
+  }
+  const tail = all.filter((_, i) => keep.has(i))
+  return { ...l, messages: tail, msg_count: all.length, msgs_partial: all.length > tail.length }
+}
+/** Qidiruv matni: kiçik harf, böşliqsiz (brauzerdagi qidiruv bilan bir xil) */
+const squash = (v: unknown) => String(v ?? '').toLowerCase().replace(/\s/g, '')
+
 async function guard() {
   const actor = await getFileActor()
   if (!actor) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
@@ -48,19 +67,40 @@ export async function GET(req: NextRequest) {
 
   if (id) {
     if (!UUID_RE.test(id)) return NextResponse.json({ error: 'id notöğri' }, { status: 400 })
+    // part=messages — faqat to'liq yozişma (lid oçilganda); part=card — röyxatdagi bitta karta (Realtime'da faqat özgargan lid)
+    const part = req.nextUrl.searchParams.get('part')
     const [{ data: lead }, { data: events }] = await Promise.all([
-      db.from('leads').select(LEAD_SELECT).eq('id', id).maybeSingle() as unknown as Promise<{ data: any }>,
-      db.from('lead_events').select('id, created_at, type, from_stage, to_stage, note, details, actor:employees(full_name)')
+      db.from('leads').select(part === 'messages' ? 'id, line, assigned_to, messages' : LEAD_SELECT).eq('id', id).maybeSingle() as unknown as Promise<{ data: any }>,
+      part ? Promise.resolve({ data: [] as any[] }) : db.from('lead_events').select('id, created_at, type, from_stage, to_stage, note, details, actor:employees(full_name)')
         .eq('lead_id', id).order('created_at', { ascending: false }).limit(200),
     ])
     if (!lead || !canAccessLeadLine(actor!, lead.line ?? 'main') || (!all && lead.assigned_to && lead.assigned_to !== actor!.employeeId)) {
       return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 })
+    }
+    if (part === 'messages') return NextResponse.json({ messages: Array.isArray(lead.messages) ? lead.messages : [] })
+    if (part === 'card') {
+      const [card] = await withTaskInfo(await withStageSince(await withNetworkNames([await withClientInfo(lead)])))
+      return NextResponse.json({ lead: lightLead(card) })
     }
     const [named] = await withTaskInfo(await withStageSince(await withNetworkNames([await withClientInfo(lead)])))
     return NextResponse.json({ lead: named, events: events || [] })
   }
 
   const archived = req.nextUrl.searchParams.get('archived') === '1'
+  // ?find=matn — xabar matni bo'yiça qidiruv (röyxatda yozişma to'liq emas, şuning uçun serverda): mos lidlar id'lari
+  const find = squash(req.nextUrl.searchParams.get('find')).slice(0, 80)
+  if (find) {
+    let fq = db.from('leads').select('id, messages').limit(archived ? 300 : 1000)
+    fq = archived ? fq.not('archived_at', 'is', null) : fq.is('archived_at', null)
+    fq = line === 'uv' ? fq.eq('line', 'uv') : fq.neq('line', 'uv')
+    if (!all) fq = fq.or(`assigned_to.eq.${actor!.employeeId},assigned_to.is.null`)
+    const { data: rows, error: fe } = await fq
+    if (fe) return NextResponse.json({ error: fe.message }, { status: 500 })
+    const ids = ((rows || []) as { id: string; messages: unknown }[])
+      .filter((l) => Array.isArray(l.messages) && (l.messages as any[]).some((m) => squash(m?.text).includes(find)))
+      .map((l) => l.id)
+    return NextResponse.json({ ids })
+  }
   let q = db.from('leads').select(LEAD_SELECT).order('last_inbound_at', { ascending: false }).limit(archived ? 300 : 1000)
   q = archived ? q.not('archived_at', 'is', null) : q.is('archived_at', null)
   q = line === 'uv' ? q.eq('line', 'uv') : q.neq('line', 'uv')
@@ -90,7 +130,7 @@ export async function GET(req: NextRequest) {
   // Uchta qo'shimcha so'rov bir-biriga bog'liq emas — parallel (avval ketma-ket edi: bazaga 3 ta navbatma-navbat murojaat)
   const [withClients, withNames, withSince, withTasks] = await Promise.all([withClientInfoMany(visible), withNetworkNames(visible), withStageSince(visible), withTaskInfo(visible)])
   return NextResponse.json({
-    leads: visible.map((_, i) => ({ ...withClients[i], ...withNames[i], ...withSince[i], ...withTasks[i] })),
+    leads: visible.map((_, i) => lightLead({ ...withClients[i], ...withNames[i], ...withSince[i], ...withTasks[i] })),
     reasons: reasons || [],
     stages,
     leadForm,

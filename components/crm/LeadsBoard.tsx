@@ -68,6 +68,10 @@ export type Lead = {
   contact_raw: string | null
   first_message: string | null
   messages: { text: string; at: string; from?: 'client' | 'bot' | 'manager'; channel?: 'telegram' | 'instagram' }[]
+  /** Röyxatda yozişma to'liq emas (har kanalning oxirgi xabari, 2026-12-14): jami xabarlar soni va «to'liq emas» belgisi.
+   *  To'liq yozişma lid oçilganda olinadi — useLeadMessages */
+  msg_count?: number
+  msgs_partial?: boolean
   updated_at?: string | null
   /** Joriy bosqiçga qaçon tuşgan (server, aloqa tarixidan) — majburiyat muddati uçun */
   stage_since?: string | null
@@ -326,13 +330,45 @@ export function LeadsBoard() {
   }, [archived, crmLine])
 
   useEffect(() => { seenRef.current = null; setLeads(null); void load() }, [load])
+  // Realtime (2026-12-14, tezlik 2-bosqiç): faqat özgargan lid kartasi yangilanadi. Avval istalgan lidda istalgan
+  // özgariş (har kelgan xabar) butun röyxatni qayta yuklardi. Birdan ko'p lid özgarsa (import) — to'liq yangilaş.
+  const viewRef = useRef({ archived, uv: crmLine === 'uv' })
+  viewRef.current = { archived, uv: me.line ? me.line === 'uv' : crmLine === 'uv' } // me.line — server aytgan haqiqiy körinişi
   useEffect(() => {
     const supabase = createClient()
     let t: ReturnType<typeof setTimeout> | null = null
+    const pending = new Set<string>()
+    let full = false
+    const one = async (id: string) => {
+      const r = await fetch(`/api/leads?id=${id}&part=card`, { cache: 'no-store' })
+      if (r.status !== 200 && r.status !== 404) throw new Error(String(r.status))
+      const lead = r.status === 200 ? ((await r.json()).lead as Lead | undefined) : undefined
+      const v = viewRef.current
+      // Bu körinişga tegişli emas (arxivga ötdi, boşqa CRM, boşqa menejerga berildi, öçirildi) — röyxatdan çiqadi
+      const show = Boolean(lead) && Boolean(lead!.archived_at) === v.archived && ((lead!.line ?? 'main') === 'uv') === v.uv
+      setLeads((prev) => {
+        if (!prev) return prev
+        const i = prev.findIndex((x) => x.id === id)
+        if (!show) return i < 0 ? prev : prev.filter((x) => x.id !== id)
+        if (i < 0) return [lead!, ...prev]
+        if (JSON.stringify(prev[i]) === JSON.stringify(lead)) return prev
+        const next = prev.slice(); next[i] = lead!
+        return next
+      })
+      if (show && seenRef.current && !seenRef.current.has(id)) { seenRef.current.add(id); setArrived(new Set([id])) }
+    }
+    const flush = () => {
+      t = null
+      const ids = Array.from(pending); pending.clear()
+      if (full || ids.length > 4) { full = false; void load(); return }
+      void Promise.all(ids.map(one)).catch(() => void load())
+    }
     const ch = supabase.channel('crm_leads')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, (p) => {
+        const id = ((p.new as { id?: string } | null)?.id || (p.old as { id?: string } | null)?.id) as string | undefined
+        if (id) pending.add(id); else full = true
         if (t) clearTimeout(t)
-        t = setTimeout(() => void load(), 600)
+        t = setTimeout(flush, 600)
       })
       .subscribe()
     return () => { if (t) clearTimeout(t); supabase.removeChannel(ch) }
@@ -359,6 +395,25 @@ export function LeadsBoard() {
   }, [leads, now, today, archived])
   const overdueIds = useMemo(() => new Set(tasks.filter((t) => obligationState(t.o, now) === 'overdue').map((t) => t.l.id)), [tasks, now])
 
+  // Xabar matni bo'yiça qidiruv serverda (2026-12-14): röyxatda har lidning faqat oxirgi xabarlari bor.
+  // 3 ta belgidan boşlab, yozib bölgaç (350 ms) so'raladi; javob kelguniça röyxatdagi ma'lumot bo'yiça qidiriladi
+  const [found, setFound] = useState<{ q: string; ids: Set<string> }>({ q: '', ids: new Set() })
+  useEffect(() => {
+    const s = q.trim().toLowerCase().replace(/^[@+]/, '').replace(/\s/g, '')
+    if (s.length < 3) return
+    let live = true
+    const t = setTimeout(() => {
+      const qs = new URLSearchParams({ find: s })
+      if (archived) qs.set('archived', '1')
+      if (crmLine === 'uv') qs.set('line', 'uv')
+      fetch(`/api/leads?${qs}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (live && Array.isArray(j?.ids)) setFound({ q: s, ids: new Set(j.ids as string[]) }) })
+        .catch(() => { /* tarmoq xatosi — röyxatdagi ma'lumot bo'yiça qidiruv qoladi */ })
+    }, 350)
+    return () => { live = false; clearTimeout(t) }
+  }, [q, archived, crmLine])
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase().replace(/^[@+]/, '').replace(/\s/g, '')
     return (leads || []).filter((l) => {
@@ -371,10 +426,12 @@ export function LeadsBoard() {
       }
       if (onlyOverdue && !overdueIds.has(l.id)) return false
       if (!s) return true
+      // Xabar matni bo'yiça — serverdan (röyxatda yozişma to'liq emas): found.ids şu sörovga tegişli bölsa
+      if (found.q === s && found.ids.has(l.id)) return true
       return [l.phone, l.telegram, l.instagram, l.contact_raw, l.first_message, l.client_label, ...(l.messages || []).map((m) => m.text)]
         .some((x) => (x || '').toLowerCase().replace(/\s/g, '').includes(s))
     })
-  }, [leads, q, fManager, fSource, fReason, pFrom, pTo, onlyOverdue, overdueIds])
+  }, [leads, q, found, fManager, fSource, fReason, pFrom, pTo, onlyOverdue, overdueIds])
   // Takror bölişi mumkin lidlar: bir xil telefon, Instagram, Telegram yoki bazadagi bitta mijozga boğlangan faol lidlar.
   // Har juftlikda eskirog'i qoladi (tarixi uzunroq), yangisi unga qöşiladi.
   const duplicates = useMemo(() => {
@@ -1287,12 +1344,46 @@ function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, f
   return <SplitWindow left={body} right={side} onClose={onClose} closing={closing} narrowWidth={width} />
 }
 
+/** To'liq yozişmalar xotirasi: lid qayta oçilganda darhol körinadi, fonda yangilanadi */
+const fullMsgs = new Map<string, { key: string; messages: Lead['messages'] }>()
+/**
+ * Lidning to'liq yozişmasi. Röyxatda har lidning faqat oxirgi xabarlari keladi (tezlik uçun) — suhbat oçilganda
+ * to'liq yozişma serverdan olinadi. Yangi xabar kelsa (röyxatdagi oxirgi xabar yoki soni özgarsa) — qayta olinadi;
+ * ungaça eski to'liq yozişma + yangi kelgan oxirgi xabar körsatiladi (xabar keçikmasin).
+ */
+function useLeadMessages(l: Lead): Lead['messages'] {
+  const tail = l.messages || []
+  const key = `${l.msg_count ?? tail.length}|${tail[tail.length - 1]?.at || ''}`
+  const [, bump] = useState(0)
+  useEffect(() => {
+    if (!l.msgs_partial || fullMsgs.get(l.id)?.key === key) return
+    let live = true
+    fetch(`/api/leads?id=${l.id}&part=messages`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j || !Array.isArray(j.messages)) return
+        if (fullMsgs.size > 40) fullMsgs.delete(fullMsgs.keys().next().value as string)
+        fullMsgs.set(l.id, { key, messages: j.messages })
+        if (live) bump((n) => n + 1)
+      })
+      .catch(() => { /* tarmoq xatosi — oxirgi xabarlar körinib turadi */ })
+    return () => { live = false }
+  }, [l.id, key, l.msgs_partial])
+  if (!l.msgs_partial) return tail
+  const hit = fullMsgs.get(l.id)
+  if (!hit) return tail
+  if (hit.key === key) return hit.messages
+  const lastAt = hit.messages[hit.messages.length - 1]?.at || ''
+  return [...hit.messages, ...tail.filter((m) => (m.at || '') > lastAt)]
+}
+
 /**
  * Lid suhbati (L22, egasi 28.11): lid oynasining o'ng yarmida. Kanallar — Instagram va (lid Telegram'da yozişgan
  * bo'lsa yoki Telegram username'i bo'lsa) Telegram. Ma'lumot — `leads.messages`; panel — umumiy ChatPanel.
  */
 export function LeadChat({ lead: l, onSent, compact }: { lead: Lead; onSent: () => void; compact?: boolean }) {
-  const all: ChatMsg[] = (l.messages?.length ? l.messages : l.first_message ? [{ text: l.first_message, at: l.created_at }] : []) as ChatMsg[]
+  const msgs = useLeadMessages(l)
+  const all: ChatMsg[] = (msgs.length ? msgs : l.first_message ? [{ text: l.first_message, at: l.created_at }] : []) as ChatMsg[]
   const has = (c: ChatChannel) => all.some((m) => chOf(m) === c)
   // Kanal körinadi: yozişma bor bo'lsa yoki lidda şu kanal username'i bo'lsa (Instagram — manbasi Instagram bo'lsa ham)
   // Kanali yozilmagan xabar (masalan qönğiroq lidining birinçi izohi) Instagram deb sanalmaydi
