@@ -69,7 +69,7 @@ export function CallList({ calls, withContact }: { calls: Call[]; withContact?: 
               </p>
             )}
             {c.audio
-              ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-full" /></div>
+              ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy className="w-full" /></div>
               : c.recording_status === 'pending' ? <p className="mt-1 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
               : c.recording_status === 'failed' ? <p className="mt-1 text-xs text-amber-700">Yozuv köçmadi</p>
               : c.recording_status === 'saved' ? <p className="mt-1 text-xs text-amber-700">Yozuv saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)</p>
@@ -97,7 +97,7 @@ export function CallEntry({ call: c }: { call: Call }) {
         <span className="text-slate-600">{c.direction === 'out' ? 'çiquvçi' : 'kiruvçi'}{c.answered ? `, ${dur(c.duration)}` : ', javobsiz'}</span>
       </p>
       {c.audio
-        ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-full" /></div>
+        ? <div className="mt-1.5"><VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy className="w-full" /></div>
         : c.recording_status === 'pending' ? <p className="mt-0.5 text-xs text-slate-500">Yozuv köçirilmoqda…</p>
         : c.recording_status === 'failed' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv köçmadi</p>
         : c.recording_status === 'saved' ? <p className="mt-0.5 text-xs text-amber-700">Yozuv saqlangan, lekin oçilmadi (fayl omboriga ulanmagan)</p> : null}

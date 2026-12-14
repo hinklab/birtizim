@@ -211,7 +211,7 @@ export function CallsPage() {
                       <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-500">{when(c.started_at)}</td>
                       <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">{c.answered ? dur(c.duration) : '—'}</td>
                       <td className="py-2.5 pl-3 pr-5">
-                        {c.audio ? <VoiceNote src={c.audio} duration={c.duration} tone="ink" className="w-64" />
+                        {c.audio ? <VoiceNote src={c.audio} duration={c.duration} tone="ink" lazy className="w-64" />
                           : c.recording_status === 'pending' ? <span className="text-xs text-slate-500">köçirilmoqda…</span>
                           : c.recording_status === 'failed' ? <span className="text-xs text-amber-700">köçmadi</span>
                           : c.recording_status === 'saved' ? <span className="text-xs text-amber-700" title="Yozuv saqlangan, lekin bu serverda fayl omboriga (R2) ulanmagan — tinglab bölmaydi">saqlangan, oçilmadi</span>

@@ -57,7 +57,8 @@ async function handle(req: NextRequest) {
   const db = serviceClient()
   const sp = req.nextUrl.searchParams
 
-  const teams = new Map((await loadSalesPlan()).rows.map((r) => [r.id, r.name]))
+  // Jamoa nomlari — asosiy so'rov bilan bir vaqtda olinadi
+  const teamsP = loadSalesPlan().then((p) => new Map(p.rows.map((r) => [r.id, r.name]))).catch(() => new Map<string, string>())
 
   // Qo'ng'iroqlar sahifasi (admin va rahbar): hamma qo'ng'iroq, eng yangisi tepada. Filtrlar: who=<xodim id | row:<jamoa> | none>,
   // line=<raqam>, rec=1 (faqat yozuvi bor), q=<mijoz raqami yoki ismi>, before=<ISO> (keyingi sahifa)
@@ -81,18 +82,21 @@ async function handle(req: NextRequest) {
     const { data, error } = await q.order('started_at', { ascending: false }).limit(101)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     const rows = (data || []) as any[]
+    // Mijoz, lid bosqiçi, xodimlar va raqamlar — hammasi bir vaqtda (ketma-ket kutilsa sahifa sekin oçilardi, 2026-12-14)
+    const matchClients = async () => {
     // Mijoz (egasi, 2026-12-14): qöng'iroqqa mijoz boğlanmagan bölsa — raqami bo'yiça bazadagi mijoz topiladi.
     // Mijoz bölsa qator binafşa, lid rangi undan keyin
     try {
       const need = Array.from(new Set(rows.filter((c) => !c.client_id && c.phone).map((c) => String(c.phone).replace(/\D/g, '').slice(-9)).filter((d) => d.length === 9)))
       const pat = (d: string) => `%${d.slice(0, 2)}%${d.slice(2, 5)}%${d.slice(5, 7)}%${d.slice(7)}`
       const found: any[] = []
-      for (let i = 0; i < need.length; i += 25) {
-        const part = need.slice(i, i + 25)
-        const or = part.flatMap((d) => [`phone_primary.ilike.${pat(d)}`, `phone_secondary.ilike.${pat(d)}`]).join(',')
-        const { data } = await db.from('clients').select('id, first_name, last_name, company_name, total_orders, phone_primary, phone_secondary').or(or).limit(200)
-        found.push(...((data || []) as any[]))
-      }
+      const parts: string[][] = []
+      for (let i = 0; i < need.length; i += 25) parts.push(need.slice(i, i + 25))
+      const got = await Promise.all(parts.map((part) => db.from('clients')
+        .select('id, first_name, last_name, company_name, total_orders, phone_primary, phone_secondary')
+        .or(part.flatMap((d) => [`phone_primary.ilike.${pat(d)}`, `phone_secondary.ilike.${pat(d)}`]).join(','))
+        .limit(200).then((r) => (r.data || []) as any[])))
+      for (const g of got) found.push(...g)
       const byDigits = new Map<string, any>()
       for (const cl of found) for (const ph of [cl.phone_primary, cl.phone_secondary]) {
         const d = String(ph || '').replace(/\D/g, '').slice(-9)
@@ -106,14 +110,19 @@ async function handle(req: NextRequest) {
     } catch (e: any) {
       console.error('calls client match:', e?.message || e)
     }
+    }
+    const matchLeads = async () => {
     // Qator rangi (egasi, 2026-12-12): lid bosqiçi — lidga boğlangan yoki şu raqamdagi lid (eng yangisi).
     // Lid yöq — notanish raqam (to'q sariq), jarayon/buyurtma — yaşil, bekor — qizil
     try {
       const ids = Array.from(new Set(rows.map((c) => c.lead_id).filter(Boolean))) as string[]
       const phones = Array.from(new Set(rows.filter((c) => !c.lead_id && c.phone).map((c) => c.phone))) as string[]
       const found: { id: string; phone: string | null; stage: string }[] = []
-      if (ids.length) found.push(...(((await db.from('leads').select('id, phone, stage').in('id', ids)).data || []) as any[]))
-      if (phones.length) found.push(...(((await db.from('leads').select('id, phone, stage').in('phone', phones).order('created_at', { ascending: true })).data || []) as any[]))
+      const [byIdRows, byPhoneRows] = await Promise.all([
+        ids.length ? db.from('leads').select('id, phone, stage').in('id', ids).then((r) => (r.data || []) as any[]) : Promise.resolve([] as any[]),
+        phones.length ? db.from('leads').select('id, phone, stage').in('phone', phones).order('created_at', { ascending: true }).then((r) => (r.data || []) as any[]) : Promise.resolve([] as any[]),
+      ])
+      found.push(...byIdRows, ...byPhoneRows)
       const byId = new Map(found.map((l) => [l.id, l]))
       const byPhone = new Map(found.filter((l) => l.phone).map((l) => [l.phone as string, l]))
       for (const c of rows) {
@@ -125,7 +134,9 @@ async function handle(req: NextRequest) {
       // Rang — qöşimça ma'lumot: topilmasa ham röyxat çiqaveradi
       console.error('calls lead stage:', e?.message || e)
     }
-    const [{ data: staff }, { data: seen }] = await Promise.all([
+    }
+    const [, , teams, { data: staff }, { data: seen }] = await Promise.all([
+      matchClients(), matchLeads(), teamsP,
       db.from('employees').select('id, full_name').eq('is_active', true).in('role', ['manager', 'admin', 'uv']).order('full_name'),
       db.from('calls').select('line:raw->>line').order('started_at', { ascending: false }).limit(500),
     ])
@@ -152,6 +163,7 @@ async function handle(req: NextRequest) {
       : q.in('employee_id', ids)
     const { data, error } = await q.order('started_at', { ascending: false }).limit(50)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const teams = await teamsP
     return NextResponse.json({ calls: ((data || []) as any[]).map((c) => shape(c, teams)) })
   }
 
@@ -166,6 +178,7 @@ async function handle(req: NextRequest) {
   q = phone ? q.or(`lead_id.eq.${leadId},phone.eq.${phone}`) : q.eq('lead_id', leadId)
   const { data, error } = await q.order('started_at', { ascending: false }).limit(50)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  const teams = await teamsP
   return NextResponse.json({ calls: ((data || []) as any[]).map((c) => shape(c, teams)) })
 }
 

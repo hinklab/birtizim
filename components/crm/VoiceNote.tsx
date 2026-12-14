@@ -13,6 +13,21 @@ const BARS = 44
 const SPEEDS = [1, 1.5, 2] as const
 /** Bir fayl to'lqini qayta hisoblanmasin (chat qayta chizilganda) */
 const peaksCache = new Map<string, number[]>()
+/** To'lqin brauzerda ham saqlanadi (qayta oçilganda fayl yana yuklanmasin). Kalit — fayl manzili, imzosiz */
+const LS_KEY = 'voice.peaks.v1'
+const fileKey = (src: string) => src.split('?')[0]
+function storedPeaks(src: string): number[] | null {
+  try { return (JSON.parse(localStorage.getItem(LS_KEY) || '{}') as Record<string, number[]>)[fileKey(src)] ?? null } catch { return null }
+}
+function storePeaks(src: string, peaks: number[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(LS_KEY) || '{}') as Record<string, number[]>
+    all[fileKey(src)] = peaks.map((v) => Math.round(v * 100) / 100)
+    const keys = Object.keys(all)
+    for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete all[k] // eng eskilari çiqib ketadi
+    localStorage.setItem(LS_KEY, JSON.stringify(all))
+  } catch { /* joy tugagan yoki yopiq rejim */ }
+}
 
 async function loadPeaks(src: string): Promise<number[] | null> {
   const hit = peaksCache.get(src)
@@ -36,6 +51,7 @@ async function loadPeaks(src: string): Promise<number[] | null> {
     const max = Math.max(...raw, 1e-6)
     const peaks = raw.map((v) => Math.max(0.12, Math.min(1, v / max)))
     peaksCache.set(src, peaks)
+    storePeaks(src, peaks)
     return peaks
   } catch {
     return null
@@ -55,11 +71,14 @@ let nowPlaying: HTMLAudioElement | null = null
  * `tone`: 'tg' — chatdagi Telegram uslubi (ko'k); 'ink' — sayt rangi (qo'ng'iroq yozuvlari, 2026-12-12).
  * `className` — o'lcham (standart 300 px).
  */
-export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', className }: {
+export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', className, lazy = false }: {
   src: string; duration?: number | null; ours?: boolean; tone?: 'tg' | 'ink'; className?: string
+  /** Röyxatda (Qöng'iroqlar, lid tarixi): fayl ▶ bosilgunça yuklanmaydi — 100 ta qator 100 ta faylni tortmasin (2026-12-14) */
+  lazy?: boolean
 }) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const [peaks, setPeaks] = useState<number[] | null>(() => peaksCache.get(src) ?? null)
+  const [wanted, setWanted] = useState(!lazy)
   const [playing, setPlaying] = useState(false)
   const [loading, setLoading] = useState(false)
   const [time, setTime] = useState(0)
@@ -68,13 +87,18 @@ export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', clas
 
   useEffect(() => {
     let alive = true
-    if (!peaks) loadPeaks(src).then((p) => { if (alive) setPeaks(p ?? Array(BARS).fill(0.3)) })
+    if (!peaks) {
+      const saved = storedPeaks(src)
+      if (saved) { peaksCache.set(src, saved); setPeaks(saved) }
+      else if (wanted) loadPeaks(src).then((p) => { if (alive) setPeaks(p ?? Array(BARS).fill(0.3)) })
+    }
     return () => { alive = false }
-  }, [src, peaks])
+  }, [src, peaks, wanted])
 
   const toggle = async () => {
     const a = audioRef.current
     if (!a) return
+    setWanted(true)
     if (!a.paused) { a.pause(); return }
     setLoading(true)
     try { await a.play() } catch { /* foydalanuvchi to'xtatdi yoki format o'qilmadi */ } finally { setLoading(false) }
@@ -102,7 +126,7 @@ export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', clas
 
   return (
     <div className={cn('flex items-center gap-3 w-[300px] max-w-full py-0.5', className)}>
-      <audio ref={audioRef} src={src} preload="metadata"
+      <audio ref={audioRef} src={src} preload={lazy ? 'none' : 'metadata'}
         onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setTotal(d) }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onPlay={(e) => {
