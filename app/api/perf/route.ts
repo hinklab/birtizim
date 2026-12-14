@@ -57,13 +57,16 @@ export async function GET(req: NextRequest) {
   const end = Math.ceil((Date.now() + TZ) / step) * step - TZ
   const start = end - Math.ceil(days * 86_400_000 / step) * step
   const { data, error } = await serviceClient().from('perf_events')
-    .select('created_at, kind, page, duration_ms')
+    .select('created_at, kind, page, duration_ms, detail')
     .gte('created_at', new Date(start).toISOString()).order('created_at', { ascending: true }).limit(20000)
   if (error) {
     if (MISSING(error.message)) return NextResponse.json({ ready: false })
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
-  const rows = (data || []) as { created_at: string; kind: string; page: string; duration_ms: number }[]
+  // Eski soxta yozuvlar (14.12 gaça brauzer sichqoncha ustidan ötiş va fayl sudrașni ham «keç javob» deb yozardi) hisobga olinmaydi
+  const HOVER = /^(pointer|mouse)(enter|leave|over|out)$|^drag|^drop$/
+  const rows = ((data || []) as { created_at: string; kind: string; page: string; duration_ms: number; detail: string | null }[])
+    .filter((r) => !(r.kind === 'input' && (HOVER.test(r.detail || '') || r.duration_ms > 60_000)))
   const n = Math.round((end - start) / step)
   const buckets = Array.from({ length: n }, (_, i) => ({ t: start + i * step, pen: 0, count: 0, kinds: {} as Record<string, number>, worst: null as null | { kind: string; page: string; ms: number } }))
   const byKind = new Map<string, { kind: string; count: number; total: number; max: number }>()

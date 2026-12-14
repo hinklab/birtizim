@@ -78,6 +78,10 @@ export function startPerfReport(): () => void {
   // deb sanaydi (14.12 da 34 ta soxta yozuv). Bir xil hodisa ketma-ket kelsa — 3 soniyada bitta yozuv (eng uzuni)
   const lastInput = new Map<string, { at: number; ev: Ev }>()
   watch('event', { durationThreshold: INPUT_MS } as PerformanceObserverInit, (e) => {
+    // Faqat haqiqiy harakat (bosiş, yoziş, teginiş — interactionId > 0). Sichqoncha ustidan öting (pointerenter, mouseover …)
+    // hisoblanmaydi: varaq yaşirin turganda bular 100+ soniyalik soxta «keç javob» berardi (14.12, Dashboard).
+    // 60 s dan uzun «javob» ham soxta (alert/confirm oynasi yoki uxlagan kompyuter)
+    if (!((e as any).interactionId > 0) || e.duration > 60_000) return
     if (e.duration < INPUT_MS || /^drag|^drop$/.test(e.name) || duringPrint(e)) return
     const prev = lastInput.get(e.name)
     if (prev && e.startTime - prev.at < 3000) { prev.ev.ms = Math.max(prev.ev.ms, Math.round(e.duration)); return }
