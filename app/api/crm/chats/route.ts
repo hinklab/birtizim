@@ -18,12 +18,13 @@ export async function GET() {
   if (!actor?.employeeId || !canUseLeads(actor)) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
   const uv = isUvActor(actor)
   const all = seesAllLeads(actor) || uv || Boolean((await supervisorAccess(actor))?.supervisor)
-  let q = serviceClient().from('leads').select('id, assigned_to, stage, result, messages').is('archived_at', null).limit(1000)
+  // Faqat oxirgi xabar (messages->-1): son uçun butun yozişma kerak emas — javob 10+ baravar kiçik (2026-12-14, tezlik 1-bosqiç)
+  let q = serviceClient().from('leads').select('id, assigned_to, stage, result, last:messages->-1').is('archived_at', null).limit(1000)
   q = uv ? q.eq('line', 'uv') : q.neq('line', 'uv')
   if (!all) q = q.eq('assigned_to', actor.employeeId)
   const [{ data, error }, reads] = await Promise.all([q, loadChatReads()])
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const rows = ((data || []) as (ChatLeadLite & { id: string })[]).filter(isChat)
+  const rows = ((data || []) as any[]).map(({ last, ...l }) => ({ ...l, messages: last ? [last] : [] }) as ChatLeadLite & { id: string }).filter(isChat)
   const chats = rows.length
   const waiting = rows.filter((l) => chatWaits(l, reads?.get(`lead:${l.id}`))).length
   // «Javob shart emas» belgilari — panel ro'yxati ham shulardan hisoblaydi (faqat ko'rinadigan lidlarniki)

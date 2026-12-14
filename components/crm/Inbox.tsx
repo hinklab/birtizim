@@ -19,6 +19,7 @@ import { LeadChat, ago, leadName, leadTitle, type Lead } from '@/components/crm/
 import { LoadError } from '@/components/ui/load-error'
 import { applyStageConfig, stageLabelOfLead } from '@/lib/crm/stages'
 import { cn } from '@/lib/utils'
+import { SAVE_KEY, CHAT_OPEN_EVENT } from '@/lib/crm/chatDock'
 
 type Msg = { text: string; at: string; from?: 'client' | 'bot' | 'manager'; channel?: 'telegram' | 'instagram' }
 
@@ -29,9 +30,8 @@ const lastAt = (l: Lead) => chatLastAt(l)
 /** Panel holati (qidiruv, filtrlar, ochiq suhbat) — panel yopib ochilganda saqlanadi (shu brauzer oynasi davomida) */
 type Section = 'leads' | 'clients' | 'other'
 type Saved = { q: string; onlyWaiting: boolean; manager: string; channel: string; openId: string | null; section: Section; tgId: number | null }
-export const SAVE_KEY = 'crm-chat-dock'
+export { SAVE_KEY, CHAT_OPEN_EVENT } from '@/lib/crm/chatDock'
 /** Bildirişnoma bosilganda chat paneli shu hodisa bilan ochiladi: detail { leadId } yoki { tgId }; panel `handled = true` qo'yadi */
-export const CHAT_OPEN_EVENT = 'crm-chat-open'
 function loadSaved(): Partial<Saved> {
   try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || '{}') } catch { return {} }
 }

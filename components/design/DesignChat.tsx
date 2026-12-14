@@ -6,9 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { CheckCircle2, ChevronsRight, Circle, Download, FileText, Loader2, Mic, Paperclip, RotateCcw, Send, Square, Video, X } from 'lucide-react'
-import Lightbox from 'yet-another-react-lightbox'
-import Zoom from 'yet-another-react-lightbox/plugins/zoom'
-import 'yet-another-react-lightbox/styles.css'
+import dynamic from 'next/dynamic'
 import { VoiceNote } from '@/components/crm/VoiceNote'
 import { MediaPlayer } from '@/components/media/MediaPlayer'
 import { usePdfViewer } from '@/components/media/usePdfViewer'
@@ -16,6 +14,9 @@ import { alertDialog } from '@/components/ui/app-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { fileDownloadUrl, uploadOrderFile } from '@/lib/storage/uploadClient'
 import { cn } from '@/lib/utils'
+
+// Rasm köriş oynasi faqat rasm bosilganda yuklanadi (2026-12-14, tezlik 1-bosqiç)
+const ImageLightbox = dynamic(() => import('@/components/media/ImageLightbox'), { ssr: false })
 
 type Media = { kind: 'audio' | 'image' | 'video' | 'file'; key: string; type: string; name?: string | null; size?: number; duration?: number | null; note?: boolean }
 type Msg = {
@@ -399,7 +400,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
         </div>
       )}
       {pdf.viewer}
-      <Lightbox open={Boolean(image)} close={() => setImage(null)} slides={image ? [{ src: image.src, alt: image.name }] : []} plugins={[Zoom]} />
+      {image && <ImageLightbox close={() => setImage(null)} slides={[{ src: image.src, alt: image.name }]} />}
     </section>
   )
 }

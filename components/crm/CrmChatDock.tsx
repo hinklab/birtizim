@@ -6,13 +6,17 @@
 // Kimga: admin, menejer (faqat o'ziga biriktirilganlar), call center rahbari (hammasi, kim yozişayotgani bilan).
 
 import { useCallback, useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
-import { m } from 'motion/react'
 import { MessagesSquare } from 'lucide-react'
-import { Modal } from '@/components/ui/modal'
-import { MotionProvider } from '@/components/motion/MotionProvider'
-import { ENTER_T, EXIT_T, useSplitClose } from '@/components/crm/SplitWindow'
-import { CHAT_OPEN_EVENT, Inbox, SAVE_KEY } from '@/components/crm/Inbox'
+import { CHAT_OPEN_EVENT, SAVE_KEY } from '@/lib/crm/chatDock'
+import { createClient } from '@/lib/supabase/client'
+
+// Panel kodi (Yozişmalar, lidlar, chat — yuzlab KB) faqat kerak bölganda yuklanadi: tugma ustiga kelinganda
+// oldindan, bosilganda — oçiladi. Avval bu kod har sahifa bilan birga yuklanardi (2026-12-14, tezlik 1-bosqiç)
+const loadDrawer = () => import('@/components/crm/CrmChatDrawer')
+const ChatDrawer = dynamic(loadDrawer, { ssr: false })
+const warmDrawer = () => { void loadDrawer().catch(() => {}) }
 
 // Bu sahifalarda tugma ko'rinmaydi: Yozişmalar sahifasining o'zi va dizayn sahifalari (o'ng pastda o'z chati bor)
 const HIDE = [/^\/leads\/yozishmalar/, /^\/design\//, /^\/orders\/[^/]+\/design/]
@@ -34,11 +38,32 @@ export function CrmChatDock() {
   }, [])
   useEffect(() => {
     void load()
-    // Yangi xabar tezroq ko'rinsin: har 30 soniyada va oynaga qaytilganda
-    const i = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30_000)
-    const onFocus = () => void load()
-    window.addEventListener('focus', onFocus)
-    return () => { window.clearInterval(i); window.removeEventListener('focus', onFocus) }
+    // Son qaçon yangilanadi (2026-12-14, tezlik 1-bosqiç — avval har 30 soniyada so'ralardi, kun bo'yi har oçiq oynada):
+    //  • lidlarda özgariş bölganda (Realtime) va yangi bildirişnoma kelganda — darhol, lekin 5 soniyada ko'pi bilan bir marta;
+    //  • oynaga qaytilganda; zaxira — har 2 daqiqada (lidsiz Telegram suhbatlari uçun)
+    let last = Date.now(), timer: number | null = null, dirty = false
+    const kick = () => {
+      if (document.visibilityState !== 'visible') { dirty = true; return }
+      if (timer) return
+      timer = window.setTimeout(() => { timer = null; last = Date.now(); dirty = false; void load() }, Math.max(600, 5000 - (Date.now() - last)))
+    }
+    const onBack = () => { if (document.visibilityState === 'visible' && (dirty || Date.now() - last > 30_000)) kick() }
+    const i = window.setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - last >= 110_000) kick() }, 120_000)
+    const supabase = createClient()
+    const ch = supabase.channel('crm_chat_dock')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, kick)
+      .subscribe()
+    window.addEventListener('focus', onBack)
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('pf-notify', kick)
+    return () => {
+      window.clearInterval(i)
+      if (timer) window.clearTimeout(timer)
+      void supabase.removeChannel(ch)
+      window.removeEventListener('focus', onBack)
+      document.removeEventListener('visibilitychange', onBack)
+      window.removeEventListener('pf-notify', kick)
+    }
   }, [load])
 
   // «Lid / mijoz yozdi» bildirişnomasi bosildi — lid kartasi emas, shu suhbatning o'zi ochiladi
@@ -66,7 +91,7 @@ export function CrmChatDock() {
   if (hidden) return null
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+      <button type="button" onClick={() => setOpen(true)} onPointerEnter={warmDrawer} onPointerDown={warmDrawer} onFocus={warmDrawer} aria-haspopup="dialog"
         aria-label={waiting ? `Yozişmalar: ${waiting} ta suhbat javob kutyapti` : 'Yozişmalar'} title="Yozişmalar"
         className="crm-chat-dock fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 h-14 w-14 rounded-2xl bg-[#373435] text-white shadow-lg shadow-black/20 inline-flex items-center justify-center transition-transform duration-200 hover:scale-105 hover:bg-[#2b2829] active:scale-95 print:hidden">
         <MessagesSquare className="w-6 h-6" aria-hidden="true" />
@@ -78,20 +103,5 @@ export function CrmChatDock() {
       </button>
       {open && <ChatDrawer nonce={nonce} onClose={() => { setOpen(false); void load() }} />}
     </>
-  )
-}
-
-function ChatDrawer({ nonce, onClose }: { nonce: number; onClose: () => void }) {
-  const { closing, close } = useSplitClose(onClose)
-  return (
-    <MotionProvider>
-      <Modal isOpen onClose={close}
-        contentClassName="fixed inset-y-0 right-0 w-[min(100vw,max(30rem,34vw))] max-w-none max-h-none h-full rounded-none shadow-none bg-transparent overflow-visible !animate-none">
-        <m.div className="h-full bg-white border-l border-slate-200"
-          initial={{ x: '100%' }} animate={{ x: closing ? '100%' : '0%' }} transition={closing ? EXIT_T : ENTER_T}>
-          <Inbox key={nonce} dock onClose={close} />
-        </m.div>
-      </Modal>
-    </MotionProvider>
   )
 }

@@ -15,13 +15,11 @@ import { InstagramLogo, TelegramLogo } from '@/components/crm/BrandIcons'
 import { TemplatesButton } from '@/components/crm/ChatTemplates'
 import { SPLIT_FOOT_MIN_H, SPLIT_HEAD_H } from '@/components/crm/SplitWindow'
 import { formatDayTime } from '@/lib/utils/format'
-import Lightbox from 'yet-another-react-lightbox'
-import Zoom from 'yet-another-react-lightbox/plugins/zoom'
-import Counter from 'yet-another-react-lightbox/plugins/counter'
-import Download from 'yet-another-react-lightbox/plugins/download'
-import 'yet-another-react-lightbox/styles.css'
-import 'yet-another-react-lightbox/plugins/counter.css'
+import dynamic from 'next/dynamic'
 import { cn } from '@/lib/utils'
+
+// Rasm köriş oynasi faqat rasm bosilganda yuklanadi (2026-12-14, tezlik 1-bosqiç)
+const ImageLightbox = dynamic(() => import('@/components/media/ImageLightbox'), { ssr: false })
 
 export type ChatChannel = 'instagram' | 'telegram'
 /** Suhbatdagi media — R2 da (L24), /api/leads/media orqali */
@@ -390,10 +388,10 @@ export function ChatPanel({ messages, channels, onSend, onSendFile, onSent, load
         </form>
       )}
       {pdf.viewer}
-      <Lightbox open={viewer >= 0} index={Math.max(0, viewer)} close={() => setViewer(-1)}
-        slides={images.map((md) => ({ src: mediaUrl(md), alt: md.name || 'Rasm', download: { url: mediaUrl(md, true), filename: md.name || 'rasm.jpg' } }))}
-        plugins={[Zoom, Counter, Download]} carousel={{ finite: true }} controller={{ closeOnBackdropClick: true }}
-        zoom={{ maxZoomPixelRatio: 4, scrollToZoom: true }} styles={{ container: { backgroundColor: 'rgba(15, 23, 42, 0.92)' } }} />
+      {viewer >= 0 && (
+        <ImageLightbox full index={viewer} close={() => setViewer(-1)}
+          slides={images.map((md) => ({ src: mediaUrl(md), alt: md.name || 'Rasm', download: { url: mediaUrl(md, true), filename: md.name || 'rasm.jpg' } }))} />
+      )}
     </aside>
   )
 }
