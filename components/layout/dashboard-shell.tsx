@@ -142,7 +142,7 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
       <NotificationToaster employeeId={user?.employeeId} role={user?.role} />
       <AppPush employeeId={user?.employeeId} />
       {/* Onlayn vaqt: xodim saytda qancha faol (admin o'lchanmaydi; hisobot — HR → Onlayn vaqt) */}
-      {user?.id !== 'demo' && String(user?.role || '').toLowerCase() !== 'admin' && <PresenceTracker employeeId={user?.employeeId} />}
+      {user?.id !== 'demo' && String(user?.role || '').toLowerCase() !== 'admin' && <PresenceTracker employeeId={user?.employeeId} companyId={user?.companyId} />}
       {/* Yozişmalar — o'ng pastdagi chat tugmasi (admin, menejer, call center rahbari); CRM yoqilgan kompaniyada */}
       {['admin', 'manager', 'cc_supervisor'].includes(String(user?.role || '').toLowerCase()) && !company.modulesOff?.includes('crm') && <CrmChatDock />}
       {/* Sayt yopib ochilganda — PIN kod (xodim Sozlamalarda yoqgan bo'lsa) */}

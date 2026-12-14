@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Loader2, Phone } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDashboardUser } from '@/components/layout/dashboard-shell'
+import { useLivePresence, type LivePerson } from '@/lib/presence/live'
 
 type State = 'active' | 'idle' | 'away'
 type Day = { date: string; workMs: number; active: number; idle: number; away: number; activeAll: number; first: number | null; last: number | null; lateMin: number | null }
@@ -52,6 +54,11 @@ export function OnlineReport() {
   }, [qDate, mode])
   useEffect(() => { void load() }, [load])
 
+  // Jonli: faqat bugungi kun ko'rinishida (Supabase Realtime, Vercel'siz — lib/presence/live.ts)
+  const companyId = useDashboardUser()?.companyId
+  const liveOn = mode === 'day' && date === today && r?.date === today
+  const live = useLivePresence(companyId, liveOn)
+
   const step = (n: number) => setDate((d) => { const x = addDays(d, n * (mode === 'week' ? 7 : 1)); return x > today ? today : x })
 
   return (
@@ -86,32 +93,42 @@ export function OnlineReport() {
       </header>
 
       {err && <p className="mt-4 rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-3">{err}</p>}
-      {r && (mode === 'day' ? <DayView r={r} /> : <WeekView r={r} />)}
+      {r && (mode === 'day' ? <DayView r={r} live={liveOn ? live : null} /> : <WeekView r={r} />)}
       <p className="mt-4 text-xs text-slate-400 max-w-3xl">
         Faol — sayt ochiq, oyna tanlangan va oxirgi 10 daqiqada harakat bor (call center: qöng‘iroq vaqti ham). Harakatsiz — 10 daqiqadan köp harakat yöq.
-        Boşqa oynada — boşqa varaq yoki dastur tanlangan. Böş joy — oflayn. Ma'lumot brauzerdan 10 daqiqada bir marta keladi.
+        Boşqa oynada — boşqa varaq yoki dastur tanlangan. Böş joy — oflayn. Bugungi kun jonli yangilanadi; to'liq tarix brauzerdan 10 daqiqada bir marta saqlanadi.
         Seh xodimlari (stanokdagi iş) saytda körinmaydi.
       </p>
     </div>
   )
 }
 
-function DayView({ r }: { r: Report }) {
+function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | null }) {
   const w = r.windows[0]?.work
+  // «Hozir» chizig'i va jonli bo'laklar sahifa yangilanmasa ham yuradi
+  const [now, setNow] = useState(() => Math.max(Date.now(), r.now))
+  useEffect(() => {
+    if (!live) return
+    setNow(Date.now())
+    const t = window.setInterval(() => setNow(Date.now()), 20_000)
+    return () => window.clearInterval(t)
+  }, [live])
+  const nowMs = live ? now : r.now
   // Chiziq oralig'i: ish vaqtidan 1 soat oldin/keyin, yozuvlar chetga chiqsa — kengayadi
   const range = useMemo(() => {
     const d0 = r.from
     let a = w ? w.a - 3600_000 : d0 + 8 * 3600_000
     let b = w ? w.b + 3600_000 : d0 + 20 * 3600_000
     for (const p of r.people) for (const s of p.segments || []) { a = Math.min(a, s.a); b = Math.max(b, s.b) }
+    if (live) b = Math.max(b, Math.min(nowMs + 1800_000, d0 + 86_400_000))
     a = Math.max(d0, Math.floor((a - d0) / 3600_000) * 3600_000 + d0)
     b = Math.min(d0 + 86_400_000, Math.ceil((b - d0) / 3600_000) * 3600_000 + d0)
     return { a, b }
-  }, [r, w])
+  }, [r, w, live, nowMs])
   const span = range.b - range.a
   const x = (ms: number) => `${((Math.max(range.a, Math.min(range.b, ms)) - range.a) / span) * 100}%`
   const hours = Array.from({ length: Math.round(span / 3600_000) + 1 }, (_, i) => range.a + i * 3600_000)
-  const isToday = ymd(r.now) === r.date
+  const isToday = ymd(nowMs) === r.date
 
   const seen = r.people.filter((p) => p.days[0].activeAll > 0)
   const team = seen.reduce((n, p) => ({ a: n.a + p.days[0].active, w: n.w + p.days[0].workMs }), { a: 0, w: 0 })
@@ -147,15 +164,25 @@ function DayView({ r }: { r: Report }) {
           </thead>
           <tbody>
             {r.people.map((p) => {
-              const d = p.days[0]
-              const none = d.activeAll === 0 && !(p.segments || []).length
-              const onlineNow = isToday && p.lastSeen != null && r.now - p.lastSeen < 12 * 60_000
+              const lp = live?.[p.id]
+              // Jonli bo'laklar (sahifa ochilgandan beri); server yozuvidan keyingi faol vaqt jamiga qo'shiladi
+              const liveSegs = lp ? [...lp.segs, ...(lp.cur ? [{ s: lp.cur.s, a: lp.cur.a, b: nowMs }] : [])] : []
+              const serverEnd = (p.segments || []).reduce((m, s) => Math.max(m, s.b), 0)
+              const extra = w ? liveSegs.reduce((n, s) => s.s !== 'active' ? n
+                : n + Math.max(0, Math.min(s.b, w.b) - Math.max(s.a, serverEnd, w.a)), 0) : 0
+              const d0 = p.days[0]
+              const d = extra ? { ...d0, active: d0.active + extra, activeAll: d0.activeAll + extra } : d0
+              const segs = [...(p.segments || []), ...liveSegs]
+              const none = d.activeAll === 0 && !segs.length
+              const liveKnown = !!lp
+              const onlineNow = liveKnown ? !!lp!.cur : isToday && p.lastSeen != null && nowMs - p.lastSeen < 12 * 60_000
+              const nowState = liveKnown ? lp!.cur?.s ?? null : p.lastState
               return (
                 <tr key={p.id} className={cn('border-t border-slate-100', none && 'text-slate-400')}>
                   <td className="py-2.5 pl-5 pr-3">
                     <div className="flex items-center gap-2">
-                      <span className={cn('w-2 h-2 rounded-full shrink-0', onlineNow ? (p.lastState === 'active' ? 'bg-emerald-500' : 'bg-amber-400') : 'bg-slate-200')}
-                        title={onlineNow ? `Hozir saytda (${LABEL[p.lastState || 'away'].toLowerCase()})` : p.lastSeen ? `Oxirgi: ${hm(p.lastSeen)}` : 'Bugun kirmagan'} />
+                      <span className={cn('w-2 h-2 rounded-full shrink-0', onlineNow ? (nowState === 'active' ? 'bg-emerald-500' : 'bg-amber-400') : 'bg-slate-200')}
+                        title={onlineNow ? `Hozir saytda (${LABEL[nowState || 'away'].toLowerCase()})` : p.lastSeen ? `Oxirgi: ${hm(p.lastSeen)}` : 'Bugun kirmagan'} />
                       <span className="min-w-0">
                         <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')}>{p.name}</span>
                         <span className="block text-xs text-slate-400 truncate">{p.position || p.role}</span>
@@ -165,12 +192,12 @@ function DayView({ r }: { r: Report }) {
                   <td className="py-2.5 px-3">
                     <div className="relative h-5 rounded bg-slate-100 overflow-hidden">
                       {w && <div className="absolute inset-y-0 bg-white/70 border-x border-dashed border-slate-300" style={{ left: x(w.a), width: `calc(${x(w.b)} - ${x(w.a)})` }} />}
-                      {(p.segments || []).map((s, i) => (
+                      {segs.map((s, i) => (
                         <div key={i} className={cn('absolute inset-y-0.5', COLOR[s.s], s.s === 'active' ? 'rounded-[2px]' : '')}
                           style={{ left: x(s.a), width: `max(1px, calc(${x(s.b)} - ${x(s.a)}))` }}
                           title={`${LABEL[s.s]}: ${hm(s.a)}–${hm(s.b)} (${dur(s.b - s.a)})`} />
                       ))}
-                      {isToday && <div className="absolute inset-y-0 w-px bg-slate-900/40" style={{ left: x(r.now) }} />}
+                      {isToday && <div className="absolute inset-y-0 w-px bg-slate-900/40" style={{ left: x(nowMs) }} />}
                     </div>
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums">

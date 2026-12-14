@@ -13,6 +13,8 @@
 // bo'lmasa — yubormaydi. Xato bo'lsa darhol qayta urinmaydi: navbat saqlanadi, oraliq 10 → 20 → 40 daqiqaga cho'ziladi.
 
 import { useEffect } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { ASK_TOPIC, LIVE_TOPIC, WATCH_TTL_MS, type LiveMsg } from '@/lib/presence/live'
 
 type State = 'active' | 'idle' | 'away'
 type Span = { c: string; s: State; a: number; b: number } // client, state, start ms, end ms
@@ -25,7 +27,7 @@ const MAX_BACKOFF_MS = 40 * 60_000
 const STALE_MS = 2 * 60_000 // varaq shuncha yangilanmasa — yopilgan yoki kompyuter uxlagan
 const MIN_SPAN_MS = 1000
 
-export function PresenceTracker({ employeeId }: { employeeId?: string | null }) {
+export function PresenceTracker({ employeeId, companyId }: { employeeId?: string | null; companyId?: string | null }) {
   useEffect(() => {
     if (!employeeId || typeof window === 'undefined' || !('localStorage' in window)) return
     const QKEY = `presence:q:${employeeId}` // tugagan oraliqlar navbati
@@ -37,6 +39,25 @@ export function PresenceTracker({ employeeId }: { employeeId?: string | null }) 
 
     let lastAct = Date.now()
     let open: Open | null = null
+
+    // ── Jonli holat (lib/presence/live.ts): faqat hisobotni kimdir ko'rib turganda, faqat o'zgarganda, Vercel'siz
+    let watchedUntil = 0
+    let liveSent: LiveMsg['s'] | null = null
+    let liveTimer = 0
+    const sb = companyId ? createClient() : null
+    const liveCh = sb && companyId ? sb.channel(LIVE_TOPIC(companyId)) : null // obuna bo'linmaydi — faqat yuboriladi
+    const sendLive = (s: LiveMsg['s']) => {
+      if (!liveCh || Date.now() > watchedUntil || s === liveSent) return
+      liveSent = s
+      const msg: LiveMsg = { e: employeeId, c: client, s, a: open?.a ?? Date.now() }
+      void liveCh.httpSend('s', msg).catch(() => { liveSent = null })
+    }
+    // Tez almashishlar (boshqa oynaga o'tib-qaytish) bitta xabarga yig'iladi
+    const liveNotify = () => {
+      if (!liveCh || Date.now() > watchedUntil) return
+      window.clearTimeout(liveTimer)
+      liveTimer = window.setTimeout(() => sendLive(open?.s ?? 'off'), 2000)
+    }
 
     const current = (): State => {
       if (document.visibilityState !== 'visible' || !document.hasFocus()) return 'away'
@@ -68,6 +89,7 @@ export function PresenceTracker({ employeeId }: { employeeId?: string | null }) 
       if (!open) open = { c: client, s, a: start, b: now, seen: now }
       open.b = now; open.seen = now
       saveOpen()
+      if (s !== liveSent) liveNotify()
       return s
     }
 
@@ -152,6 +174,8 @@ export function PresenceTracker({ employeeId }: { employeeId?: string | null }) 
     // Sayt yopilayotganda: shu varaq oralig'i yopiladi; yuboruvchi bo'lsa — navbat sendBeacon bilan ketadi
     const onHide = () => {
       update()
+      window.clearTimeout(liveTimer)
+      sendLive('off')
       if (releaseLock || !locks?.request) {
         const { q, opens } = collect()
         if ((q.length || opens.length) && navigator.sendBeacon?.('/api/presence', new Blob([body(q, opens)], { type: 'application/json' }))) {
@@ -160,6 +184,14 @@ export function PresenceTracker({ employeeId }: { employeeId?: string | null }) 
       }
     }
     window.addEventListener('pagehide', onHide)
+
+    // Hisobot «kim ko'ryapti» deb so'radi — 6 daqiqa davomida holat o'zgarishlari yuboriladi
+    const askCh = sb && companyId ? sb.channel(ASK_TOPIC(companyId)).on('broadcast', { event: 'ask' }, () => {
+      watchedUntil = Date.now() + WATCH_TTL_MS
+      liveSent = null
+      window.clearTimeout(liveTimer)
+      liveTimer = window.setTimeout(() => sendLive(update()), Math.random() * 1500) // hamma bir vaqtda javob bermasin
+    }).subscribe() : null
 
     return () => {
       stop = true
@@ -170,10 +202,14 @@ export function PresenceTracker({ employeeId }: { employeeId?: string | null }) 
       window.removeEventListener('focus', onView)
       window.removeEventListener('blur', onView)
       window.removeEventListener('pagehide', onHide)
+      window.clearTimeout(liveTimer)
+      sendLive('off')
       close(Date.now())
       releaseLock?.()
+      if (sb && askCh) void sb.removeChannel(askCh)
+      if (sb && liveCh) void sb.removeChannel(liveCh)
     }
-  }, [employeeId])
+  }, [employeeId, companyId])
 
   return null
 }
