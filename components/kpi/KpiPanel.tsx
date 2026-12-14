@@ -229,7 +229,7 @@ export function KpiPanel() {
         <div className={HEAD}>
           <div>
             <h2 className="text-base font-semibold text-slate-900">Xodimlar natijasi</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Ball «Bajarildi» bilan darhol beriladi; buyurtma Tayyor bölganda — har bir işlaganga +1 bonus.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Ball «Bajarildi» bilan darhol beriladi; buyurtma Tayyor bölganda — har bir işlaganga +{fmt(bonus)} bonus.</p>
           </div>
           <input aria-label="Oy" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)}
             className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-500" />
