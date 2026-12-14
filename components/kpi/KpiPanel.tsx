@@ -4,7 +4,7 @@
 // Ball = Tayyorlash + 1 nusxa balli × nusxa soni; "Bajarildi"da hisoblanadi, buyurtma "Tayyor"ga o'tganda tasdiqlanadi.
 
 import { SelectMenu } from '@/components/ui/select-menu'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Check, Loader2, Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { kpiPoints, thinFactor } from '@/lib/kpi/points'
@@ -13,7 +13,6 @@ type Tier = { upto: number | null; rate: number }
 type Rate = { track: string; label: string; setup_points: number; per_copy: number; mode: 'flat' | 'per16' | 'per100' | 'per100thin' | 'tiers'; tiers: Tier[] | null; updated_at?: string; workers?: string[] | null }
 type Staff = { id: string; name: string }
 type SumRow = { employee_id: string; name: string; confirmed: number; jobs: number; pending: number; defect_minus: number; net: number }
-type Recent = { id: string; order_number: string | null; track: string; name: string; share: number; quantity: number | null; pages: number | null; points: number | null; created_at: string; confirmed_at: string | null; voided_at: string | null }
 
 const BLOCK = 'rounded-xl border border-slate-200 bg-white'
 const HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3'
@@ -28,7 +27,6 @@ export function KpiPanel() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [rates, setRates] = useState<Rate[] | null>(null)
   const [summary, setSummary] = useState<SumRow[]>([])
-  const [recent, setRecent] = useState<Recent[]>([])
   const [staff, setStaff] = useState<Staff[]>([])
   const [loadErr, setLoadErr] = useState('')
   const [saving, setSaving] = useState(false)
@@ -46,7 +44,6 @@ export function KpiPanel() {
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       if (!opts.keepRates) { setRates(j.rates); setDirty(false) }
       setSummary(j.summary || [])
-      setRecent(j.recent || [])
       setStaff(j.staff || [])
     } catch (e: any) {
       setLoadErr(e?.message || 'Yuklanmadi')
@@ -55,7 +52,6 @@ export function KpiPanel() {
   useEffect(() => { void load({ keepRates: dirty }) }, [month]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const labelOf = useMemo(() => new Map((rates || []).map((r) => [r.track, r.label])), [rates])
 
   function edit(track: string, patch: Partial<Rate>) {
     setRates((rs) => (rs || []).map((r) => (r.track === track ? { ...r, ...patch } : r)))
@@ -253,32 +249,6 @@ export function KpiPanel() {
         )}
       </section>
 
-      {/* Oxirgi ishlar — adolatni tekshirish uchun */}
-      <section className={cn(BLOCK, 'overflow-hidden')}>
-        <div className={HEAD}>
-          <h2 className="text-base font-semibold text-slate-900">Oxirgi işlar</h2>
-        </div>
-        {recent.length === 0 ? (
-          <p className="px-6 py-8 text-sm text-slate-500 text-center">Hali "Bajarildi" yozuvlari yöq.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {recent.map((w) => (
-              <li key={w.id} className="px-6 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <span className="w-28 text-xs text-slate-500 tabular-nums">{new Date(w.created_at).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
-                <span className="min-w-0 flex-1 truncate">
-                  <b className="font-medium text-slate-900">{w.name}</b>
-                  <span className="text-slate-500"> · {w.track === 'bonus' ? 'Tayyor bonusi' : labelOf.get(w.track) || w.track} · {w.order_number || '—'} · {w.quantity ?? '?'} nusxa{w.pages ? `, ${w.pages} bet` : ''}{Number(w.share) < 1 ? ` · ulush ${Math.round(Number(w.share) * 100)}%` : ''}</span>
-                </span>
-                <span className={cn('tabular-nums font-semibold', w.voided_at ? 'text-slate-400 line-through' : 'text-slate-900')}>{w.points != null ? fmt(Number(w.points)) : '—'}</span>
-                <span className={cn('w-24 text-right text-xs font-medium',
-                  w.voided_at ? 'text-slate-400' : w.confirmed_at ? 'text-emerald-700' : 'text-amber-700')}>
-                  {w.voided_at ? 'Bekor' : w.confirmed_at ? 'Tasdiqlandi' : 'Kutilmoqda'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   )
 }

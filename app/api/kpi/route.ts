@@ -19,7 +19,7 @@ async function adminOnly() {
   return { actor }
 }
 
-/** GET ?month=YYYY-MM — jadval, xodimlar bo'yicha oy natijasi va oxirgi ishlar */
+/** GET ?month=YYYY-MM — jadval va xodimlar bo'yicha oy natijasi (Oxirgi ishlar ro'yxati olib tashlandi, egasi 14.12) */
 export async function GET(req: NextRequest) {
   const { error } = await adminOnly()
   if (error) return error
@@ -28,11 +28,8 @@ export async function GET(req: NextRequest) {
   const m = /^\d{4}-\d{2}$/.test(req.nextUrl.searchParams.get('month') || '')
     ? req.nextUrl.searchParams.get('month')!
     : new Date().toISOString().slice(0, 7)
-  const [rates, recent, emps] = await Promise.all([
+  const [rates, emps] = await Promise.all([
     db.from('kpi_rates').select('*').order('track'),
-    db.from('work_logs')
-      .select('id, order_number, track, employee_id, share, quantity, pages, points, created_at, confirmed_at, voided_at')
-      .order('created_at', { ascending: false }).limit(60),
     db.from('employees').select('id, full_name, role, is_active'),
   ])
   if (rates.error) {
@@ -54,7 +51,6 @@ export async function GET(req: NextRequest) {
     staff: (emps.data || []).filter((e: any) => e.is_active && ['printer', 'worker'].includes(e.role)).map((e: any) => ({ id: e.id, name: e.full_name }))
       .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))),
     summary,
-    recent: (recent.data || []).map((w) => ({ ...w, name: names.get(w.employee_id) || '—' })),
   })
 }
 
