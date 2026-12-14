@@ -17,6 +17,7 @@ import { m } from 'motion/react'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { PinSettings } from '@/components/auth/PinSettings'
 import { PerformancePanel } from '@/components/perf/PerformancePanel'
+import { PerfReport } from '@/components/perf/PerfReport'
 import { sectionItem, sectionParent } from '@/lib/motion/variants'
 import { BackgroundPicker } from '@/components/profile/BackgroundPicker'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
@@ -438,6 +439,7 @@ export default function ProfilePage() {
           {/* CRM xabarlari Telegram'ga (Nazorat sahifasidan ko'chdi, 2026-12-12) — CRM'ga kiradigan xodimlarga */}
           {['admin', 'manager', 'uv', 'cc_supervisor'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
           <PerformancePanel />
+          {String(shellUser?.role || '').toLowerCase() === 'admin' && <PerfReport />}
         </div>
 
         {/* 3-ustun: orqa fon — tanlangan zahoti saqlanadi */}

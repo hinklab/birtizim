@@ -9,6 +9,7 @@
 import { useEffect } from 'react'
 // 2026-11-27: yengil rejim standart (lib/perf/mode.ts) — avtomatik almashtirish yo'q, faqat o'lchov (Profil paneli uchun).
 import { applyPerf, gpuName } from '@/lib/perf/mode'
+import { startPerfReport } from '@/lib/perf/report'
 
 type PerfStats = { gpu: string; fps: number[]; longTasks: number; longTaskMs: number }
 declare global { interface Window { __pfPerf?: PerfStats } }
@@ -16,6 +17,8 @@ declare global { interface Window { __pfPerf?: PerfStats } }
 export function PerfMonitor() {
   useEffect(() => {
     applyPerf()
+    // Qotiş va sekin so'rovlar serverga yoziladi (admin hisoboti: Profil → Bu kompyuter → Qotişlar hisoboti)
+    const stopReport = startPerfReport()
     const stats: PerfStats = window.__pfPerf || { gpu: '', fps: [], longTasks: 0, longTaskMs: 0 }
     window.__pfPerf = stats
 
@@ -60,6 +63,7 @@ export function PerfMonitor() {
     window.addEventListener('pointermove', onDrag, opts)
     return () => {
       po?.disconnect()
+      stopReport()
       window.removeEventListener('wheel', measure, opts)
       window.removeEventListener('scroll', measure, opts)
       window.removeEventListener('pointermove', onDrag, opts)
