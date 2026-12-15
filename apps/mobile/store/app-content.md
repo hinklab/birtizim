@@ -16,11 +16,12 @@ Quyida variantlar Play Console'dagi inglizcha nomi bilan yozilgan (qavsda — ma
 
 - **All or some functionality in my app is restricted** (kirish uchun login kerak).
 - «Add instructions» → Name: `Demo account`
-  - Username / Password: demo login va parolni **egasi** kiritadi (bu faylga yozilmaydi).
-  - Any other information:
-    > The app is a business tool for company employees; accounts are created by the company administrator.
-    > This demo account belongs to a demo company with sample data only (no real customers).
-- Demo login test kompaniyasidan bo'ladi (soxta ma'lumot bilan, 15.12 da qo'shilgan). Hali yaratilmagan.
+  - Username, Password va «Any other information» matni — `D:\1tzm\.env.play-demo.md` faylida
+    (git'ga tushmaydi). Egasi shu fayldan Play Console'ga ko'chiradi.
+- Demo login alohida **«Demo kompaniya»** ichida (kirish kodi `demo`, 15.12 da yaratilgan).
+  - Ichida faqat soxta ma'lumot bor: 8 mijoz, 12 lid, 8 buyurtma, kassa yozuvlari va 3 namuna xodim.
+  - Hisob kompaniya admini huquqida, platforma admini emas. Boshqa kompaniyalarni ko'rmaydi (RLS bilan tekshirilgan).
+  - Qayta yaratish skripti repoda yo'q (unda parol yasaladi). Kerak bo'lsa, parol Supabase'da almashtiriladi.
 
 ## 3. Ads (Reklama)
 
