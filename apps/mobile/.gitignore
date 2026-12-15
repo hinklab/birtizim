@@ -3,3 +3,8 @@ node_modules/
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 *.apk
+# Release imzosi (Play 5): kalit va uning yo'li git'ga tushmaydi — kalit repodan tashqarida saqlanadi
+android/keystore.properties
+*.jks
+*.keystore
+*.aab

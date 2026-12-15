@@ -31,13 +31,26 @@ $env:JAVA_HOME = 'D:\android-tools\jdk\jdk-21.0.13.1+2'; $env:ANDROID_HOME = 'D:
 
 Sinov APK'sini telefonga Play Market'siz o'rnatish mumkin: faylni telefonga yuborib, "Noma'lum manbalardan o'rnatish"ga ruxsat beriladi.
 
+**Play Market uchun imzolangan AAB:**
+
+1. Kalit — bir marta. Kalit `D:\android-tools\keys\1tizim-upload.jks` da yaratiladi (repodan tashqarida). Parolni `keytool` so'raydi, uni faqat egasi yozadi.
+   Skript `android/keystore.properties` ga faqat kalit yo'li va nomini yozadi (git'ga tushmaydi).
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\make-keystore.ps1
+   ```
+   Kalit fayli va parolni ikki joyda zaxiralang. Play App Signing yoqilgani uchun yo'qolsa Google orqali tiklash mumkin, lekin bir necha kun oladi.
+2. AAB — har chiqarishda. Skript parolni so'raydi (diskka yozilmaydi) va `apps/mobile/store/1tizim-v<versionCode>.aab` ni yasaydi.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-aab.ps1
+   ```
+   Keyingi yuklashdan oldin `android/app/build.gradle` dagi `versionCode` bittaga oshiriladi.
+
 **Android Studio bilan:**
 1. [Android Studio](https://developer.android.com/studio) o'rnatiladi. U Android SDK'ni ham o'rnatadi.
 2. `npx cap sync android`, so'ng `npx cap open android`.
 3. Sinov uchun telefonni ulab Run ▶ bosiladi.
-4. Do'kon uchun: **Build → Generate Signed App Bundle** (AAB).
+4. Do'kon uchun: yuqoridagi `build-aab.ps1` (yoki **Build → Generate Signed App Bundle**, o'sha kalit bilan).
    Imzo kaliti (`.jks`) va uning paroli **faqat egasida** saqlanadi va git'ga qo'shilmaydi.
-   Kalit yo'qolsa, app'ni yangilab bo'lmaydi.
 
 ## iOS
 

@@ -7,6 +7,14 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Release imzosi (Play 5, 2026-12-15). Kalit repodan tashqarida turadi; yo'li va nomi android/keystore.properties da
+// (git'ga tushmaydi, scripts/make-keystore.ps1 yozadi). Parol hech qayerga yozilmaydi: scripts/build-aab.ps1 uni so'rab,
+// faqat shu yig'ish uchun ONETIZIM_KEYSTORE_PASSWORD muhit o'zgaruvchisiga beradi
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+def releaseSigning = keystoreProps['storeFile'] && System.getenv('ONETIZIM_KEYSTORE_PASSWORD')
+
 android {
     namespace = "com.onetizim.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -22,8 +30,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseSigning) {
+            release {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword System.getenv('ONETIZIM_KEYSTORE_PASSWORD')
+                keyAlias keystoreProps['keyAlias'] ?: 'upload'
+                keyPassword System.getenv('ONETIZIM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            // Kalit va parol bo'lmasa — imzosiz yig'iladi (Play qabul qilmaydi; build-aab.ps1 buni oldindan tekshiradi)
+            if (releaseSigning) signingConfig = signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
