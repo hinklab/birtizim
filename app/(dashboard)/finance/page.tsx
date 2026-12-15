@@ -22,6 +22,8 @@ export default async function FinancePage() {
   const me = await getCurrentUser()
   // Call center rahbari moliyaga kirmaydi (bazadagi roli menejer bo'lsa ham)
   if ((me as any)?.supervisor) redirect('/leads/rahbar')
+  // Call center operatori ham moliyaga kirmaydi (2026-12-15)
+  if ((me as any)?.navRole === 'cc_operator') redirect('/leads')
   const role = (me?.role || '').toLowerCase()
 
   let initial: FinanceInitial | undefined

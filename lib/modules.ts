@@ -71,7 +71,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   // ── MES ──
   // /orders/new, /orders/[id]/design, /orders/[id]/tech-card — Kanban ichidagi ish, menyuda shu band belgilanadi
-  { module: 'mes', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, hiddenFor: ['accountant', 'cc_supervisor'], hotkey: 'D', match: ['/orders'] },
+  { module: 'mes', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, hiddenFor: ['accountant', 'cc_supervisor', 'cc_operator'], hotkey: 'D', match: ['/orders'] },
   // Dizayn — dizayn so'rovlari (buyurtmasiz) va dizayndagi buyurtmalar navbati (2026-12-02)
   { module: 'mes', label: 'Dizayn', href: '/design', icon: Palette, roles: ['admin', 'manager', 'sales', 'designer', 'uv'], hotkey: 'Z' },
   // Ishchilar (dizayner, bosmachi, bosmadan keyingi) — xodimlar paneli emas, faqat o'z braklari
@@ -87,13 +87,14 @@ export const NAV_ITEMS: NavItem[] = [
   // Call center rahbari ('cc_supervisor' — menyu roli, lib/auth/currentUser.ts): CRM'ga kirganda birinchi shu panel ochiladi.
   // Unga faqat CRM ko'rinadi: Rahbar paneli, Lidlar, Mijozlar, Vazifalar (yozishmalar — o'ng pastdagi chat tugmasi)
   { module: 'crm', label: 'Rahbar paneli', href: '/leads/rahbar', icon: Headset, roles: ['cc_supervisor'] },
-  { module: 'crm', label: 'Lidlar', href: '/leads', icon: PhoneCall, roles: ['admin', 'manager', 'uv', 'cc_supervisor'], hotkey: 'L' },
+  // Call center operatori ('cc_operator' — lavozimi «Call center», bazada 'manager'): Lidlar, Mijozlar, Vazifalar, Nazorat (2026-12-15)
+  { module: 'crm', label: 'Lidlar', href: '/leads', icon: PhoneCall, roles: ['admin', 'manager', 'uv', 'cc_supervisor', 'cc_operator'], hotkey: 'L' },
   // Mijozlar bazasi — admin, menejer, sotuvchi, hisobchi
-  { module: 'crm', label: 'Mijozlar', href: '/clients', icon: Users, roles: ['admin', 'manager', 'sales', 'accountant', 'cc_supervisor'], hotkey: 'M' },
+  { module: 'crm', label: 'Mijozlar', href: '/clients', icon: Users, roles: ['admin', 'manager', 'sales', 'accountant', 'cc_supervisor', 'cc_operator'], hotkey: 'M' },
   // Yozishmalar menyudan olindi (2026-12-12): endi saytning o'ng pastidagi chat tugmasi — components/crm/CrmChatDock.tsx.
   // /leads/yozishmalar sahifasi ishlayveradi (eski havolalar uchun)
   // Vazifalar — muddatli ishlar ro'yxati (lidga bog'langan yoki mustaqil)
-  { module: 'crm', label: 'Vazifalar', href: '/leads/vazifalar', icon: ClipboardList, roles: ['admin', 'manager', 'cc_supervisor'] },
+  { module: 'crm', label: 'Vazifalar', href: '/leads/vazifalar', icon: ClipboardList, roles: ['admin', 'manager', 'cc_supervisor', 'cc_operator'] },
   // Voronka hisoboti — lidlar qayerda yo'qolayotgani (faqat admin)
   { module: 'crm', label: 'Hisobot', href: '/leads/hisobot', icon: BarChart3, roles: ['admin'] },
   // Analitika — savdo paneli: oylik reja, bitimlar, voronka, menejerlar reytingi (faqat admin, 2026-12-12)
@@ -103,7 +104,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Rahbar paneli — call center: hozirgi holat, operatorlar, amallar (admin; rahbar-menejerga — Lidlar sahifasidagi tugma)
   { module: 'crm', label: 'Rahbar paneli', href: '/leads/rahbar', icon: Headset, roles: ['admin'] },
   // Nazorat: muddat, eslatma va jarimalar; menejerga — "Mening natijam"
-  { module: 'crm', label: 'Nazorat', href: '/leads/nazorat', icon: ShieldCheck, roles: ['admin', 'manager'] },
+  { module: 'crm', label: 'Nazorat', href: '/leads/nazorat', icon: ShieldCheck, roles: ['admin', 'manager', 'cc_operator'] },
 
   // ── POS ──
   // Moliya — admin (Asoschi ham), menejer va hisobchi
@@ -190,6 +191,8 @@ export function blockedRedirect(pathname: string, role: string, cfg: CompanyConf
   const mod = moduleOfPath(pathname)
   // Call center rahbari — faqat CRM (va o'z profili): boshqa bo'lim yoki Sozlamalar manzili ochilsa, o'z paneliga qaytadi
   // Darsliklar va Onlayn vaqt (operatorlari) — call center rahbariga ham ochiq
+  // Call center operatori — CRM, Darsliklar va Reyting (va o'z profili); boshqa bo'lim yoki Sozlamalar ochilsa — Lidlarga
+  if (role === 'cc_operator' && pathname !== '/darslik' && pathname !== '/rating' && ((mod && mod !== 'crm') || pathname === '/settings' || pathname.startsWith('/settings/'))) return '/leads'
   if (role === 'cc_supervisor' && pathname !== '/darslik' && pathname !== '/onlayn' && ((mod && mod !== 'crm') || pathname === '/settings' || pathname.startsWith('/settings/'))) return '/leads/rahbar'
   if (!mod) return null
   if (!isModuleOn(cfg, mod)) return '/'

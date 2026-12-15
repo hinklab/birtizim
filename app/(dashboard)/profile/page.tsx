@@ -445,7 +445,7 @@ export default function ProfilePage() {
         <div className="lg:col-span-2 min-[1700px]:col-span-1 space-y-5">
           <BackgroundPicker initialUrl={shellUser?.backgroundUrl || ''} />
           {/* CRM xabarlari Telegram'ga (Nazorat sahifasidan ko'chdi, 2026-12-12) — CRM'ga kiradigan xodimlarga; o'ng ustunda (egasi, 14.12) */}
-          {['admin', 'manager', 'uv', 'cc_supervisor'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
+          {['admin', 'manager', 'uv', 'cc_supervisor', 'cc_operator'].includes(String(shellUser?.role || '').toLowerCase()) && <TelegramCard />}
         </div>
         </div>
       </div>

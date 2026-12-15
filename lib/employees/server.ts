@@ -1,6 +1,7 @@
 import 'server-only'
 import { randomInt } from 'crypto'
 import { getFileActor, type FileActor } from '@/lib/storage/access'
+import { isOperatorId, OPERATOR_ROLE } from '@/lib/crm/team'
 
 /** Kirish logini → Supabase Auth email (login sahifasi ham xuddi shunday aylantiradi) */
 // Xodim logini ("ali") shu domen bilan to'ldiriladi: ali@<domen>. Kompaniya o'z domenini NEXT_PUBLIC_LOGIN_DOMAIN bilan beradi
@@ -28,6 +29,9 @@ export const canMarkDefects = (a: FileActor) => ['admin', 'manager', 'sales'].in
 export const canDeleteDefects = (a: FileActor) => ['admin', 'manager'].includes(roleOf(a))
 
 /** So'rov egasi (tizimga kirgan faol xodim) yoki null */
+// Call center operatori bazada 'manager', lekin xodimlar ro'yxati va brak belgilash unga kerak emas — rol 'cc_operator' bo'lib qaytadi
 export async function currentActor() {
-  return getFileActor()
+  const a = await getFileActor()
+  if (!a || String(a.role || '').toLowerCase() !== 'manager') return a
+  return (await isOperatorId(a.employeeId)) ? { ...a, role: OPERATOR_ROLE } : a
 }

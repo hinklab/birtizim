@@ -132,6 +132,20 @@ export const TALK_REASONS = [
 /** Rahbar profilining interfeysdagi roli: menyu va yo'naltirishlar shunga qaraydi (bazadagi rol — 'manager' qoladi) */
 export const SUPERVISOR_ROLE = 'cc_supervisor'
 
+/**
+ * Call center operatori (2026-12-15): lavozimi «Call center», bazada 'manager' (lidlar navbati, KPI, qo'ng'iroqlar shunga qaraydi),
+ * menyusi esa faqat CRM: Lidlar, Mijozlar, Vazifalar, Nazorat; yana Darsliklar va Reyting. Moliya va Xodimlar unga yopiq
+ */
+export const OPERATOR_ROLE = 'cc_operator'
+export const isOperatorPosition = (name: string | null | undefined) => String(name || '').trim().toLowerCase() === 'call center'
+
+/** Xodim call center operatorimi (lavozimi «Call center») */
+export async function isOperatorId(employeeId: string | null | undefined): Promise<boolean> {
+  if (!employeeId) return false
+  const { data } = await serviceClient().from('employees').select('position:employee_positions(name)').eq('id', employeeId).maybeSingle()
+  return isOperatorPosition((data as any)?.position?.name)
+}
+
 /** Xodim call center rahbarimi (crm_settings 'crm_team') */
 export async function isSupervisorId(employeeId: string | null | undefined): Promise<boolean> {
   if (!employeeId) return false
@@ -145,5 +159,6 @@ export async function isSupervisorId(employeeId: string | null | undefined): Pro
 export async function getFinanceActor(): Promise<FileActor | null> {
   const a = await getFileActor()
   if (!a || String(a.role || '').toLowerCase() !== 'manager') return a
-  return (await isSupervisorId(a.employeeId)) ? { ...a, role: SUPERVISOR_ROLE } : a
+  if (await isSupervisorId(a.employeeId)) return { ...a, role: SUPERVISOR_ROLE }
+  return (await isOperatorId(a.employeeId)) ? { ...a, role: OPERATOR_ROLE } : a
 }
