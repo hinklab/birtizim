@@ -452,6 +452,18 @@ function byOrderNumber(a: { order_number?: string | null; created_at?: string | 
   if (na !== nb) return na < nb ? -1 : 1
   return String(a.created_at || '').localeCompare(String(b.created_at || ''))
 }
+/** Muddat böyiça: eng yaqin muddat yuqorida (sana, keyin soat); muddatsiz — pastda; teng bölsa — raqam tartibi */
+function byDeadline(a: { deadline?: string | null; deadline_time?: string | null; order_number?: string | null; created_at?: string | null }, b: typeof a) {
+  const ka = a.deadline ? `${String(a.deadline).slice(0, 10)} ${String(a.deadline_time || '23:59').slice(0, 5)}` : null
+  const kb = b.deadline ? `${String(b.deadline).slice(0, 10)} ${String(b.deadline_time || '23:59').slice(0, 5)}` : null
+  if (ka !== kb) {
+    if (!ka) return 1
+    if (!kb) return -1
+    return ka < kb ? -1 : 1
+  }
+  return byOrderNumber(a, b)
+}
+type BoardSort = 'deadline' | 'number'
 const ghostColumnOf = (id: string) => (id.endsWith(`${MULTI_ID_SEP}ghost`) || id.endsWith(`${MULTI_ID_SEP}shadow`) ? id.split(MULTI_ID_SEP)[1] : null)
 /**
  * Admin köçirişi uçun: sudrash nişoni (ustun, soya, "<orderId>::<ustun>" karta yoki oddiy ustundagi karta) → ustun kaliti.
@@ -2522,6 +2534,9 @@ function OrdersPageContent() {
   const segmentFilter = useMemo(() => new Set(segmentList), [segmentList])
   const toggleSegment = (s: 'b2b' | 'b2c') =>
     setSegmentList(prev => (prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]))
+  // Ustun ičidagi tartib: muddat böyiça yoki buyurtma raqami böyiça (avvalgi holat). Hamma xodimga, eslab qolinadi (2026-12-15)
+  const [boardSort, setBoardSort] = usePersistentState<BoardSort>('kanban.sort', 'number',
+    (v): v is BoardSort => v === 'deadline' || v === 'number')
   // Taxta: asosiy yönaliş yoki UV pechat (2026-12-07). Admin va menejer almaştiradi, UV xodim — doim UV, qolganlar — asosiy.
   // Asosiy yönaliş nomi (masalan «Zavod») — kompaniya sozlamasidan
   const [lineChoice, setLineChoice] = usePersistentState<'main' | 'uv'>('kanban.line', 'main',
@@ -4056,13 +4071,13 @@ function OrdersPageContent() {
         const list = filteredOrders.filter((o) => {
           const placed = placementOf({ stage: o.stage, board_column: boardColumnOf(o) }, customIds)
           return c.custom ? placed === c.key : !placed && (c.match(o) || isPrintShadow(c, o))
-        }).sort(byOrderNumber)
+        }).sort(boardSort === 'deadline' ? byDeadline : byOrderNumber)
         next[c.key] = sameItems(prev[c.key], list) ? prev[c.key] : list
       }
     }
     columnListsRef.current = next
     return next
-  }, [filteredOrders, visibleGroups, customIds])
+  }, [filteredOrders, visibleGroups, customIds, boardSort])
 
   // Kartalarga beriladigan amallar — BIR MARTA yaratiladi (har renderda yangi funksiya bo'lsa `memo` ishlamaydi
   // va bitta harf yoki bitta sudrash butun taxtani qayta chizadi). Ichida doim eng yangi holat ishlatiladi.
@@ -4194,6 +4209,20 @@ function OrdersPageContent() {
             </div>
             <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
             </>}
+            {/* Ustun ičidagi tartib: Muddat / Buyurtma — hamma xodimga */}
+            <div role="radiogroup" aria-label="Kartalar tartibi" className="flex items-center gap-1">
+              {([['deadline', 'Muddat', 'Muddati yaqinlari yuqorida'], ['number', 'Buyurtma', 'Buyurtma raqami böyiça']] as const).map(([k, label, hint]) => {
+                const on = boardSort === k
+                return (
+                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setBoardSort(k)} title={hint}
+                    className={cn('h-8 px-2.5 rounded-md text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
+                      on ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100')}>
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
             {/* Mijoz turi: B2B / B2C — matnli tugmalar */}
             <div role="group" aria-label="Mijoz turi böyiça filtr" className="flex items-center gap-1">
               {(['b2b', 'b2c'] as const).map(s => {
