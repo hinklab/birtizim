@@ -5,7 +5,7 @@ Do'konga qayta chiqarish faqat shu papkadagi narsa o'zgarsa kerak bo'ladi: belgi
 
 | Fayl | Nima |
 |---|---|
-| `capacitor.config.json` | App nomi va ID (`com.birtizim.app`), ochiladigan sayt, internetsiz ekran, ekran chetlari |
+| `capacitor.config.json` | App nomi va Android ID (`com.onetizim.app`; iOS'da hozircha `com.birtizim.app`), ochiladigan sayt, internetsiz ekran, ekran chetlari |
 | `www/offline.html` | Internet yo'q bo'lganda chiqadigan ekran |
 | `assets/` | Belgi va splash manbalari → `npm run assets` barcha o'lchamlarni yaratadi |
 | `android/`, `ios/` | Native loyihalar |
@@ -73,7 +73,7 @@ Server kalitlari kiritilmaguncha push o'chiq turadi va app ruxsat ham so'ramaydi
 1. **Baza:** `supabase/migrations/20270101_push_devices.sql` ni Supabase SQL Editor'da ishga tushirish.
 2. **Android (Firebase):**
    - [console.firebase.google.com](https://console.firebase.google.com) da loyiha ochiladi.
-   - Unga Android app qo'shiladi, paket nomi `com.birtizim.app`.
+   - Unga Android app qo'shiladi, paket nomi `com.onetizim.app`.
    - `google-services.json` yuklab olinib, `apps/mobile/android/app/` ga qo'yiladi. Bu fayl git'ga tushmaydi.
    - Project settings → Service accounts → **Generate new private key**.
    - JSON fayl matni to'liq Vercel'ga `FCM_SERVICE_ACCOUNT` sifatida kiritiladi.

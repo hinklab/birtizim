@@ -1,4 +1,4 @@
-package com.birtizim.app;
+package com.onetizim.app;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
