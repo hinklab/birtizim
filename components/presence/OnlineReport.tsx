@@ -63,8 +63,9 @@ export function OnlineReport() {
   const step = (n: number) => setDate((d) => { const x = addDays(d, n * (mode === 'week' ? 7 : 1)); return x > today ? today : x })
 
   return (
-    <div className="px-4 sm:px-6 py-5">
-      <header className="flex items-end justify-between gap-4 flex-wrap">
+    // Kompyuterda (lg+) hisobot ekranga to'liq sig'adi, sahifa aylanmaydi (egasi, 15.12): jadval qolgan balandlikni egallaydi
+    <div className="px-4 sm:px-6 py-5 lg:py-4 lg:h-[100dvh] lg:flex lg:flex-col lg:overflow-hidden">
+      <header className="flex items-end justify-between gap-4 flex-wrap shrink-0">
         <div className="flex items-center gap-3.5">
           <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true"><Clock className="w-5 h-5" /></span>
           <div>
@@ -95,7 +96,7 @@ export function OnlineReport() {
 
       {err && <p className="mt-4 rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-3">{err}</p>}
       {r && (mode === 'day' ? <DayView r={r} live={liveOn ? live : null} /> : <WeekView r={r} />)}
-      <p className="mt-4 text-xs text-slate-400 max-w-3xl">
+      <p className="mt-4 lg:mt-2 text-xs lg:text-[11px] text-slate-400 shrink-0">
         Faol — sayt ochiq, oyna tanlangan va oxirgi 10 daqiqada harakat bor (call center: qöng‘iroq vaqti ham). Harakatsiz — 10 daqiqadan köp harakat yöq.
         Boşqa oynada — boşqa varaq yoki dastur tanlangan. Böş joy — oflayn. Bugungi kun jonli yangilanadi; to'liq tarix brauzerdan 10 daqiqada bir marta saqlanadi.
         Seh xodimlari (stanokdagi iş) saytda körinmaydi.
@@ -135,8 +136,8 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
   const team = seen.reduce((n, p) => ({ a: n.a + p.days[0].active, w: n.w + p.days[0].workMs }), { a: 0, w: 0 })
 
   return (
-    <div className="mt-4 rounded-xl border border-slate-200 bg-white">
-      <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+    <div className="mt-4 lg:mt-3 rounded-xl border border-slate-200 bg-white lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
+      <div className="px-5 py-3 lg:py-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <p className="text-sm text-slate-700">
           <b>{dayLabel(r.date)}</b>{!w && ' · dam olish kuni'}
           {w && seen.length > 0 && <> · saytga kirgan {seen.length} xodim · örtaça faollik <b>{pct(team.a, team.w)}%</b></>}
@@ -147,20 +148,21 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[980px]">
+      {/* Xodim juda köp bölsa (ekranga sig'masa) — faqat jadval içi aylanadi */}
+      <div className="overflow-x-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+        <table className="w-full text-sm min-w-[980px] lg:min-w-0 lg:h-full">
           <thead>
             <tr className="text-left text-xs text-slate-500">
-              <th className="py-2 pl-5 pr-3 font-medium w-56">Xodim</th>
+              <th className="py-2 pl-5 pr-3 font-medium w-56 lg:w-44">Xodim</th>
               <th className="py-2 px-3 font-medium">
                 <div className="relative h-4">
                   {hours.map((h) => <span key={h} className="absolute -translate-x-1/2 tabular-nums" style={{ left: x(h) }}>{hm(h).slice(0, 2)}</span>)}
                 </div>
               </th>
-              <th className="py-2 px-3 font-medium text-right w-28">Faol</th>
-              <th className="py-2 px-3 font-medium text-right w-32">Işlamagan</th>
+              <th className="py-2 px-3 font-medium text-right w-28 lg:w-36">Faol</th>
+              <th className="py-2 px-3 font-medium text-right w-32 lg:w-24">Işlamagan</th>
               <th className="py-2 px-3 font-medium text-right w-16">%</th>
-              <th className="py-2 pr-5 pl-3 font-medium text-right w-24">Kirdi</th>
+              <th className="py-2 pr-5 pl-3 font-medium text-right w-24 lg:w-20">Kirdi</th>
             </tr>
           </thead>
           <tbody>
@@ -180,17 +182,18 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
               const nowState = liveKnown ? lp!.cur?.s ?? null : p.lastState
               return (
                 <tr key={p.id} className={cn('border-t border-slate-100', none && 'text-slate-400')}>
-                  <td className="py-2.5 pl-5 pr-3">
+                  <td className="py-2.5 lg:py-1 pl-5 pr-3">
                     <div className="flex items-center gap-2">
                       <span className={cn('w-2 h-2 rounded-full shrink-0', onlineNow ? (nowState === 'active' ? 'bg-emerald-500' : 'bg-amber-400') : 'bg-slate-200')}
                         title={onlineNow ? `Hozir saytda (${LABEL[nowState || 'away'].toLowerCase()})` : p.lastSeen ? `Oxirgi: ${hm(p.lastSeen)}` : 'Bugun kirmagan'} />
                       <span className="min-w-0">
-                        <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')}>{p.name}</span>
-                        <span className="block text-xs text-slate-400 truncate">{p.position || p.role}</span>
+                        {/* Kompyuterda qator bir qavatli (ekranga sig'sin): lavozim — ism ustiga olib borilganda */}
+                        <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')} title={p.position || p.role}>{p.name}</span>
+                        <span className="block text-xs text-slate-400 truncate lg:hidden">{p.position || p.role}</span>
                       </span>
                     </div>
                   </td>
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 lg:py-1 px-3">
                     <div className="relative h-5 rounded bg-slate-100 overflow-hidden">
                       {w && <div className="absolute inset-y-0 bg-white/70 border-x border-dashed border-slate-300" style={{ left: x(w.a), width: `calc(${x(w.b)} - ${x(w.a)})` }} />}
                       {segs.map((s, i) => (
@@ -201,17 +204,19 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
                       {isToday && <div className="absolute inset-y-0 w-px bg-slate-900/40" style={{ left: x(nowMs) }} />}
                     </div>
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">
+                  <td className="py-2.5 lg:py-1 px-3 text-right tabular-nums">
                     {none ? '—' : dur(d.active)}
-                    {p.callMs > 0 && <span className="block text-[11px] text-slate-400 inline-flex items-center gap-1 justify-end"><Phone className="w-3 h-3" />{dur(p.callMs)}</span>}
+                    {p.callMs > 0 && <span className="flex lg:inline-flex lg:ml-2 text-[11px] text-slate-400 items-center gap-1 justify-end" title="Qöng‘iroqda"><Phone className="w-3 h-3" />{dur(p.callMs)}</span>}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{d.workMs && !none ? dur(Math.max(0, d.workMs - d.active)) : '—'}</td>
-                  <td className={cn('py-2.5 px-3 text-right tabular-nums font-medium', none ? '' : pct(d.active, d.workMs) >= 70 ? 'text-emerald-700' : pct(d.active, d.workMs) >= 40 ? 'text-amber-700' : 'text-rose-700')}>
+                  <td className="py-2.5 lg:py-1 px-3 text-right tabular-nums">{d.workMs && !none ? dur(Math.max(0, d.workMs - d.active)) : '—'}</td>
+                  <td className={cn('py-2.5 lg:py-1 px-3 text-right tabular-nums font-medium', none ? '' : pct(d.active, d.workMs) >= 70 ? 'text-emerald-700' : pct(d.active, d.workMs) >= 40 ? 'text-amber-700' : 'text-rose-700')}>
                     {d.workMs && !none ? `${pct(d.active, d.workMs)}%` : '—'}
                   </td>
-                  <td className="py-2.5 pr-5 pl-3 text-right tabular-nums">
-                    {hm(d.first)}
-                    {d.lateMin != null && d.lateMin >= 10 && <span className="block text-[11px] text-rose-600">{dur(d.lateMin * 60_000)} kech</span>}
+                  <td className="py-2.5 lg:py-1 pr-5 pl-3 text-right tabular-nums">
+                    {/* Kech kelgan: telefonda pastida yozuv, kompyuterda — qizil vaqt (izohi ustiga olib borilganda) */}
+                    <span className={cn(d.lateMin != null && d.lateMin >= 10 && 'lg:text-rose-600')}
+                      title={d.lateMin != null && d.lateMin >= 10 ? `${dur(d.lateMin * 60_000)} kech` : undefined}>{hm(d.first)}</span>
+                    {d.lateMin != null && d.lateMin >= 10 && <span className="block text-[11px] text-rose-600 lg:hidden">{dur(d.lateMin * 60_000)} kech</span>}
                   </td>
                 </tr>
               )
@@ -225,12 +230,12 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
 
 function WeekView({ r }: { r: Report }) {
   return (
-    <div className="mt-4 rounded-xl border border-slate-200 bg-white overflow-x-auto">
-      <table className="w-full text-sm min-w-[900px]">
+    <div className="mt-4 lg:mt-3 rounded-xl border border-slate-200 bg-white overflow-x-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+      <table className="w-full text-sm min-w-[900px] lg:min-w-0 lg:h-full">
         <thead>
           <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
-            <th className="py-2.5 pl-5 pr-3 font-medium w-56">Xodim</th>
-            {r.windows.map((w) => <th key={w.date} className={cn('py-2.5 px-2 font-medium text-center', !w.work && 'text-slate-300')}>{dayLabel(w.date)}</th>)}
+            <th className="py-2.5 pl-5 pr-3 font-medium w-56 lg:w-40">Xodim</th>
+            {r.windows.map((w) => <th key={w.date} className={cn('py-2.5 px-2 lg:px-1 font-medium text-center', !w.work && 'text-slate-300')}>{dayLabel(w.date)}</th>)}
             <th className="py-2.5 pr-5 pl-3 font-medium text-right">Hafta</th>
           </tr>
         </thead>
@@ -241,26 +246,26 @@ function WeekView({ r }: { r: Report }) {
             const none = p.days.every((d) => d.activeAll === 0)
             return (
               <tr key={p.id} className={cn('border-b border-slate-50 last:border-0', none && 'text-slate-400')}>
-                <td className="py-2.5 pl-5 pr-3">
-                  <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')}>{p.name}</span>
-                  <span className="block text-xs text-slate-400 truncate">{p.position || p.role}</span>
+                <td className="py-2.5 lg:py-1 pl-5 pr-3">
+                  <span className={cn('block truncate', none ? '' : 'text-slate-900 font-medium')} title={p.position || p.role}>{p.name}</span>
+                  <span className="block text-xs text-slate-400 truncate lg:hidden">{p.position || p.role}</span>
                 </td>
                 {p.days.map((d) => {
                   const v = pct(d.active, d.workMs)
                   return (
-                    <td key={d.date} className="py-2.5 px-2 text-center tabular-nums">
+                    <td key={d.date} className="py-2.5 lg:py-1 px-2 lg:px-1 text-center tabular-nums">
                       {d.workMs && d.activeAll ? (
-                        <span title={`Faol ${dur(d.active)} · kirdi ${hm(d.first)}`}
-                          className={cn('inline-block min-w-[3.5rem] rounded-md px-2 py-1 text-xs font-medium', v >= 70 ? 'bg-emerald-50 text-emerald-800' : v >= 40 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700')}>
+                        <span title={`Faol ${dur(d.active)} (${v}%) · kirdi ${hm(d.first)}`}
+                          className={cn('inline-block min-w-[3.5rem] lg:min-w-0 rounded-md px-2 lg:px-1.5 py-1 lg:py-0.5 text-xs font-medium whitespace-nowrap', v >= 70 ? 'bg-emerald-50 text-emerald-800' : v >= 40 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700')}>
                           {dur(d.active).replace(' daq', 'd').replace(' s ', 's ')}
-                          <span className="block text-[10px] opacity-70">{v}%</span>
+                          <span className="block lg:hidden text-[10px] opacity-70">{v}%</span>
                         </span>
                       ) : <span className="text-slate-300">—</span>}
                     </td>
                   )
                 })}
-                <td className="py-2.5 pr-5 pl-3 text-right tabular-nums">
-                  {none ? '—' : <><span className="font-medium text-slate-900">{dur(act)}</span><span className="block text-xs text-slate-500">{pct(act, wk)}% ish vaqtidan</span></>}
+                <td className="py-2.5 lg:py-1 pr-5 pl-3 text-right tabular-nums lg:whitespace-nowrap">
+                  {none ? '—' : <><span className="font-medium text-slate-900">{dur(act)}</span><span className="block lg:inline lg:ml-1.5 text-xs text-slate-500">{pct(act, wk)}%<span className="lg:hidden"> ish vaqtidan</span></span></>}
                 </td>
               </tr>
             )
