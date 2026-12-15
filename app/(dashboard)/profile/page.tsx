@@ -19,6 +19,7 @@ import { PinSettings } from '@/components/auth/PinSettings'
 import { PerformancePanel } from '@/components/perf/PerformancePanel'
 import { sectionItem, sectionParent } from '@/lib/motion/variants'
 import { BackgroundPicker } from '@/components/profile/BackgroundPicker'
+import { PrivacyCard } from '@/components/profile/PrivacyCard'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { TelegramCard } from '@/components/crm/ControlReport'
 
@@ -436,6 +437,8 @@ export default function ProfilePage() {
           {/* PIN kod — Sozlamalarga kira olmaydigan xodimlar (bosmaçi, işçi) ham shu yerda yoqadi */}
           <PinSettings />
           <PerformancePanel />
+          {/* Maxfiylik siyosati va hisobni o'chirish — Play Market ilova ichidan yo'l talab qiladi (2026-12-15) */}
+          <PrivacyCard />
         </div>
 
         {/* 3-ustun: orqa fon — tanlangan zahoti saqlanadi; Telegram xabarlari */}
