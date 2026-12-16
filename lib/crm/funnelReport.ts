@@ -11,13 +11,21 @@ import { syncCompanyFeatures } from '@/lib/company/configServer'
 export interface FunnelStep { key: string; label: string; count: number; share: number }
 export interface FunnelRow { name: string; leads: number; open: number; won: number; lost: number; wonSum: number; conversion: number }
 export interface ManagerRow extends FunnelRow { firstContactMin: number | null }
+/** Bosqichda turish (lead_events tarixidan): nechta lid shu bosqichga kirdi, qancha turdi, qayerga ketdi */
+export interface StageFlow { key: string; label: string; entered: number; medianDays: number | null; movedOn: number; lost: number; still: number }
+/** Lidga bog'langan buyurtmalar puli (Sotuv 2) */
+export interface FunnelMoney { orders: number; ordered: number; paid: number; debt: number; cancelled: number }
 export interface FunnelReportData {
   days: number
   from: string
   total: number
+  wonCount: number
+  wonShare: number
   wonSum: number
   openSum: number
   steps: FunnelStep[]
+  flow: StageFlow[]
+  money: FunnelMoney | null
   stages: { key: LeadStage; label: string; count: number; sum: number }[]
   sources: FunnelRow[]
   managers: ManagerRow[]
@@ -29,6 +37,9 @@ interface LeadRow {
   assigned_to: string | null; first_contact_at: string | null; order_id: string | null; reason_id: string | null
   request: { amount?: number | string } | null
 }
+
+interface OrderRow { id: string; status: string | null; total_amount: number | null; prepayment_amount: number | null; remaining_amount: number | null; remaining_paid: boolean | null }
+interface EventRow { lead_id: string; created_at: string; type: string; to_stage: string | null }
 
 const amountOf = (l: LeadRow) => Number(l.request?.amount) || 0
 const isWon = (l: LeadRow) => l.result === 'won' || l.stage === 'won'
@@ -77,6 +88,25 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
   const leads = (leadsRes.data || []) as LeadRow[]
   const empName = new Map((empRes.data || []).map((e: any) => [e.id as string, e.full_name as string]))
   const reasonLabel = new Map((reasonRes.data || []).map((r: any) => [r.id as string, r.label as string]))
+  const withOrders = hasFeature('crm_orders')
+
+  // Lidga bog'langan buyurtmalar va bosqich tarixi — bo'laklab (so'rov manzili juda uzun bo'lmasin)
+  const chunk = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n))
+  const orderIds = Array.from(new Set(leads.map((l) => l.order_id).filter(Boolean))) as string[]
+  const [orderParts, eventParts] = await Promise.all([
+    withOrders
+      ? Promise.all(chunk(orderIds).map((ids) => db.from('orders').select('id, status, total_amount, prepayment_amount, remaining_amount, remaining_paid').in('id', ids)))
+      : Promise.resolve([]),
+    Promise.all(chunk(leads.map((l) => l.id)).map((ids) => db.from('lead_events').select('lead_id, created_at, type, to_stage')
+      .in('lead_id', ids).in('type', ['created', 'repeat', 'stage', 'order_link', 'won']).order('created_at', { ascending: true }).limit(10000))),
+  ])
+  const orders = new Map<string, OrderRow>()
+  for (const r of orderParts) for (const o of ((r as any).data || []) as OrderRow[]) orders.set(o.id, o)
+  const events = new Map<string, EventRow[]>()
+  for (const r of eventParts) for (const e of ((r as any).data || []) as EventRow[]) events.set(e.lead_id, [...(events.get(e.lead_id) || []), e])
+  const orderOf = (l: LeadRow) => (l.order_id ? orders.get(l.order_id) : undefined)
+  const live = (o: OrderRow | undefined) => !!o && o.status !== 'cancelled'
+  const paidOf = (o: OrderRow | undefined) => (live(o) ? Number(o!.prepayment_amount) || 0 : 0)
 
   const total = leads.length
   const contacted = leads.filter((l) => l.first_contact_at || isWon(l) || l.stage !== 'new').length
@@ -84,14 +114,79 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
   const won = leads.filter(isWon)
   const open = leads.filter((l) => !isWon(l) && !isLost(l))
 
+  // Buyurtma qöşimçasi yoqilgan kompaniyada voronka pulgaça davom etadi: buyurtma → to'lov → töliq to'langan (Sotuv 2).
+  // Yoqilmagan kompaniyada — avvalgidek "Buyurtma berdi" bilan tugaydi.
   const steps: FunnelStep[] = [
     { key: 'total', label: 'Kelgan lidlar', count: total },
     { key: 'contacted', label: 'Boğlanilgan', count: contacted },
     { key: 'progress', label: 'Jarayonga ötgan', count: progressed },
-    // Buyurtma qöşimçasi yoqilgan kompaniyada — oraliq qadam: lidga buyurtma yozilgan
-    ...(hasFeature('crm_orders') ? [{ key: 'ordered', label: 'Buyurtma yozilgan', count: leads.filter((l) => isWon(l) || l.order_id).length }] : []),
-    { key: 'won', label: stageCfg.labels.won, count: won.length },
+    ...(withOrders
+      ? [
+          { key: 'ordered', label: 'Buyurtma yozilgan', count: leads.filter((l) => isWon(l) || l.order_id).length },
+          { key: 'paid', label: "Tölov qilgan", count: leads.filter((l) => paidOf(orderOf(l)) > 0).length },
+          { key: 'paid_full', label: "Töliq tölangan", count: leads.filter((l) => live(orderOf(l)) && orderOf(l)!.remaining_paid).length },
+        ]
+      : [{ key: 'won', label: stageCfg.labels.won, count: won.length }]),
   ].map((s) => ({ ...s, share: pct(s.count, total) }))
+
+  // Pul: lidlardan chiqqan buyurtmalar (bekor qilinganlari alohida)
+  let money: FunnelMoney | null = null
+  if (withOrders) {
+    const linked = leads.map(orderOf).filter(Boolean) as OrderRow[]
+    const alive = linked.filter((o) => live(o))
+    money = {
+      orders: alive.length,
+      ordered: alive.reduce((s, o) => s + (Number(o.total_amount) || 0), 0),
+      paid: alive.reduce((s, o) => s + (Number(o.prepayment_amount) || 0), 0),
+      debt: alive.reduce((s, o) => s + (o.remaining_paid ? 0 : Math.max(0, Number(o.remaining_amount) || 0)), 0),
+      cancelled: linked.length - alive.length,
+    }
+  }
+
+  // Bosqichda turish: har lidning bosqich tarixi (kelgan → … → hozirgi). Tarixi yo'q lid — "Yangi"dan boshlangan deb olinadi
+  const now = Date.now()
+  const agg = new Map<string, { entered: number; days: number[]; movedOn: number; lost: number; still: number }>()
+  for (const l of leads) {
+    const path: { stage: string; at: number }[] = [{ stage: 'new', at: new Date(l.created_at).getTime() }]
+    for (const e of events.get(l.id) || []) {
+      const to = e.type === 'won' ? 'won' : e.to_stage
+      if (!to) continue
+      const at = new Date(e.created_at).getTime()
+      if (e.type === 'created') { path[0] = { stage: to, at }; continue }
+      if (to !== path[path.length - 1].stage) path.push({ stage: to, at })
+    }
+    // Lid bir bosqichga qayta kirsa (masalan, qayta murojaat → "Yangi"), u bir marta sanaladi: vaqt qo'shiladi,
+    // natija esa shu bosqichdan oxirgi chiqishi bo'yicha olinadi
+    const per = new Map<string, { days: number; outcome: 'moved' | 'lost' | 'still' | null }>()
+    path.forEach((seg, i) => {
+      if (seg.stage === 'won' || seg.stage === 'lost') return
+      const cur = per.get(seg.stage) || { days: 0, outcome: null }
+      const next = path[i + 1]
+      if (next) {
+        cur.days += (next.at - seg.at) / 86400_000
+        cur.outcome = next.stage === 'lost' ? 'lost' : 'moved'
+      } else {
+        cur.days += (now - seg.at) / 86400_000
+        cur.outcome = isLost(l) || isWon(l) ? null : 'still'
+      }
+      per.set(seg.stage, cur)
+    })
+    per.forEach((v, stage) => {
+      const a = agg.get(stage) || { entered: 0, days: [], movedOn: 0, lost: 0, still: 0 }
+      a.entered++
+      a.days.push(v.days)
+      if (v.outcome === 'moved') a.movedOn++
+      else if (v.outcome === 'lost') a.lost++
+      else if (v.outcome === 'still') a.still++
+      agg.set(stage, a)
+    })
+  }
+  const flowOrder = [...stageCfg.order.filter((k) => k !== 'won' && k !== 'lost'), ...Array.from(agg.keys()).filter((k) => !stageCfg.order.includes(k as LeadStage))]
+  const flow: StageFlow[] = flowOrder.filter((k) => agg.has(k)).map((key) => {
+    const a = agg.get(key)!
+    const md = a.days.length ? [...a.days].sort((x, y) => x - y)[Math.floor(a.days.length / 2)] : null
+    return { key, label: stageCfg.labels[key as LeadStage] || key, entered: a.entered, medianDays: md == null ? null : Math.round(md * 10) / 10, movedOn: a.movedOn, lost: a.lost, still: a.still }
+  })
 
   const stages = stageCfg.order.map((key) => {
     const items = open.filter((l) => l.stage === key)
@@ -108,9 +203,13 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
     days,
     from: from.slice(0, 10),
     total,
+    wonCount: won.length,
+    wonShare: pct(won.length, total),
     wonSum: won.reduce((s, l) => s + amountOf(l), 0),
     openSum: open.reduce((s, l) => s + amountOf(l), 0),
     steps,
+    flow,
+    money,
     stages,
     sources: group(leads, (l) => l.source || 'Körsatilmagan', (_n, _i, base) => base),
     managers: group<ManagerRow>(leads, (l) => (l.assigned_to && empName.get(l.assigned_to)) || 'Biriktirilmagan', (_n, items, base) => ({

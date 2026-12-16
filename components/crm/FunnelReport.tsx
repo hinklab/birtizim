@@ -18,6 +18,7 @@ const PERIODS = [
 ] as const
 
 const money = (n: number) => (n ? `${Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ')} söm` : '—')
+const dayText = (d: number | null) => (d == null ? '—' : d < 1 ? `${Math.max(1, Math.round(d * 24))} soat` : `${d.toLocaleString('ru-RU')} kun`)
 const minutes = (m: number | null) => (m == null ? '—' : m < 60 ? `${m} daq.` : m < 1440 ? `${Math.round(m / 60)} soat` : `${Math.round(m / 1440)} kun`)
 
 export function FunnelReport() {
@@ -74,8 +75,17 @@ export function FunnelReport() {
               {/* Uç asosiy raqam */}
               <dl className="grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-3">
                 <Figure label="Kelgan lidlar" value={String(data.total)} />
-                <Figure label="Yopilgan savdo" value={money(data.wonSum)} note={`${data.steps[data.steps.length - 1].count} ta lid, ${data.steps[data.steps.length - 1].share}%`} />
-                <Figure label="Oçiq lidlar summasi" value={money(data.openSum)} note="taxminiy, lidda körsatilgan summa böyiça" />
+                {data.money ? (
+                  <>
+                    <Figure label="Lidlardan buyurtma" value={money(data.money.ordered)} note={`${data.money.orders} ta buyurtma${data.money.cancelled ? `, ${data.money.cancelled} tasi bekor qilingan` : ''}`} />
+                    <Figure label="Tölangan" value={money(data.money.paid)} note={data.money.debt ? `qarz: ${money(data.money.debt)}` : 'qarz yöq'} />
+                  </>
+                ) : (
+                  <>
+                    <Figure label="Yopilgan savdo" value={money(data.wonSum)} note={`${data.wonCount} ta lid, ${data.wonShare}%`} />
+                    <Figure label="Oçiq lidlar summasi" value={money(data.openSum)} note="taxminiy, lidda körsatilgan summa böyiça" />
+                  </>
+                )}
               </dl>
 
               {/* Voronka: har qadam oldingisidan qança kiçrayganini körsatadi */}
@@ -101,6 +111,26 @@ export function FunnelReport() {
                   })}
                 </ol>
               </section>
+
+              {/* Bosqiçda turiş: lid har bosqiçda qança turadi va u yerdan qayerga ketadi (lid tarixidan) */}
+              {data.flow.length > 0 && (
+                <section aria-labelledby="funnel-flow">
+                  <h2 id="funnel-flow" className="text-lg font-bold tracking-tight text-slate-900">Bosqiçlarda qança turadi</h2>
+                  <p className="mt-1 text-sm text-slate-600">Har bosqiçga nechta lid kirgani, u yerda qança turgani (mediana) va keyin qayerga ketgani.</p>
+                  <Table head={['Bosqiç', 'Kirgan', 'Turiş', 'Keyingisiga ötgan', 'Bekor qilingan', 'Hozir şu yerda']}>
+                    {data.flow.map((f) => (
+                      <tr key={f.key} className="border-t border-slate-200">
+                        <td className="py-2.5 pr-4 text-slate-900">{f.label}</td>
+                        <Num>{f.entered}</Num>
+                        <Num>{dayText(f.medianDays)}</Num>
+                        <Num>{f.movedOn}</Num>
+                        <Num>{f.lost ? <span className="text-red-700">{f.lost} · {Math.round((f.lost / f.entered) * 100)}%</span> : 0}</Num>
+                        <Num>{f.still}</Num>
+                      </tr>
+                    ))}
+                  </Table>
+                </section>
+              )}
 
               {/* Hozir oçiq turgan lidlar bosqiçlar böyiça */}
               <section aria-labelledby="funnel-open">
