@@ -29,7 +29,16 @@ export interface FunnelReportData {
   stages: { key: LeadStage; label: string; count: number; sum: number }[]
   sources: FunnelRow[]
   managers: ManagerRow[]
-  lostReasons: { label: string; count: number }[]
+  lostReasons: LostReason[]
+  /** Oyma-oy: kelgan lidlar va ulardan bekor qilinganlari (Sotuv 3) */
+  lostMonths: { month: string; leads: number; lost: number; share: number }[]
+}
+/** Bekor sababi: qaysi bosqichdan, qaysi manba va menejerda ko'p (Sotuv 3) */
+export interface LostReason {
+  label: string; count: number; share: number
+  fromStages: { label: string; count: number }[]
+  sources: { label: string; count: number }[]
+  managers: { label: string; count: number }[]
 }
 
 interface LeadRow {
@@ -146,6 +155,7 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
   // Bosqichda turish: har lidning bosqich tarixi (kelgan → … → hozirgi). Tarixi yo'q lid — "Yangi"dan boshlangan deb olinadi
   const now = Date.now()
   const agg = new Map<string, { entered: number; days: number[]; movedOn: number; lost: number; still: number }>()
+  const lostFrom = new Map<string, string>() // lid → bekor qilinishidan oldingi bosqich
   for (const l of leads) {
     const path: { stage: string; at: number }[] = [{ stage: 'new', at: new Date(l.created_at).getTime() }]
     for (const e of events.get(l.id) || []) {
@@ -155,6 +165,8 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
       if (e.type === 'created') { path[0] = { stage: to, at }; continue }
       if (to !== path[path.length - 1].stage) path.push({ stage: to, at })
     }
+    const li = path.map((p) => p.stage).lastIndexOf('lost')
+    if (isLost(l)) lostFrom.set(l.id, li > 0 ? path[li - 1].stage : '')
     // Lid bir bosqichga qayta kirsa (masalan, qayta murojaat → "Yangi"), u bir marta sanaladi: vaqt qo'shiladi,
     // natija esa shu bosqichdan oxirgi chiqishi bo'yicha olinadi
     const per = new Map<string, { days: number; outcome: 'moved' | 'lost' | 'still' | null }>()
@@ -193,11 +205,37 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
     return { key, label: stageCfg.labels[key], count: items.length, sum: items.reduce((s, l) => s + amountOf(l), 0) }
   }).filter((s) => s.key !== 'lost' && s.key !== 'won')
 
-  const lostMap = new Map<string, number>()
-  for (const l of leads.filter(isLost)) {
-    const label = (l.reason_id && reasonLabel.get(l.reason_id)) || 'Sabab körsatilmagan'
-    lostMap.set(label, (lostMap.get(label) || 0) + 1)
+  // Yo'qotish tahlili: sabab → qaysi bosqichdan, qaysi manba va menejerda
+  const lostLeads = leads.filter(isLost)
+  const top = (xs: string[], n = 3) => {
+    const m = new Map<string, number>()
+    for (const x of xs) m.set(x, (m.get(x) || 0) + 1)
+    return Array.from(m.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count).slice(0, n)
   }
+  const stageName = (k: string) => (k ? stageCfg.labels[k as LeadStage] || k : 'Nomaʼlum')
+  const byReason = new Map<string, LeadRow[]>()
+  for (const l of lostLeads) {
+    const label = (l.reason_id && reasonLabel.get(l.reason_id)) || 'Sabab körsatilmagan'
+    byReason.set(label, [...(byReason.get(label) || []), l])
+  }
+  const lostReasons: LostReason[] = Array.from(byReason.entries()).map(([label, items]) => ({
+    label, count: items.length, share: pct(items.length, lostLeads.length),
+    fromStages: top(items.map((l) => stageName(lostFrom.get(l.id) || ''))),
+    sources: top(items.map((l) => l.source || 'Körsatilmagan'), 2),
+    managers: top(items.map((l) => (l.assigned_to && empName.get(l.assigned_to)) || 'Biriktirilmagan'), 2),
+  })).sort((a, b) => b.count - a.count)
+
+  // Oyma-oy (lid kelgan oy bo'yicha, Toshkent vaqti)
+  const monthOf = (iso: string) => new Date(new Date(iso).getTime() + 5 * 3600_000).toISOString().slice(0, 7)
+  const months = new Map<string, { leads: number; lost: number }>()
+  for (const l of leads) {
+    const m = months.get(monthOf(l.created_at)) || { leads: 0, lost: 0 }
+    m.leads++
+    if (isLost(l)) m.lost++
+    months.set(monthOf(l.created_at), m)
+  }
+  const lostMonths = Array.from(months.entries()).sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, m]) => ({ month, leads: m.leads, lost: m.lost, share: pct(m.lost, m.leads) }))
 
   return {
     days,
@@ -217,6 +255,7 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
       // Birinchi aloqagacha o'tgan vaqt (daqiqa, mediana)
       firstContactMin: median(items.filter((l) => l.first_contact_at).map((l) => Math.max(0, (new Date(l.first_contact_at!).getTime() - new Date(l.created_at).getTime()) / 60_000))),
     })),
-    lostReasons: Array.from(lostMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+    lostReasons,
+    lostMonths,
   }
 }

@@ -151,19 +151,43 @@ export function FunnelReport() {
                   <Breakdown rows={data.sources} first="Manba" />
               </section>
 
-              <section aria-labelledby="funnel-lost" className="max-w-xl">
-                  <h2 id="funnel-lost" className="text-lg font-bold tracking-tight text-slate-900">Bekor böliş sabablari</h2>
+              {/* Yöqotiş tahlili (Sotuv 3): sabab → qaysi bosqiçdan, qaysi manba va menejerda köp */}
+              <section aria-labelledby="funnel-lost">
+                  <h2 id="funnel-lost" className="text-lg font-bold tracking-tight text-slate-900">Nega bekor bölyapti</h2>
                   {data.lostReasons.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-600">Bu davrda bekor bölgan lid yöq.</p>
                   ) : (
-                    <Table head={['Sabab', 'Lidlar']}>
-                      {data.lostReasons.map((r) => (
-                        <tr key={r.label} className="border-t border-slate-200">
-                          <td className="py-2.5 pr-4 text-slate-900">{r.label}</td>
-                          <Num>{r.count}</Num>
-                        </tr>
-                      ))}
-                    </Table>
+                    <>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {data.lostReasons.reduce((s, r) => s + r.count, 0)} ta lid bekor qilingan. Har sabab qaysi bosqiçdan, qaysi manba va menejerda köp.
+                      </p>
+                      <Table head={['Sabab', 'Lidlar', 'Qaysi bosqiçdan', 'Manba', 'Menejer']}>
+                        {data.lostReasons.map((r) => (
+                          <tr key={r.label} className="border-t border-slate-200 align-top">
+                            <td className="py-2.5 pr-4 text-slate-900">{r.label}</td>
+                            <Num>{r.count} <span className="text-slate-500">· {r.share}%</span></Num>
+                            <Parts items={r.fromStages} />
+                            <Parts items={r.sources} />
+                            <Parts items={r.managers} />
+                          </tr>
+                        ))}
+                      </Table>
+                      {data.lostMonths.length > 1 && (
+                        <>
+                          <h3 className="mt-5 text-sm font-semibold text-slate-900">Oyma-oy</h3>
+                          <Table head={['Oy', 'Kelgan', 'Bekor', 'Ulushi']}>
+                            {data.lostMonths.map((m) => (
+                              <tr key={m.month} className="border-t border-slate-200">
+                                <td className="py-2.5 pr-4 text-slate-900">{monthLabel(m.month)}</td>
+                                <Num>{m.leads}</Num>
+                                <Num>{m.lost}</Num>
+                                <Num>{m.share}%</Num>
+                              </tr>
+                            ))}
+                          </Table>
+                        </>
+                      )}
+                    </>
                   )}
               </section>
 
@@ -203,6 +227,20 @@ function Table({ head, children }: { head: string[]; children: React.ReactNode }
         <tbody>{children}</tbody>
       </table>
     </div>
+  )
+}
+
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym} ${ym.slice(0, 4)}`
+
+/** "Jarayon 3, Yangi 1" — kesim ichidagi eng köp qiymatlar */
+function Parts({ items }: { items: { label: string; count: number }[] }) {
+  return (
+    <td className="py-2.5 pl-4 text-right text-slate-700">
+      {items.map((i) => (
+        <span key={i.label} className="block whitespace-nowrap">{i.label} <span className="tabular-nums text-slate-500">{i.count}</span></span>
+      ))}
+    </td>
   )
 }
 
