@@ -8,6 +8,7 @@ import { POSTPRESS_OPS } from '@/lib/orders/workflow'
 import { isNoCover, parseSpec, postpressFromSpec, validateSpec, type BookSpec } from '@/lib/orders/bookSpec'
 import { leadEvent, seesAllLeads } from '@/lib/crm/leads'
 import { clientHasNoPhone } from '@/lib/clients/rules'
+import { autoLinkLeadToOrder } from '@/lib/crm/autoLinkOrder'
 
 export const dynamic = 'force-dynamic'
 
@@ -191,6 +192,7 @@ export async function POST(req: NextRequest) {
     await Promise.all(made.map((o) => notifyClient(o.orderId)))
     // CRM: lid kartasidan "Buyurtma yoziş" — lid birinçi buyurtmaga bog'lanadi va "Jarayon"ga ötadi
     const leadId = body.leadId ? String(body.leadId) : null
+    let leadLinked = false
     if (leadId && UUID_RE.test(leadId) && made.length) {
       const { data: lead } = await db.from('leads').select('id, stage, assigned_to, first_contact_at, order_id').eq('id', leadId).maybeSingle()
       const mine = lead && (seesAllLeads(actor) || !lead.assigned_to || lead.assigned_to === actor.employeeId)
@@ -202,7 +204,12 @@ export async function POST(req: NextRequest) {
           ...(lead.assigned_to ? {} : { assigned_to: actor.employeeId }),
         }).eq('id', leadId)
         await leadEvent({ leadId, actorId: actor.employeeId, type: 'order_link', fromStage: lead.stage, toStage: 'in_progress', note: made.map((o) => o.orderNumber).join(', ') })
+        leadLinked = true
       }
+    }
+    // Lid kartasidan emas, to'g'ridan-to'g'ri yozilgan buyurtma — mijozning ochiq lidi bo'lsa, o'zi bog'lanadi (Sotuv 1)
+    if (!leadLinked && made.length) {
+      await autoLinkLeadToOrder({ clientId, orderId: made[0].orderId, orderNumbers: made.map((o) => o.orderNumber), line: 'main', actorId: actor.employeeId })
     }
     // Dizayn so'rovidan (buyurtmasiz dizayn) — chat va tasdiqlangan muqova birinchi buyurtmaga ko'chadi
     if (made.length) await convertDesignRequest(body.designRequestId, made[0].orderId, made[0].itemId, actor)
@@ -304,6 +311,10 @@ export async function POST(req: NextRequest) {
   }
 
   await Promise.all(created.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId })))
+  // Mijozning ochiq lidi bo'lsa — buyurtma unga o'zi bog'lanadi (Sotuv 1)
+  if (created.length) {
+    await autoLinkLeadToOrder({ clientId, orderId: created[0].orderId, orderNumbers: created.map((o) => o.orderNumber), line: isUv ? 'uv' : 'main', actorId: actor!.employeeId })
+  }
   await Promise.all(created.map((o) => notifyNewWork(o.orderId, null, actor!.employeeId)))
   await Promise.all(created.map((o) => notifyClient(o.orderId)))
   if (created.length) await convertDesignRequest(body.designRequestId, (created[0] as any).orderId, (created[0] as any).itemId ?? null, actor!)
