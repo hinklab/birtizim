@@ -16,6 +16,7 @@ import { X } from 'lucide-react'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { ENTER_T, EXIT_T, SPLIT_HEAD_H, useSplitClose } from '@/components/crm/SplitWindow'
 import { EmployeeCalls } from '@/components/crm/LeadCalls'
+import { StaleLeads } from '@/components/crm/StaleLeads'
 import { ago, leadName, leadTitle, type Lead } from '@/components/crm/LeadsBoard'
 import { applyStageConfig, stageLabelOfLead } from '@/lib/crm/stages'
 import { hm } from '@/components/crm/TalkTime'
@@ -384,6 +385,9 @@ export function SupervisorPanel() {
           )}
         </div>
       )}
+
+      {/* Unutilgan lidlar (Sotuv 4): qayta bog'lanish o'tib ketgan va harakatsiz lidlar, menejer bo'yicha */}
+      {data && <StaleLeads className={cn(CARD, 'mt-4')} />}
 
       {openOp && data && data.operators.some((o) => o.id === openOp) && (
         <OperatorDrawer op={data.operators.find((o) => o.id === openOp)!} k={kpi?.ops.find((x) => x.id === openOp)} targets={kpi?.targets}

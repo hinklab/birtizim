@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { LoadError } from '@/components/ui/load-error'
+import { StaleLeads } from '@/components/crm/StaleLeads'
 import { cn } from '@/lib/utils'
 import type { FunnelReportData, FunnelRow, ManagerRow } from '@/lib/crm/funnelReport'
 
@@ -197,6 +198,8 @@ export function FunnelReport() {
               </section>
             </>
           )}
+          {/* Hozir unutilgan lidlar — davrga bog'liq emas, shuning uchun davrda lid kelmagan bo'lsa ham ko'rinadi (Sotuv 4) */}
+          <StaleLeads />
         </div>
       )}
     </div>
