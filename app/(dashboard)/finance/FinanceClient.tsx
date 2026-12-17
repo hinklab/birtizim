@@ -2,6 +2,7 @@
 
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { selectAll } from '@/lib/supabase/fetchAll'
+import { requestIdFor } from '@/lib/utils/requestId'
 import { DateInput } from '@/components/ui/date-input'
 import { isStaleData } from '@/lib/perf/freshness'
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -279,6 +280,7 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
   // Chiqim kategoriyasi (majburiy). Qo'lda tanlanmaguncha — tavsifdan taxmin qilinadi
   const [formCategory, setFormCategory] = useState<ExpenseCategoryKey | null>(null)
   const categoryTouchedRef = useRef(false)
+  const requestRef = useRef<{ key: string; id: string } | null>(null) // takroriy yuborişdan himoya (Tizim 4)
   // 'mixed' — karta + naqd birga (faqat yangi kirimda): ikki qism alohida kiritiladi
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash' | 'mixed'>('card')
   const [cardPart, setCardPart] = useState<number | ''>('')
@@ -694,24 +696,26 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
     try {
       // Kirim: mijoz va buyurtmalarga taqsimot bilan birga saqlanadi; buyurtma qarzi bazada o'zi yangilanadi
       if (modalType === 'income') {
+        const income = {
+          id: modalMode === 'edit' && editingItem ? editingItem.id : null,
+          clientId: formClientId,
+          amount: Math.abs(numAmount),
+          method: paymentMethod === 'cash' ? 'cash' : 'card',
+          split: mixed ? { card: Number(cardPart), cash: Number(cashPart) } : undefined,
+          date: formDate,
+          description: cleanDesc,
+          allocations: formClientId ? allocRef.current.list : [],
+        }
         const res = await fetch('/api/finance/income', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: modalMode === 'edit' && editingItem ? editingItem.id : null,
-            clientId: formClientId,
-            amount: Math.abs(numAmount),
-            method: paymentMethod === 'cash' ? 'cash' : 'card',
-            split: mixed ? { card: Number(cardPart), cash: Number(cashPart) } : undefined,
-            date: formDate,
-            description: cleanDesc,
-            allocations: formClientId ? allocRef.current.list : [],
-          }),
+          body: JSON.stringify({ ...income, requestId: requestIdFor(requestRef, income) }),
         })
         const json = await res.json().catch(() => ({}))
         // Baza hali yangilanmagan bo'lsa — pastdagi eski (bog'lanmagan) yo'l bilan saqlanadi (aralash to'lovda emas)
         if (!(res.status === 409 && json?.needsMigration) || mixed) {
           if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          requestRef.current = null
           setFeedback({
             type: 'success',
             message: modalMode === 'edit' ? 'Kirim amali muvaffaqiyatli tahrirlandi!' : 'Yangi Kirim muvaffaqiyatli qöşildi!'

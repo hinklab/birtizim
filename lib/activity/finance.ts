@@ -40,7 +40,7 @@ export function factsFromExpense(row: { category?: string | null; amount?: numbe
   } as MoneyFacts
 }
 
-export async function logFinance(actor: Actor, action: Extract<ActivityAction, `finance_${string}` | `debt_${string}`>, m: MoneyFacts) {
+export async function logFinance(actor: Actor, action: Extract<ActivityAction, `finance_${string}` | `debt_${string}`>, m: MoneyFacts, requestId?: string | null) {
   let clientLabel: string | null = null
   if (m.clientId) {
     const { data } = await serviceClient().from('clients')
@@ -51,6 +51,6 @@ export async function logFinance(actor: Actor, action: Extract<ActivityAction, `
     actor,
     action,
     order: { order_number: null, client_label: clientLabel, book_name: null },
-    details: { money: m },
+    details: { money: m, ...(requestId ? { requestId } : {}) },
   })
 }

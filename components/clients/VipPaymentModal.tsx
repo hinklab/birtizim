@@ -6,6 +6,7 @@
 
 import { useRef, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
+import { requestIdFor } from '@/lib/utils/requestId'
 import { Modal } from '@/components/ui/modal'
 import { DateInput } from '@/components/ui/date-input'
 import { IncomeAllocations, type Allocation } from '@/components/finance/IncomeAllocations'
@@ -32,6 +33,7 @@ export function VipPaymentModal({ clientId, clientName, clientCode, debt, onClos
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const allocRef = useRef<{ list: Allocation[]; valid: boolean }>({ list: [], valid: true })
+  const requestRef = useRef<{ key: string; id: string } | null>(null) // takroriy yuborişdan himoya (Tizim 4)
   const num = Number(amount) || 0
 
   async function submit(e: React.FormEvent) {
@@ -42,20 +44,15 @@ export function VipPaymentModal({ clientId, clientName, clientCode, debt, onClos
     setError('')
     setSaving(true)
     try {
+      const income = { clientId, amount: num, method, date, description: clientCode || clientName, allocations: allocRef.current.list }
       const res = await fetch('/api/finance/income', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clientId,
-          amount: num,
-          method,
-          date,
-          description: clientCode || clientName,
-          allocations: allocRef.current.list,
-        }),
+        body: JSON.stringify({ ...income, requestId: requestIdFor(requestRef, income) }),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json?.error || `Saqlanmadi (HTTP ${res.status})`)
+      requestRef.current = null
       onSaved(num)
     } catch (err: any) {
       setError(err?.message || 'Saqlanmadi')

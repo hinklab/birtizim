@@ -8,6 +8,7 @@
 
 import { hasFeature } from '@/lib/company/features'
 import { selectAll } from '@/lib/supabase/fetchAll'
+import { requestIdFor } from '@/lib/utils/requestId'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -1971,6 +1972,9 @@ function BookOrderForm() {
 
   // Yuborish
   const [submitting, setSubmitting] = useState(false)
+  // Takroriy yuborişdan himoya (Tizim 4): javob yöqolib, xodim qayta bossa — buyurtma ikkinçi marta yozilmaydi
+  const requestRef = useRef<{ key: string; id: string } | null>(null)
+  const withRequestId = (payload: Record<string, unknown>) => JSON.stringify({ ...payload, requestId: requestIdFor(requestRef, payload) })
   const [submitError, setSubmitError] = useState('')
 
   // ── Saqlanmagan özgarişlar: formada biror narsa özgartirilgan bölsa, sahifadan çiqişdan oldin söraladi
@@ -2550,7 +2554,7 @@ function BookOrderForm() {
         const res = await fetch('/api/orders/create', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: withRequestId({
             ...(isUvForm ? { line: 'uv' } : { tracksExpected: [] }),
             clientId: cid || null,
             leadId: leadId || null,
@@ -2604,7 +2608,7 @@ function BookOrderForm() {
       const res = await fetch('/api/orders/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: withRequestId({
           clientId: cid || null,
           leadId: leadId || null,
           designRequestId: designRequestId || null,

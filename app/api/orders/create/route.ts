@@ -8,6 +8,7 @@ import { POSTPRESS_OPS } from '@/lib/orders/workflow'
 import { isNoCover, parseSpec, postpressFromSpec, validateSpec, type BookSpec } from '@/lib/orders/bookSpec'
 import { leadEvent, seesAllLeads } from '@/lib/crm/leads'
 import { clientHasNoPhone } from '@/lib/clients/rules'
+import { cleanRequestId, doneByRequest } from '@/lib/activity/requestOnce'
 import { autoLinkLeadToOrder } from '@/lib/crm/autoLinkOrder'
 
 export const dynamic = 'force-dynamic'
@@ -43,6 +44,18 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: "Notöğri JSON" }, { status: 400 })
+
+  // Javob yo'lda yo'qolib, xodim qayta bosgan bo'lsa — buyurtma ikkinchi marta yozilmaydi, yozilganlari qaytariladi (Tizim 4)
+  const requestId = cleanRequestId(body.requestId)
+  const doneIds = (await doneByRequest(requestId, 'order_create')).map((r) => r.order_id).filter(Boolean) as string[]
+  if (doneIds.length) {
+    const { data: prev } = await serviceClient().from('orders').select('id, order_number, order_items(id)').in('id', doneIds)
+    const num = (o: any) => Number(String(o.order_number || '').replace(/\D/g, '')) || 0
+    const list = ((prev || []) as any[]).sort((a, b) => num(a) - num(b))
+    const want = Array.isArray(body.books) && body.books.length ? Math.min(body.books.length, MAX_BOOKS) : 1
+    if (list.length !== want) return NextResponse.json({ error: 'Buyurtma allaqaçon yozilgan. Taxtani yangilab tekşiring.' }, { status: 409 })
+    return NextResponse.json({ orders: list.map((o) => ({ orderId: o.id, orderNumber: o.order_number, itemId: o.order_items?.[0]?.id ?? null })), duplicate: true })
+  }
 
   const clientId = body.clientId ? String(body.clientId) : null
   if (clientId && !UUID_RE.test(clientId)) return NextResponse.json({ error: "clientId notöğri" }, { status: 400 })
@@ -186,7 +199,7 @@ export async function POST(req: NextRequest) {
       if (tErr) console.error('deadline_time:', tErr.message)
     }
     // Tarix: har bir yangi buyurtma (kitob) — kim yozgani
-    await Promise.all(made.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId })))
+    await Promise.all(made.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId, details: requestId ? { requestId } : {} })))
     // Bildirishnoma: yangi buyurtma kimning ishidan boshlanadi (dizayn yoki bosma)
     await Promise.all(made.map((o) => notifyNewWork(o.orderId, null, actor.employeeId)))
     await Promise.all(made.map((o) => notifyClient(o.orderId)))
@@ -289,8 +302,12 @@ export async function POST(req: NextRequest) {
         remaining_amount: totalAmount,
         postpress_expected: [],
       })
-      if (items.length) await db.from('order_items').insert(items.map((i) => ({ ...i, order_id: order.id })))
+      // Avval ro'yxatga: mahsulot qatori yozilmasa, pastdagi catch buyurtmani ham o'chiradi (mahsulotsiz buyurtma qolmasin)
       created.push({ orderId: order.id, orderNumber: order.order_number, itemId: null })
+      if (items.length) {
+        const { error: itemErr } = await db.from('order_items').insert(items.map((i) => ({ ...i, order_id: order.id })))
+        if (itemErr) throw new Error(`Mahsulot yozilmadi: ${itemErr.message}`)
+      }
     }
   } catch (e: any) {
     // Yarim yaratilgan buyurtmalar qolmasin
@@ -312,7 +329,7 @@ export async function POST(req: NextRequest) {
       .eq('id', clientId)
   }
 
-  await Promise.all(created.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId })))
+  await Promise.all(created.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId, details: requestId ? { requestId } : {} })))
   // Mijozning ochiq lidi bo'lsa — buyurtma unga o'zi bog'lanadi (Sotuv 1)
   if (created.length) {
     await autoLinkLeadToOrder({ clientId, orderId: created[0].orderId, orderNumbers: created.map((o) => o.orderNumber), line: isUv ? 'uv' : 'main', actorId: actor!.employeeId })

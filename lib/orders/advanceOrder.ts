@@ -1,6 +1,7 @@
 import { hasFeature } from '@/lib/company/features'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
 import 'server-only'
+import { closeLeadOfOrder, reopenLeadOfOrder } from '@/lib/crm/wonLead'
 import { requestCompanyId } from '@/lib/storage/access'
 import { SupabaseClient, User, createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { OrderStage } from '@/lib/types'
@@ -113,7 +114,7 @@ export async function advanceOrder(
             const { data: emp } = await serviceClient.from('employees').select('role').eq('auth_user_id', user.id).maybeSingle()
             return { user, role: (emp?.role as string | null) ?? null }
           })(),
-      serviceClient.from('orders').select('id, stage, line, intake_type, postpress_expected, company_id, order_items(spec)').eq('id', orderId).single(),
+      serviceClient.from('orders').select('id, order_number, stage, line, intake_type, postpress_expected, company_id, order_items(spec)').eq('id', orderId).single(),
       needsCorel
         // .cdr YOKI muqova rasm (muqova tashqarida chiqadi — lib/orders/externalCover.ts)
         ? serviceClient.from('order_files').select('id', { count: 'exact', head: true })
@@ -284,6 +285,11 @@ export async function advanceOrder(
         console.error('advanceOrder sync tracks_done error:', trackErr)
       }
     }
+
+    // 7. CRM: buyurtma topshirildi — lidi "sotildi"; topshirish qaytarildi — lid yana ochiq. Xato bo'lsa bosqich baribir ko'chgan
+    const number = (order as { order_number?: string | null }).order_number ?? null
+    if (toStage === 'delivered') await closeLeadOfOrder(orderId, number).catch((e) => console.error('lead won:', e?.message || e))
+    else if (currentStage === 'delivered') await reopenLeadOfOrder(orderId, number).catch((e) => console.error('lead reopen:', e?.message || e))
 
     // (Telegram bilan sinxronlash 2026-11-19 da olib tashlandi — buyurtma oqimi to'liq saytda)
 

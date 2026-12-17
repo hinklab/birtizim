@@ -1,5 +1,6 @@
 import { getFinanceActor } from '@/lib/crm/team'
 import { selectAll, selectAllIn } from '@/lib/supabase/fetchAll'
+import { cleanRequestId, doneByRequest } from '@/lib/activity/requestOnce'
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { factsFromExpense, logFinance } from '@/lib/activity/finance'
@@ -149,6 +150,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Taqsimlangan summa kirimdan köp' }, { status: 400 })
   }
 
+  // Javob yo'lda yo'qolib, xodim qayta bosgan bo'lsa — kirim ikkinchi marta yozilmaydi (Tizim 4)
+  const requestId = id ? null : cleanRequestId(body.requestId)
+  if ((await doneByRequest(requestId, 'finance_create')).length) return NextResponse.json({ ok: true, duplicate: true })
+
   // Yopilgan oy (faqat admin özgartiradi): yangi sana va tahrirda eski sana
   const oldDate = id ? ((await serviceClient().from('expenses').select('date').eq('id', id).maybeSingle()).data as any)?.date ?? null : null
   const locked = await monthLockError(actor!.role, [date, oldDate])
@@ -181,12 +186,17 @@ export async function POST(req: NextRequest) {
     const second = await save(cash, 'cash', cashAlloc)
     if (second.error) {
       // Yarim saqlanib qolmasin: karta qismi (va uning taqsimoti — cascade) qaytarib o'chiriladi
-      if (first.data) await db.from('expenses').delete().eq('id', first.data)
+      const { data: undone, error: undoErr } = await db.from('expenses').delete().eq('id', first.data).select('id')
+      if (undoErr || !undone?.length) {
+        // Qaytarib bo'lmadi: karta qismi yozilib qolgan — xodim qayta kiritib ikkilantirmasin, aniq aytiladi
+        await logFinance(actor!, 'finance_create', { type: 'income', amount: card, method: 'card', date, description, clientId, allocations: cardAlloc })
+        return NextResponse.json({ error: `Faqat karta qismi saqlandi (${card.toLocaleString('ru-RU')} söm). Naqd qismini alohida kirim qilib qöşing. Sabab: ${second.error.message}` }, { status: 400 })
+      }
       return NextResponse.json({ error: second.error.message }, { status: 400 })
     }
     // Tarix: aralash tölov — ikki qism alohida
-    await logFinance(actor!, 'finance_create', { type: 'income', amount: card, method: 'card', date, description, clientId, allocations: cardAlloc })
-    await logFinance(actor!, 'finance_create', { type: 'income', amount: cash, method: 'cash', date, description, clientId, allocations: cashAlloc })
+    await logFinance(actor!, 'finance_create', { type: 'income', amount: card, method: 'card', date, description, clientId, allocations: cardAlloc }, requestId)
+    await logFinance(actor!, 'finance_create', { type: 'income', amount: cash, method: 'cash', date, description, clientId, allocations: cashAlloc }, requestId)
     return NextResponse.json({ ok: true, ids: [first.data, second.data] })
   }
 
@@ -212,6 +222,6 @@ export async function POST(req: NextRequest) {
   await logFinance(actor!, id ? 'finance_edit' : 'finance_create', {
     type: 'income', amount, method, date, description, clientId, allocations,
     before: b ? { amount: b.amount, date: b.date, description: b.description, method: b.method } : null,
-  })
+  }, requestId)
   return NextResponse.json({ ok: true, id: data })
 }
