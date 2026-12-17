@@ -15,6 +15,8 @@ const MISSING = (m?: string) => /perf_events|relation .* does not exist|schema c
 const clip = (v: unknown, n: number) => String(v ?? '').slice(0, n)
 
 export async function POST(req: NextRequest) {
+  // Lokal sinov serveri (next dev) jonli bazaga ulangan: uning sekinligi (kompilyatsiya) xodimlar diagnostikasini buzmasin
+  if (process.env.NODE_ENV !== 'production') return NextResponse.json({ ok: true, saved: 0, skipped: 'dev' })
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await req.json().catch(() => null)
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest) {
       employee_id: actor.employeeId, kind: e.kind as string,
       page: clip(e.page, 120).split('?')[0] || '/', duration_ms: Math.min(600_000, Math.round(Number(e.ms))),
       // So'rov qatori (?…) olib taşlanadi, «· kutiş …» izohi qoladi
-      detail: e.detail ? clip(e.detail, 200).replace(/\?[^ ·]*/, '') : null, device,
+      detail: e.detail ? clip(e.detail, 300).replace(/\?[^ ·]*/, '') : null, device,
     }))
   if (!rows.length) return NextResponse.json({ ok: true, saved: 0 })
   const { error } = await serviceClient().from('perf_events').insert(rows)
