@@ -1,5 +1,7 @@
 'use client'
 
+import { useParams } from 'next/navigation'
+
 // Kitob texnik ko'rsatkichi — Excel kartasining saytdagi, chop etiladigan nusxasi.
 // Buyurtmadagi har bir kitob uchun alohida karta (chop etishda har biri alohida varaqda).
 // Har guruhda barcha variantlar ko'rinadi, tanlangani belgilanadi (qog'ozda ham o'qiladi).
@@ -188,7 +190,9 @@ function BookTechCard({
   )
 }
 
-export default function TechCardPage({ params }: { params: { id: string } }) {
+export default function TechCardPage() {
+  // Next 15: sahifa params — Promise; brauzer komponentida useParams() (React 19 shart emas, Tizim 9)
+  const params = useParams<{ id: string }>()
   const supabase = createClient()
   const [order, setOrder] = useState<OrderRow | null>(null)
   const [loading, setLoading] = useState(true)

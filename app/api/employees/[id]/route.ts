@@ -6,7 +6,8 @@ import { loadEmployeeDetail } from '@/lib/employees/queries'
 export const dynamic = 'force-dynamic'
 
 /** GET — xodim profili va braklari. Admin/menejer/sotuvchi yoki xodimning o'zi ("me" — o'zi) */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await currentActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const id = params.id === 'me' ? actor.employeeId : params.id
@@ -27,7 +28,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
  *   'reset-password' → yangi tasodifiy parol (javobda bir marta)
  *   'block' / 'unblock' → tizimga kirishni to'xtatish / qaytarish
  */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await currentActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canManageEmployees(actor)) return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })

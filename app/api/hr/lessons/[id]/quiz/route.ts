@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
  * POST { answers: { [questionId]: optionIndex } } — testni topshirish. Faqat xodimga biriktirilgan savollar hisoblanadi.
  * Javob: nechta to'g'ri, o'tdimi va qaysi savollarda xato (to'g'ri javob ko'rsatilmaydi — qayta o'qib topshirsin).
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error

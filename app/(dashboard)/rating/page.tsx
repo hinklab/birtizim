@@ -25,7 +25,7 @@ function currentWeekTashkent() {
 export default async function RatingPage() {
   const month = currentMonthTashkent()
   const week = currentWeekTashkent()
-  const mode = cookies().get('rating-mode')?.value === 'week' ? 'week' : 'month'
+  const mode = (await cookies()).get('rating-mode')?.value === 'week' ? 'week' : 'month'
   const db = serviceClient()
   const [monthRows, weekRows] = await Promise.all([
     ratingRows(db, month).catch((): RatingRow[] | null => null), // xato bo'lsa brauzer o'zi qayta so'raydi

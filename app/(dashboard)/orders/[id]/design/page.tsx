@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { matchesAccept } from '@/lib/hooks/useFileDrop'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useParams } from 'next/navigation'
 import { alertDialog } from '@/components/ui/app-dialog'
 import { forgetStageMove, rememberStageMove } from '@/components/orders/initial-board-context'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
@@ -814,7 +814,9 @@ function BookDesignCard({
 }
 
 /* ── Sahifa ──────────────────────────────────────────────────────────────────────────────── */
-export default function DesignCardPage({ params }: { params: { id: string } }) {
+export default function DesignCardPage() {
+  // Next 15: sahifa params — Promise; brauzer komponentida useParams() (React 19 shart emas, Tizim 9)
+  const params = useParams<{ id: string }>()
   // Dizayn chati paneli (keng ekranda o'ng chetda): ochiq yoki yig'ilgan — tanlov shu kompyuterda saqlanadi
   const [chatOpen, setChatOpen] = usePersistentState<boolean>('design.chatOpen', true, (v): v is boolean => typeof v === 'boolean')
   const supabase = createClient()

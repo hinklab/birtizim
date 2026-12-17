@@ -15,7 +15,7 @@ import { isOperatorPosition, isSupervisorId, OPERATOR_ROLE, SUPERVISOR_ROLE } fr
 export const getCurrentUser = cache(async () => {
   // DEV ONLY: bazasiz ko'rish rejimi (lib/dev/demo.ts)
   if (isDemo()) return DEMO_USER
-  const supabase = createClient()
+  const supabase = await createClient()
   const employeeOf = (uid: string) =>
     supabase
       .from('employees')

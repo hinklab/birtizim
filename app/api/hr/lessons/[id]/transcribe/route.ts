@@ -13,7 +13,8 @@ export const maxDuration = 300
  * Video serverdan o'tmaydi: ElevenLabs uni R2 dagi vaqtinchalik havoladan o'zi oladi.
  * Kalit — kompaniyaniki (Sozlamalar → Tashqi ulanishlar → ElevenLabs).
  */
-export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error

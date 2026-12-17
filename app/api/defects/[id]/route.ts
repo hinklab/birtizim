@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic'
  * ballar TIKLANADI (B8, 2026-11-26). Buyurtmaning o'zi bekor qilingan holda qoladi — kerak bo'lsa Arxivdan
  * "Taxtaga qaytariş" bilan qaytariladi.
  */
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await currentActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canDeleteDefects(actor)) return NextResponse.json({ error: 'Brakni faqat admin yoki menejer öçira oladi' }, { status: 403 })

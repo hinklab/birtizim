@@ -25,7 +25,7 @@ export default async function DashboardLayout({
   // ManyChat sahifasi (suhbat havolalari) — kompaniyaning Tashqi ulanishlaridan; maxfiy kalitlar brauzerga chiqmaydi
   const manychatPromise = companyServices().then((s) => s.manychatPage).catch(() => null)
 
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
   const sidebarOpenCookie = cookieStore.get('sidebar_open')
   const initialOpen = sidebarOpenCookie !== undefined ? sidebarOpenCookie.value === 'true' : true
 

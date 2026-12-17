@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { headers } from 'next/headers'
+import { headers, type UnsafeUnwrappedHeaders } from 'next/headers'
 import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { COMPANY_HEADER } from '@/lib/company/tenant'
@@ -50,7 +50,9 @@ export function requestCompanyId(): string | null {
   const scoped = companyScope.getStore()
   if (scoped) return scoped
   try {
-    const v = headers().get(COMPANY_HEADER)
+    // Next 15: headers() — Promise, lekin bu funksiya sinxron va yuzlab joyda (serviceClient) ishlatiladi.
+    // Next 15 sinxron o'qishni vaqtincha qo'llaydi (UnsafeUnwrappedHeaders); Next 16 dan oldin async qilinadi (Tizim 9)
+    const v = (headers() as unknown as UnsafeUnwrappedHeaders).get(COMPANY_HEADER)
     return v && UUID_RE.test(v) ? v : null
   } catch {
     return null
@@ -124,7 +126,7 @@ export function peekJwt(token: string): { sub?: string; exp?: number } {
  * natija shu token uchun 60 soniya (yoki token muddati tugaguncha) xotirada saqlanadi.
  */
 export async function getFileActor(): Promise<FileActor | null> {
-  const supabase = createClient()
+  const supabase = await createClient()
   // Cookie'dagi sessiya (tarmoqsiz o'qiladi; muddati o'tgan bo'lsa kutubxona yangilaydi)
   const {
     data: { session },

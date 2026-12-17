@@ -238,7 +238,7 @@ function Reveal({ open, children }: { open: boolean; children: React.ReactNode }
     <div className="smooth-slide-banner !mt-0" data-state={open ? 'open' : 'closed'} aria-hidden={!open}>
       <div className="smooth-slide-banner-inner">
         {/* yopiq bo'lganda ichidagi tugmalar Tab bilan tanlanmasin */}
-        <div {...(!open ? { inert: '' as any } : {})} className="pt-3 space-y-3">{children}</div>
+        <div {...(!open ? { inert: true } : {})} className="pt-3 space-y-3">{children}</div>
       </div>
     </div>
   )
@@ -2867,7 +2867,7 @@ function BookOrderForm() {
 
               <div id={id('body')} className="smooth-slide-banner" data-state={open ? 'open' : 'closed'}>
                 <div className="smooth-slide-banner-inner">
-                  <div {...(!open ? { inert: '' as any } : {})} className="p-4 space-y-3">
+                  <div {...(!open ? { inert: true } : {})} className="p-4 space-y-3">
                     {/* Ustunlar (HOLAT.md 6.1, Y2): o'rta ekranda 2 ta — chapda ① Kitob va ② Ichki blok ustma-ust, o'ngda ③ Muqova va yig'ish;
                         juda keng ekranda (2xl) uchalasi yonma-yon — forma bir ekranga sig'adi */}
                     <div className="grid gap-y-2.5 lg:grid-cols-2 lg:gap-x-8 2xl:grid-cols-3">

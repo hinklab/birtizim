@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic'
  * o'z holati va testi (xodimga — unga biriktirilgan savollar, to'g'ri javobsiz).
  * Admin uchun: savollar banki (to'g'ri javobi bilan) va xodimlar kesimida kim ko'rdi / o'tdi.
  */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error
@@ -84,7 +85,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 /** PATCH — darslikni tahrirlash (faqat admin): nomi, izohi, kim uchun, matn, test sozlamasi, arxiv */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error

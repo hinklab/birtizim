@@ -30,11 +30,12 @@ function GuestHub() {
 }
 
 // Bosh ekran: kirgandan keyin bo'limlar (MES, CRM, POS, WMS, HR, Marketing) butun ekranda kartochka bo'lib turadi.
-export default async function HubPage({ searchParams }: { searchParams: { bolim?: string } }) {
+export default async function HubPage({ searchParams: spP }: { searchParams: Promise<{ bolim?: string }> }) {
+  const searchParams = await spP // Next 15: Promise (Tizim 9)
   const me = await getCurrentUser()
   if (!me) {
     // Kirmagan odam — bölimlar kartochkasi va "Kiriş"; sessiya bor-u, xodim yozuvi yöq — eski tartib (izoh bilan login)
-    const { data: { user } } = await createClient().auth.getUser()
+    const { data: { user } } = await (await createClient()).auth.getUser()
     if (user) redirect('/login?e=noaccess')
     return <GuestHub />
   }

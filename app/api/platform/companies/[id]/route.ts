@@ -33,7 +33,8 @@ async function loadAdmins(companyId: string) {
 }
 
 /** GET → { company: { id, slug, name, status }, admins: [{ id, fullName, login, active, hasAccount, blocked }] } */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!(await isPlatformAdmin())) return bad('Faqat bosh admin', 403)
   if (!UUID_RE.test(params.id)) return bad('Kompaniya notöğri')
   const { data: company } = await systemClient().from('companies').select('id, slug, name, status').eq('id', params.id).maybeSingle()
@@ -54,7 +55,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
  *   'block'    { employeeId, blocked: bool }  — admin hisobini bloklash / ochish
  *   'config'   { config: { modulesOff, navOff, features, mainLineName } } — bo'limlar, menyu, qo'shimchalar (faqat bosh admin)
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!(await isPlatformAdmin())) return bad('Faqat bosh admin', 403)
   if (!UUID_RE.test(params.id)) return bad('Kompaniya notöğri')
   const body = await req.json().catch(() => null)

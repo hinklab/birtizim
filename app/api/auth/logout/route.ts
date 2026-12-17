@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
  * `pf_logged_out` — lokal ishlab chiqishda DEV_BYPASS avtomatik qayta kirgizib yubormasligi uchun belgi.
  */
 export async function POST() {
-  const supabase = createClient()
+  const supabase = await createClient()
   await supabase.auth.signOut().catch(() => {})
   const res = NextResponse.json({ ok: true })
   res.cookies.set('pf_logged_out', '1', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 })

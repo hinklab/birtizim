@@ -15,7 +15,7 @@ export default async function DashboardPage() {
   if (((await getCurrentUser())?.role || '').toLowerCase() === 'accountant') redirect('/finance')
   let initialBoard: { orders: any[]; generatedAt: number } | null = null
   {
-    const { data, error } = await boardOrdersQuery(createClient())
+    const { data, error } = await boardOrdersQuery((await createClient()))
     // Xato bo'lsa — brauzer o'zi qayta so'raydi (avvalgidek)
     if (!error && data) initialBoard = { orders: data, generatedAt: Date.now() }
   }
