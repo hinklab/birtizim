@@ -71,9 +71,30 @@ export function startPerfReport(): () => void {
   window.addEventListener('beforeprint', onBeforePrint)
   window.addEventListener('afterprint', onAfterPrint)
   const duringPrint = (e: PerformanceEntry) => printFrom >= 0 && e.startTime <= printTo + 1000 && e.startTime + e.duration >= printFrom - 1000
-  watch('longtask', {}, (e) => {
-    if (e.duration >= LONG_MS && e.startTime - started > 3000 && !duringPrint(e)) push({ kind: 'longtask', page: '', ms: e.duration })
-  })
+  // Qotish sababi (Tizim 6, 2026-12-17): brauzer "uzun kadr"ni (long-animation-frame) qo'llasa — qaysi kod (fayl, funksiya,
+  // nima chaqirgani: realtime, taymer, bosish, fetch) va chizishga (layout) qancha ketgani yoziladi. Dashboard'dagi 400+ qotishning
+  // sababi kodni o'qib topilmadi — xodimlarning o'z kompyuterida o'lchanadi. Qo'llamasa — avvalgidek longtask (sababsiz)
+  type LoafScript = { invoker?: string; sourceFunctionName?: string; sourceURL?: string; duration: number; forcedStyleAndLayoutDuration?: number }
+  type Loaf = PerformanceEntry & { blockingDuration?: number; styleAndLayoutStart?: number; scripts?: LoafScript[] }
+  const loaf = typeof PerformanceObserver !== 'undefined' && (PerformanceObserver.supportedEntryTypes || []).includes('long-animation-frame')
+  const shortSrc = (u?: string) => (u || '').split('?')[0].split('/').slice(-2).join('/').replace(/-[0-9a-f]{8,}(?=\.js$)/, '').slice(0, 60)
+  if (loaf) {
+    watch('long-animation-frame', {}, (raw) => {
+      const e = raw as Loaf
+      // blockingDuration 0 — kadr kod tufayli emas, brauzer o'zi sekinlatgan (oyna yashirin yoki yopiq): qotish emas
+      if (!(e.blockingDuration && e.blockingDuration > 0) || e.duration < LONG_MS || e.startTime - started <= 3000 || duringPrint(e)) return
+      const scripts = (e.scripts || []).slice().sort((a, b) => b.duration - a.duration)
+      const js = Math.round(scripts.reduce((s, x) => s + x.duration, 0))
+      const layout = e.styleAndLayoutStart ? Math.round(e.startTime + e.duration - e.styleAndLayoutStart) : 0
+      const forced = Math.round(scripts.reduce((s, x) => s + (x.forcedStyleAndLayoutDuration || 0), 0))
+      const top = scripts.slice(0, 2).map((x) => `${Math.round(x.duration)} ${(x.invoker || '?').slice(0, 50)} ${x.sourceFunctionName || ''}@${shortSrc(x.sourceURL)}`.trim())
+      push({ kind: 'longtask', page: '', ms: e.duration, detail: `js ${js}, layout ${layout}${forced ? `, forced ${forced}` : ''}${top.length ? ' · ' + top.join(' | ') : ''}` })
+    })
+  } else {
+    watch('longtask', {}, (e) => {
+      if (e.duration >= LONG_MS && e.startTime - started > 3000 && !duringPrint(e)) push({ kind: 'longtask', page: '', ms: e.duration })
+    })
+  }
   // Fayl sudraş hodisalari (dragover…) kiritilmaydi: sudraş paytida brauzer ekranni kam çizadi va ölçov buni «keç javob»
   // deb sanaydi (14.12 da 34 ta soxta yozuv). Bir xil hodisa ketma-ket kelsa — 3 soniyada bitta yozuv (eng uzuni)
   const lastInput = new Map<string, { at: number; ev: Ev }>()
