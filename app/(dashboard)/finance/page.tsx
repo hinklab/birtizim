@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { serviceClient } from '@/lib/storage/access'
 import { loadOpeningBalances } from '@/lib/finance/openingBalances'
@@ -41,11 +42,11 @@ export default async function FinancePage() {
         }).catch(() => [] as any[])
       : Promise.resolve([] as any[])
     const [clients, orders, expenses, openings] = await Promise.all([
-      db.from('clients').select('id, client_code, first_name, last_name, company_name, notes').order('created_at', { ascending: false }),
-      db.from('orders')
+      selectAll<any>((a, b) => db.from('clients').select('id, client_code, first_name, last_name, company_name, notes').order('created_at', { ascending: false }).order('id').range(a, b)),
+      selectAll<any>((a, b) => db.from('orders')
         .select('id, order_number, telegram_card_no, order_name, quantity, total_amount, remaining_amount, remaining_paid, created_at, client_id, stage, status, order_items(quantity, unit_price), client:clients(id, client_code, first_name, last_name, company_name, phone_primary)')
-        .not('status', 'eq', 'cancelled').neq('stage', 'cancelled').order('created_at', { ascending: false }).limit(10000),
-      db.from('expenses').select('*').order('created_at', { ascending: false }),
+        .not('status', 'eq', 'cancelled').neq('stage', 'cancelled').order('created_at', { ascending: false }).order('id').range(a, b)),
+      selectAll<any>((a, b) => db.from('expenses').select('*').order('created_at', { ascending: false }).order('id').range(a, b)),
       openingsP,
     ])
     if (!clients.error && !orders.error && !expenses.error) {

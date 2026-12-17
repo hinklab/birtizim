@@ -1,5 +1,6 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { selectAll, selectAllIn } from '@/lib/supabase/fetchAll'
 import { loadOpeningBalances } from './openingBalances'
 
 // Mijozlar moliyasi — serverda, bitta so'rov to'plamida hisoblanadi (brauzer har mijozni alohida hisoblamaydi).
@@ -22,42 +23,35 @@ export const debtOf = (o: { remaining_paid: boolean | null; remaining_amount: nu
   o.remaining_paid ? 0 : Math.max(0, Number(o.remaining_amount ?? o.total_amount) || 0)
 
 export async function clientsFinance(db: SupabaseClient, clientId?: string) {
-  let ordersQ = db
-    .from('orders')
-    .select('id, order_number, telegram_card_no, order_name, client_id, total_amount, remaining_amount, remaining_paid, created_at')
-    .not('client_id', 'is', null)
-    .neq('stage', 'cancelled')
-    .not('status', 'eq', 'cancelled')
-    .order('created_at', { ascending: true })
-    .limit(20000)
-  let incomesQ = db
-    .from('expenses')
-    .select('id, client_id, amount, category, date, description, created_at')
-    .not('client_id', 'is', null)
-    .in('category', ['income', 'income_cash'])
-    .order('date', { ascending: false })
-    .limit(20000)
-  if (clientId) {
-    ordersQ = ordersQ.eq('client_id', clientId)
-    incomesQ = incomesQ.eq('client_id', clientId)
-  }
-  const [orders, incomes, openings] = await Promise.all([ordersQ, incomesQ, loadOpeningBalances(db, clientId)])
+  // Sahifalab: baza bitta so'rovda 1000 qatordan ortiq bermaydi — aks holda qarz va savdo jimgina kam chiqardi (Tizim 2)
+  const ordersP = selectAll<any>((a, b) => {
+    const q = db
+      .from('orders')
+      .select('id, order_number, telegram_card_no, order_name, client_id, total_amount, remaining_amount, remaining_paid, created_at')
+      .not('client_id', 'is', null)
+      .neq('stage', 'cancelled')
+      .not('status', 'eq', 'cancelled')
+    return (clientId ? q.eq('client_id', clientId) : q).order('created_at', { ascending: true }).order('id').range(a, b)
+  })
+  const incomesP = selectAll<IncomeRow>((a, b) => {
+    const q = db
+      .from('expenses')
+      .select('id, client_id, amount, category, date, description, created_at')
+      .not('client_id', 'is', null)
+      .in('category', ['income', 'income_cash'])
+    return (clientId ? q.eq('client_id', clientId) : q).order('date', { ascending: false }).order('id').range(a, b)
+  })
+  const [orders, incomes, openings] = await Promise.all([ordersP, incomesP, loadOpeningBalances(db, clientId)])
   if (orders.error || incomes.error) throw new Error((orders.error || incomes.error)!.message)
 
   const incomeRows = (incomes.data || []) as IncomeRow[]
-  // Kirimlardan buyurtmalarga taqsimlangani — avansni hisoblash uchun (500 talik bo'laklar PARALLEL)
+  // Kirimlardan buyurtmalarga taqsimlangani — avansni hisoblash uchun (bo'laklar PARALLEL)
   const allocated = new Map<string, number>()
   if (incomeRows.length) {
-    const ids = incomeRows.map((e) => e.id)
-    const chunks: string[][] = []
-    for (let i = 0; i < ids.length; i += 500) chunks.push(ids.slice(i, i + 500))
-    const results = await Promise.all(chunks.map((c) => db.from('payments').select('expense_id, amount').in('expense_id', c)))
-    for (const { data, error } of results) {
-      if (error) throw new Error(error.message)
-      for (const p of (data || []) as { expense_id: string; amount: number }[]) {
-        allocated.set(p.expense_id, (allocated.get(p.expense_id) || 0) + Number(p.amount || 0))
-      }
-    }
+    const { data, error } = await selectAllIn<{ expense_id: string; amount: number }>(incomeRows.map((e) => e.id), (ids, a, b) =>
+      db.from('payments').select('expense_id, amount').in('expense_id', ids).order('id').range(a, b))
+    if (error) throw new Error(error.message)
+    for (const p of data || []) allocated.set(p.expense_id, (allocated.get(p.expense_id) || 0) + Number(p.amount || 0))
   }
 
   const map = new Map<string, ClientFinanceSummary>()

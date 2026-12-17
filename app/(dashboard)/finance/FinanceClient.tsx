@@ -1,6 +1,7 @@
 'use client'
 
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { DateInput } from '@/components/ui/date-input'
 import { isStaleData } from '@/lib/perf/freshness'
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -384,10 +385,10 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
 
   async function fetchClients() {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await selectAll<any>((a, b) => supabase
         .from('clients')
         .select('id, client_code, first_name, last_name, company_name, notes')
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }).order('id').range(a, b))
       if (error) throw error
       setClients((data || []) as ClientOption[])
       markLoad('clients', '')
@@ -420,13 +421,12 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
       // Bitta so'rov: qarz (to'lanmaganlar) va buyurtmalar summasi (hammasi) shu ro'yxatdan hisoblanadi
       const openingsP = fetch('/api/finance/opening-balances', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      const { data: activeOrders, error } = await supabase
+      const { data: activeOrders, error } = await selectAll<any>((a, b) => supabase
         .from('orders')
         .select('id, order_number, telegram_card_no, order_name, quantity, total_amount, remaining_amount, remaining_paid, created_at, client_id, stage, status, order_items(quantity, unit_price), client:clients(id, client_code, first_name, last_name, company_name, phone_primary)')
         .not('status', 'eq', 'cancelled')
         .neq('stage', 'cancelled')
-        .order('created_at', { ascending: false })
-        .limit(10000)
+        .order('created_at', { ascending: false }).order('id').range(a, b))
 
       if (error) throw error
       markLoad('orders', '')
@@ -457,10 +457,10 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
   async function fetchTransactions() {
     if (!txLoadedRef.current) setLoading(true)
     try {
-      const { data, error } = await supabase
+      const { data, error } = await selectAll<any>((a, b) => supabase
         .from('expenses')
         .select('*')
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }).order('id').range(a, b))
       if (error) throw error
       markLoad('tx', '')
       if (data) applyTransactions(data)

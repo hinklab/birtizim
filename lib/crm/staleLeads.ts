@@ -1,4 +1,5 @@
 import { serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 import { todayTashkent } from '@/lib/crm/team'
 import type { LeadStage } from '@/lib/crm/stages'
@@ -32,10 +33,10 @@ const fmtPhone = (p: string) => {
 export async function staleLeads(line: 'main' | 'uv' = 'main'): Promise<StaleLeadsData> {
   const db = serviceClient()
   const [leadsRes, empRes, stageCfg] = await Promise.all([
-    db.from('leads')
+    selectAll<any>((a, b) => db.from('leads')
       .select('id, stage, phone, telegram, instagram, contact_raw, assigned_to, next_contact_at, updated_at, last_attempt_at, last_inbound_at, created_at')
       .is('archived_at', null).is('order_id', null).in('stage', OPEN_STAGES)
-      .filter('line', line === 'uv' ? 'eq' : 'neq', 'uv').limit(5000),
+      .filter('line', line === 'uv' ? 'eq' : 'neq', 'uv').order('id').range(a, b)),
     db.from('employees').select('id, full_name'),
     getStageConfig(),
   ])
@@ -47,8 +48,9 @@ export async function staleLeads(line: 'main' | 'uv' = 'main'): Promise<StaleLea
   const lastEvent = new Map<string, number>()
   const ids = leads.map((l) => l.id as string)
   for (let i = 0; i < ids.length; i += 150) {
-    const { data } = await db.from('lead_events').select('lead_id, created_at, type').in('lead_id', ids.slice(i, i + 150))
-      .order('created_at', { ascending: false }).limit(10000)
+    const { data, error } = await selectAll<any>((a, b) => db.from('lead_events').select('lead_id, created_at, type').in('lead_id', ids.slice(i, i + 150))
+      .order('created_at', { ascending: false }).order('id').range(a, b))
+    if (error) throw new Error(error.message) // tarixsiz hamma lid «unutilgan» bo'lib ko'rinardi
     for (const e of (data || []) as { lead_id: string; created_at: string; type: string }[]) {
       if (SYSTEM_EVENTS.has(e.type) || lastEvent.has(e.lead_id)) continue
       lastEvent.set(e.lead_id, new Date(e.created_at).getTime())

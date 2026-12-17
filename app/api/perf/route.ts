@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 
 export const dynamic = 'force-dynamic'
@@ -56,9 +57,9 @@ export async function GET(req: NextRequest) {
   const step = (days <= 1 ? 0.5 : days <= 7 ? 1 : 6) * 3600_000
   const end = Math.ceil((Date.now() + TZ) / step) * step - TZ
   const start = end - Math.ceil(days * 86_400_000 / step) * step
-  const { data, error } = await serviceClient().from('perf_events')
+  const { data, error } = await selectAll<any>((a, b) => serviceClient().from('perf_events')
     .select('created_at, kind, page, duration_ms, detail')
-    .gte('created_at', new Date(start).toISOString()).order('created_at', { ascending: true }).limit(20000)
+    .gte('created_at', new Date(start).toISOString()).order('created_at', { ascending: true }).order('id').range(a, b))
   if (error) {
     if (MISSING(error.message)) return NextResponse.json({ ready: false })
     return NextResponse.json({ error: error.message }, { status: 500 })

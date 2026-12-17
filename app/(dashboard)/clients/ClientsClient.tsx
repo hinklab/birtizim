@@ -1,6 +1,7 @@
 'use client'
 
 import { downloadCsv, toCsv } from '@/lib/csv'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { hasFeature } from '@/lib/company/features'
 
 import { ChatPanel, type ChannelSpec, type ChatMsg } from '@/components/crm/ChatPanel'
@@ -616,9 +617,8 @@ export function AddClientModal({ isOpen, onClose, onSuccess, existingClients, re
       setNextSequence(initialSeq)
       setClientCode(blankCode(initialSeq))
 
-      supabase
-        .from('clients')
-        .select('client_code, notes')
+      // Hamma mijoz kerak: keyingi ID raqami şu röyxatdan olinadi (1000 tada kesilsa — takror ID çiqardi)
+      selectAll<any>((a, b) => supabase.from('clients').select('client_code, notes').order('id').range(a, b))
         .then(({ data }) => {
           if (data && data.length > 0) {
             const res = nextSeqOf(data)
@@ -661,7 +661,7 @@ export function AddClientModal({ isOpen, onClose, onSuccess, existingClients, re
     resetFields()
 
     try {
-      const { data } = await supabase.from('clients').select('client_code, notes')
+      const { data } = await selectAll<any>((a, b) => supabase.from('clients').select('client_code, notes').order('id').range(a, b))
       if (data && data.length > 0) {
         const res = nextSeqOf(data)
         setNextNum(res.nextNum)
@@ -1839,7 +1839,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
       const [{ data: clientsData, error: clientsErr }, finRes] = pre
         ? [{ data: pre.clients, error: null }, pre.fin ? { clients: pre.fin } : null]
         : await Promise.all([
-          supabase.from('clients').select('*'),
+          selectAll<any>((a, b) => supabase.from('clients').select('*').order('id').range(a, b)),
           fetch('/api/finance/clients-summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         ])
 
@@ -1892,7 +1892,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
     // Taqqoslaş uçun boşlang'iç holat — bitta yengil so'rov. Sahifa chizilib bo'lgach (2 s keyin, bo'sh paytda):
     // ochilishdagi asosiy so'rovlar bilan tarmoq uchun bellashmasin. Seed bo'lmaguncha kelgan hodisa — ehtiyot uchun qayta yuklash
     const seedTimer = setTimeout(() => {
-      const run = () => supabase.from('orders').select(ORDER_MONEY_COLUMNS).limit(5000)
+      const run = () => selectAll<any>((a, b) => supabase.from('orders').select(ORDER_MONEY_COLUMNS).order('id').range(a, b))
         .then(({ data }: { data: any[] | null }) => orderMoneyRef.current.seed(data))
       if ('requestIdleCallback' in window) (window as any).requestIdleCallback(run, { timeout: 3000 }); else run()
     }, 2000)

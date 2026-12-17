@@ -12,6 +12,7 @@
 //   O8 sotuv         — operator yozgan buyurtmalar summasi (bekor qilinganlarsiz), buyurtmadagi menejer bo'yicha
 
 import { serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { alignToWork, crmWork, tashkentDateOf } from '@/lib/crm/obligations'
 import { addDays, dayStartIso, isWorkDay, teamMembers, todayTashkent, type KpiTargets } from '@/lib/crm/team'
 
@@ -72,13 +73,13 @@ export async function computeKpi(period: KpiPeriod, targets: KpiTargets): Promis
   const { from, to } = periodRange(period)
   const fromIso = dayStartIso(from)
   const [{ data: leadRows, error }, { data: evRows }, { data: callRows }, { data: orderRows }, { data: stale }] = await Promise.all([
-    db.from('leads').select('id, stage, result, assigned_to, created_at, first_contact_at, order_id').neq('line', 'uv').gte('created_at', fromIso).limit(5000),
-    db.from('lead_events').select('lead_id, type, to_stage, actor_id, details').in('type', ['stage', 'won', 'call', 'note']).gte('created_at', fromIso).limit(20000),
-    db.from('calls').select('employee_id, lead_id, answered, team:raw->>team').gte('started_at', fromIso).limit(20000),
-    db.from('orders').select('id, manager_id, total_amount, status').gte('created_at', fromIso).limit(10000),
+    selectAll<any>((a, b) => db.from('leads').select('id, stage, result, assigned_to, created_at, first_contact_at, order_id').neq('line', 'uv').gte('created_at', fromIso).order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('lead_events').select('lead_id, type, to_stage, actor_id, details').in('type', ['stage', 'won', 'call', 'note']).gte('created_at', fromIso).order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('calls').select('employee_id, lead_id, answered, team:raw->>team').gte('started_at', fromIso).order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('orders').select('id, manager_id, total_amount, status').gte('created_at', fromIso).order('id').range(a, b)),
     // T2: 24 soatdan beri bog'lanilmagan ochiq lidlar (hozirgi holat)
-    db.from('leads').select('id').neq('line', 'uv').is('archived_at', null).is('first_contact_at', null).in('stage', ['new', 'no_answer'])
-      .lt('created_at', new Date(now - 24 * HOUR).toISOString()).limit(2000),
+    selectAll<any>((a, b) => db.from('leads').select('id').neq('line', 'uv').is('archived_at', null).is('first_contact_at', null).in('stage', ['new', 'no_answer'])
+      .lt('created_at', new Date(now - 24 * HOUR).toISOString()).order('id').range(a, b)),
   ])
   if (error) throw new Error(error.message)
   const leads = (leadRows || []) as LeadRow[]
@@ -169,7 +170,7 @@ export async function lostReasonsByMonth() {
   const prevDay = addDays(`${cur}-01`, -1)
   const prev = prevDay.slice(0, 7)
   const [{ data: rows }, { data: reasons }] = await Promise.all([
-    db.from('leads').select('created_at, reason_id, stage, result').neq('line', 'uv').eq('stage', 'lost').gte('created_at', dayStartIso(`${prev}-01`)).limit(5000),
+    selectAll<any>((a, b) => db.from('leads').select('created_at, reason_id, stage, result').neq('line', 'uv').eq('stage', 'lost').gte('created_at', dayStartIso(`${prev}-01`)).order('id').range(a, b)),
     db.from('lead_reasons').select('id, label'),
   ])
   const label = new Map(((reasons || []) as { id: string; label: string }[]).map((r) => [r.id, r.label]))

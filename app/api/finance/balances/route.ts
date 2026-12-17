@@ -1,4 +1,5 @@
 import { getFinanceActor } from '@/lib/crm/team'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
@@ -40,7 +41,8 @@ export async function GET() {
   if (!anchors?.length) return NextResponse.json({ months: [], current: null, today })
 
   const first = anchors[0].month as string
-  const { data: rows, error: eErr } = await db.from('expenses').select('category, amount, date').gte('date', `${first}-01`).limit(50000)
+  const { data: rows, error: eErr } = await selectAll<any>((a, b) =>
+    db.from('expenses').select('category, amount, date').gte('date', `${first}-01`).order('id').range(a, b))
   if (eErr) return NextResponse.json({ error: eErr.message }, { status: 500 })
 
   // O'tkazmalar (naqd ↔ karta): kirim/chiqim emas, faqat qoldiq joyini o'zgartiradi

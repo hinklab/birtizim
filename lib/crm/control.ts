@@ -1,5 +1,6 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { leadEvent, withStageSince, withTaskInfo } from '@/lib/crm/leads'
 import {
   isWorkDate, leadObligations, reminderTimes, tashkentDateOf, violationAt, workDayEnd, type ObligationKind,
@@ -75,7 +76,7 @@ export async function loadControlLeads(): Promise<ControlLead[]> {
   // Majburiyat qoidalari kompaniya qöşimçasiga boğliq (buyurtma yoziş yoki keyingi qadam) — joriy sozlamadan
   await syncCompanyFeatures()
   // Faqat asosiy lidlar: UV lidlari (2026-12-07) menejerlar nazorati va jarimalariga kirmaydi
-  const { data, error } = await serviceClient().from('leads').select(LEAD_FIELDS).neq('line', 'uv').is('archived_at', null).limit(2000)
+  const { data, error } = await selectAll<any>((a, b) => serviceClient().from('leads').select(LEAD_FIELDS).neq('line', 'uv').is('archived_at', null).order('id').range(a, b))
   if (error) throw new Error(error.message)
   // Qöşimça bosqiç nomi va eslatma muddati — server modulida brauzer sozlamasi yöq, şuning uçun har lidga qöşiladi
   const cfg = await getStageConfig()

@@ -1,4 +1,5 @@
 import { getFinanceActor } from '@/lib/crm/team'
+import { selectAll, selectAllIn } from '@/lib/supabase/fetchAll'
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { factsFromExpense, logFinance } from '@/lib/activity/finance'
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
   if (expenseId && !UUID_RE.test(expenseId)) return NextResponse.json({ error: 'expenseId notöğri' }, { status: 400 })
 
   const db = serviceClient()
-  const { data: orders, error: oErr } = await db
+  const { data: orders, error: oErr } = await selectAll<any>((a, b) => db
     .from('orders')
     .select('id, order_number, telegram_card_no, order_name, created_at, total_amount, stage, status')
     .eq('client_id', clientId)
@@ -43,13 +44,13 @@ export async function GET(req: NextRequest) {
     .neq('stage', 'cancelled')
     .order('created_at', { ascending: true })
     .order('order_number', { ascending: true })
-    .limit(500)
+    .range(a, b))
   if (oErr) return NextResponse.json({ error: oErr.message }, { status: 500 })
 
   const ids = (orders || []).map((o) => o.id as string)
   const [pays, incomes, openings, minePays] = await Promise.all([
-    ids.length ? db.from('payments').select('order_id, amount, expense_id').in('order_id', ids) : Promise.resolve({ data: [], error: null } as any),
-    db.from('expenses').select('id, amount').eq('client_id', clientId),
+    selectAllIn<any>(ids, (c, a, b) => db.from('payments').select('order_id, amount, expense_id').in('order_id', c).order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('expenses').select('id, amount').eq('client_id', clientId).order('id').range(a, b)),
     loadOpeningBalances(db, clientId).catch(() => []),
     expenseId ? db.from('payments').select('opening_balance_id, amount').eq('expense_id', expenseId).not('opening_balance_id', 'is', null) : Promise.resolve({ data: [], error: null } as any),
   ])
@@ -102,7 +103,9 @@ export async function GET(req: NextRequest) {
   const incomeIds = ((incomes.data || []) as { id: string; amount: number }[]).filter((e) => e.id !== expenseId)
   let credit = 0
   if (incomeIds.length) {
-    const { data: used } = await db.from('payments').select('amount, expense_id').in('expense_id', incomeIds.map((e) => e.id))
+    const { data: used, error: usedErr } = await selectAllIn<any>(incomeIds.map((e) => e.id), (c, a, b) =>
+      db.from('payments').select('amount, expense_id').in('expense_id', c).order('id').range(a, b))
+    if (usedErr) return NextResponse.json({ error: usedErr.message }, { status: 500 })
     const usedSum = (used || []).reduce((s, p) => s + Number(p.amount || 0), 0)
     credit = Math.max(0, incomeIds.reduce((s, e) => s + Math.abs(Number(e.amount) || 0), 0) - usedSum)
   }

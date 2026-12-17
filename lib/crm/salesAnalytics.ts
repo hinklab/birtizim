@@ -1,5 +1,6 @@
 import 'server-only'
 import { serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
 import { crmWork } from '@/lib/crm/obligations'
@@ -146,16 +147,16 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   // Bitimlar: oyidan qat'i nazar hamma yutilgan / buyurtmaga bog'langan lidlar (keyin bitim oyi bo'yicha saralanadi)
   const from = monthStart(month).toISOString()
   const [dealRes, monthRes, empRes, plan, openRes, reasonRes, callRes, stageCfg] = await Promise.all([
-    db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request')
-      .neq('line', 'uv').or('result.eq.won,stage.eq.won,order_id.not.is.null').limit(5000),
-    db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request, source, reason_id, first_contact_at')
-      .neq('line', 'uv').gte('created_at', from).lt('created_at', to).limit(5000),
+    selectAll<any>((a, b) => db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request')
+      .neq('line', 'uv').or('result.eq.won,stage.eq.won,order_id.not.is.null').order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('leads').select('id, created_at, updated_at, stage, result, assigned_to, order_id, request, source, reason_id, first_contact_at')
+      .neq('line', 'uv').gte('created_at', from).lt('created_at', to).order('id').range(a, b)),
     db.from('employees').select('id, full_name, role, is_active'),
     loadSalesPlan(),
     // Hozir ochiq lidlar: natijasiz, arxivda emas, "Bekor"/"Buyurtma berdi" emas
-    db.from('leads').select('stage, request').neq('line', 'uv').is('result', null).is('archived_at', null).not('stage', 'in', '(won,lost)').limit(5000),
+    selectAll<any>((a, b) => db.from('leads').select('stage, request').neq('line', 'uv').is('result', null).is('archived_at', null).not('stage', 'in', '(won,lost)').order('id').range(a, b)),
     db.from('lead_reasons').select('id, label'),
-    db.from('calls').select('employee_id, team:raw->>team').gte('started_at', from).lt('started_at', to).limit(20000),
+    selectAll<any>((a, b) => db.from('calls').select('employee_id, team:raw->>team').gte('started_at', from).lt('started_at', to).order('id').range(a, b)),
     getStageConfig(),
     syncCompanyFeatures(),
   ])
@@ -198,8 +199,8 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   for (const l of monthLeads) if (OFFER_STAGES.has(l.stage) || l.result === 'won' || l.order_id) offered.add(l.id)
   const rest = monthLeads.filter((l) => !offered.has(l.id)).map((l) => l.id)
   for (let i = 0; i < rest.length; i += 200) {
-    const { data } = await db.from('lead_events').select('lead_id').in('lead_id', rest.slice(i, i + 200))
-      .eq('type', 'stage').in('to_stage', Array.from(OFFER_STAGES))
+    const { data } = await selectAll<any>((a, b) => db.from('lead_events').select('lead_id').in('lead_id', rest.slice(i, i + 200))
+      .eq('type', 'stage').in('to_stage', Array.from(OFFER_STAGES)).order('id').range(a, b))
     for (const e of (data || []) as any[]) offered.add(e.lead_id)
   }
 
@@ -210,8 +211,8 @@ export async function salesAnalytics(month: string): Promise<SalesAnalyticsData>
   const groupMembers = Array.from(new Set(plan.rows.filter((r) => !r.test).flatMap((r) => r.members)))
   if (groupMembers.length) {
     const linked = new Set(dealLeads.map((l) => l.order_id).filter(Boolean) as string[])
-    const { data, error } = await db.from('orders').select('id, manager_id, total_amount, status, created_at')
-      .in('manager_id', groupMembers).gte('created_at', monthStart(first).toISOString()).lt('created_at', to).limit(10000)
+    const { data, error } = await selectAll<any>((a, b) => db.from('orders').select('id, manager_id, total_amount, status, created_at')
+      .in('manager_id', groupMembers).gte('created_at', monthStart(first).toISOString()).lt('created_at', to).order('id').range(a, b))
     if (error) throw new Error(error.message)
     for (const o of (data || []) as any[]) {
       if (o.status === 'cancelled' || linked.has(o.id)) continue

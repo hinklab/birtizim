@@ -1,4 +1,5 @@
 import { getFinanceActor } from '@/lib/crm/team'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { logFinance } from '@/lib/activity/finance'
@@ -26,8 +27,8 @@ export async function GET() {
   if (error) return error
   const db = serviceClient()
   const [debts, pays] = await Promise.all([
-    db.from('our_debts').select('id, creditor, amount, date, due_date, note, created_at').order('date', { ascending: false }).limit(2000),
-    db.from('our_debt_payments').select('id, debt_id, amount, date, method, created_at').order('date', { ascending: false }).limit(10000),
+    selectAll<any>((a, b) => db.from('our_debts').select('id, creditor, amount, date, due_date, note, created_at').order('date', { ascending: false }).order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('our_debt_payments').select('id, debt_id, amount, date, method, created_at').order('date', { ascending: false }).order('id').range(a, b)),
   ])
   const err = debts.error || pays.error
   if (err) {

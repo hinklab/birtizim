@@ -1,5 +1,6 @@
 import 'server-only'
 import { requestCompanyId, serviceClient, type FileActor } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
 import { loadChatReads, type ChatReads } from '@/lib/crm/chatReads'
 
@@ -50,8 +51,8 @@ async function directory(): Promise<Dir> {
   if (hit && hit.until > Date.now()) return hit
   const db = serviceClient()
   const [{ data: clients, error }, { data: orders }, { data: emps }, { data: planRow }] = await Promise.all([
-    db.from('clients').select('id, client_code, first_name, last_name, company_name, telegram_username, assigned_manager_id').limit(10000),
-    db.from('orders').select('client_id, manager_id').not('client_id', 'is', null).not('manager_id', 'is', null).order('created_at', { ascending: false }).limit(10000),
+    selectAll<any>((a, b) => db.from('clients').select('id, client_code, first_name, last_name, company_name, telegram_username, assigned_manager_id').order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('orders').select('client_id, manager_id').not('client_id', 'is', null).not('manager_id', 'is', null).order('created_at', { ascending: false }).order('id').range(a, b)),
     db.from('employees').select('id, full_name').limit(1000),
     db.from('crm_settings').select('value').eq('key', 'sales_plan').maybeSingle(),
   ])
@@ -103,7 +104,7 @@ function toItem(t: ChatRow, d: Dir, now: number, reads?: ChatReads | null): TgCh
 
 /** Ochiq lidga bog'langan chatlar (ular «Lidlar» bo'limida) */
 async function openLeadChatIds(): Promise<Set<string>> {
-  const { data } = await serviceClient().from('leads').select('telegram_chat_id').not('telegram_chat_id', 'is', null).is('archived_at', null).limit(5000)
+  const { data } = await selectAll<any>((a, b) => serviceClient().from('leads').select('telegram_chat_id').not('telegram_chat_id', 'is', null).is('archived_at', null).order('id').range(a, b))
   return new Set(((data || []) as { telegram_chat_id: number }[]).map((r) => String(r.telegram_chat_id)))
 }
 
@@ -112,7 +113,7 @@ export async function listTgChats(): Promise<TgChatItem[]> {
   const db = serviceClient()
   const [d, skip, reads, { data, error }] = await Promise.all([
     directory(), openLeadChatIds(), loadChatReads(),
-    db.from('tg_business_chats').select('chat_id, username, name, updated_at, last:messages->-1').order('updated_at', { ascending: false }).limit(3000),
+    selectAll<any>((a, b) => db.from('tg_business_chats').select('chat_id, username, name, updated_at, last:messages->-1').order('updated_at', { ascending: false }).order('chat_id').range(a, b)),
   ])
   if (error) throw new Error(`tg_business_chats: ${error.message}`)
   const now = Date.now()

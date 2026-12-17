@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { seesAllLeads, leadEvent } from '@/lib/crm/leads'
 import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
@@ -59,8 +60,8 @@ export async function GET(req: NextRequest) {
       loadCrmTeam(),
       employeesOffOn(today),
       db.from('employees').select('id, full_name, role, is_active').in('role', ['manager', 'callcenter']).eq('is_active', true).order('full_name'),
-      db.from('leads').select('id, stage, assigned_to, created_at, first_contact_at, archived_at').neq('line', 'uv').gte('created_at', monthStart).limit(5000),
-      db.from('lead_events').select('lead_id, type, to_stage, actor_id, created_at').in('type', ['stage', 'won']).gte('created_at', dayStart).limit(5000),
+      selectAll<any>((a, b) => db.from('leads').select('id, stage, assigned_to, created_at, first_contact_at, archived_at').neq('line', 'uv').gte('created_at', monthStart).order('id').range(a, b)),
+      selectAll<any>((a, b) => db.from('lead_events').select('lead_id, type, to_stage, actor_id, created_at').in('type', ['stage', 'won']).gte('created_at', dayStart).order('id').range(a, b)),
       talkMinutes(null, today, today),
       dayNotes(null, today, today),
     ])

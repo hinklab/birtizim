@@ -1,6 +1,7 @@
 'use client'
 
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { OrdersTabSwitcher } from '@/components/layout/tab-switcher'
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react'
 import { Search, Eye, ChevronDown, ChevronRight, Trash2, BookOpen, Archive, Undo2 } from 'lucide-react'
@@ -165,11 +166,11 @@ export function ArchiveView({
   const firstLoadRef = useRef(true)
   async function load() {
     if (firstLoadRef.current) setLoading(true)
-    const { data, error } = await supabase
+    const { data, error } = await selectAll<any>((a, b) => supabase
       .from('orders')
       .select('*, client:clients(*), manager:employees!orders_manager_id_fkey(*), designer:employees!orders_designer_id_fkey(*), order_items(*)')
       .in('status', ['archived', 'cancelled'])
-      .order('updated_at', { ascending: false })
+      .order('updated_at', { ascending: false }).order('id').range(a, b))
     if (!error) setOrders(data || [])
     setLoadErr(Boolean(error))
     firstLoadRef.current = false

@@ -1,5 +1,6 @@
 import 'server-only'
 import { serviceClient, type FileActor } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { LEAD_STAGES, type LeadStage } from '@/lib/crm/stages'
 import { insertStaffNotifications } from '@/lib/crm/staffTelegram'
 
@@ -137,8 +138,8 @@ export async function withStageSince<T extends Record<string, any>>(list: T[]): 
   const chunks: string[][] = []
   for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
   await Promise.all(chunks.map(async (chunk) => {
-    const { data } = await db.from('lead_events').select('lead_id, created_at').in('lead_id', chunk).in('type', STAGE_EVENT_TYPES)
-      .order('created_at', { ascending: false }).limit(1000)
+    const { data } = await selectAll<any>((a, b) => db.from('lead_events').select('lead_id, created_at').in('lead_id', chunk).in('type', STAGE_EVENT_TYPES)
+      .order('created_at', { ascending: false }).order('id').range(a, b))
     for (const e of (data || []) as { lead_id: string; created_at: string }[]) if (!since.has(e.lead_id)) since.set(e.lead_id, e.created_at)
   }))
   return list.map((l) => (since.has(l.id) ? { ...l, stage_since: since.get(l.id) } : l))
@@ -157,7 +158,7 @@ export async function withTaskInfo<T extends Record<string, any>>(list: T[]): Pr
   const chunks: string[][] = []
   for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
   await Promise.all(chunks.map(async (chunk) => {
-    const { data, error } = await db.from('crm_tasks').select('lead_id, due_at, done_at').in('lead_id', chunk).limit(2000)
+    const { data, error } = await selectAll<any>((a, b) => db.from('crm_tasks').select('lead_id, due_at, done_at').in('lead_id', chunk).order('id').range(a, b))
     if (error) { console.error('crm_tasks:', error.message); return }
     for (const t of (data || []) as { lead_id: string; due_at: string; done_at: string | null }[]) {
       if (t.done_at) { if (!done.has(t.lead_id) || t.done_at > done.get(t.lead_id)!) done.set(t.lead_id, t.done_at) }

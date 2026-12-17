@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { getCrmWork } from '@/lib/crm/workConfig'
 import { supervisorAccess } from '@/lib/crm/team'
@@ -60,8 +61,8 @@ export async function GET(req: NextRequest) {
   const [work, emps, spans, calls] = await Promise.all([
     getCrmWork(),
     db.from('employees').select('id, full_name, role, position:employee_positions(name)').eq('is_active', true),
-    db.from('presence_spans').select('employee_id, state, started_at, ended_at').lt('started_at', new Date(to).toISOString()).gt('ended_at', new Date(from).toISOString()).limit(50_000),
-    db.from('calls').select('employee_id, started_at, ended_at, duration').not('employee_id', 'is', null).gte('started_at', new Date(from - DAY).toISOString()).lt('started_at', new Date(to).toISOString()).limit(20_000),
+    selectAll<any>((a, b) => db.from('presence_spans').select('employee_id, state, started_at, ended_at').lt('started_at', new Date(to).toISOString()).gt('ended_at', new Date(from).toISOString()).order('id').range(a, b)),
+    selectAll<any>((a, b) => db.from('calls').select('employee_id, started_at, ended_at, duration').not('employee_id', 'is', null).gte('started_at', new Date(from - DAY).toISOString()).lt('started_at', new Date(to).toISOString()).order('id').range(a, b)),
   ])
   if (spans.error) {
     const missing = /presence_spans|schema cache/.test(spans.error.message)

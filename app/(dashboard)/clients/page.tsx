@@ -1,4 +1,5 @@
 import { getFileActor, serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { canUseLeads } from '@/lib/crm/leads'
 import { clientsFinance } from '@/lib/finance/clientsSummary'
 import { ClientsClient, type ClientsInitial } from './ClientsClient'
@@ -19,7 +20,7 @@ export default async function ClientsPage() {
   let initial: ClientsInitial | undefined
   try {
     const [clientsRes, fin] = await Promise.all([
-      db.from('clients').select('*'),
+      selectAll<any>((a, b) => db.from('clients').select('*').order('id').range(a, b)),
       clientsFinance(db).catch(() => null),
     ])
     if (!clientsRes.error) {

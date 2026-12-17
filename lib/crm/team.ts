@@ -7,6 +7,7 @@
 // Maqsaddan kam kun uchun menejer sabab yozadi (crm_day_notes, 10_crm_day_notes.sql).
 
 import { getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { seesAllLeads } from '@/lib/crm/leads'
 import { crmWork, tashkentDateOf } from '@/lib/crm/obligations'
 
@@ -77,10 +78,13 @@ export async function teamMembers(): Promise<Map<string, string[]>> {
 /** Gaplashish daqiqalari: xodim → kun → daqiqa (javob berilgan qo'ng'iroqlar) */
 export async function talkMinutes(employeeIds: string[] | null, from: string, to: string) {
   const out = new Map<string, Map<string, number>>()
-  let q = serviceClient().from('calls').select('employee_id, started_at, duration, team:raw->>team')
-    .eq('answered', true).gte('started_at', dayStartIso(from)).lt('started_at', dayStartIso(addDays(to, 1))).limit(20000)
-  // Umumiy raqamdagi qo'ng'iroqlar (raw.team) ham olinadi — ular jamoaning HAR a'zosiga sanaladi (egasi qarori, 2026-12-12)
-  if (employeeIds) q = q.or(`employee_id.in.(${(employeeIds.length ? employeeIds : ['00000000-0000-0000-0000-000000000000']).join(',')}),raw->>team.not.is.null`)
+  const q = selectAll<any>((a, b) => {
+    let r = serviceClient().from('calls').select('employee_id, started_at, duration, team:raw->>team')
+      .eq('answered', true).gte('started_at', dayStartIso(from)).lt('started_at', dayStartIso(addDays(to, 1)))
+    // Umumiy raqamdagi qo'ng'iroqlar (raw.team) ham olinadi — ular jamoaning HAR a'zosiga sanaladi (egasi qarori, 2026-12-12)
+    if (employeeIds) r = r.or(`employee_id.in.(${(employeeIds.length ? employeeIds : ['00000000-0000-0000-0000-000000000000']).join(',')}),raw->>team.not.is.null`)
+    return r.order('id').range(a, b)
+  })
   const [{ data, error }, teams] = await Promise.all([q, teamMembers()])
   if (error) throw new Error(`calls: ${error.message}`)
   const only = employeeIds ? new Set(employeeIds) : null

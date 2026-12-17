@@ -1,4 +1,5 @@
 import { serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import NewBookOrderPage, { type NewOrderInitial } from './NewOrderForm'
 
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,7 @@ export default async function Page() {
   try {
     const db = serviceClient()
     const [clients, emp, ctr, rates] = await Promise.all([
-      db.from('clients').select('id, client_code, first_name, last_name, company_name, phone_primary, type, telegram_username, customer_segment').order('company_name', { ascending: true }),
+      selectAll<any>((a, b) => db.from('clients').select('id, client_code, first_name, last_name, company_name, phone_primary, type, telegram_username, customer_segment').order('company_name', { ascending: true }).order('id').range(a, b)),
       db.from('employees').select('id').in('role', ['admin', 'manager', 'sales']).limit(1).maybeSingle(),
       db.from('order_counters').select('next_number').limit(1).maybeSingle(),
       db.from('price_settings').select('format, price_per_page, binding_fee').eq('product', 'kitob').eq('tariff', 'optimal'),

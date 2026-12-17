@@ -1,4 +1,5 @@
 import { serviceClient } from '@/lib/storage/access'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { type LeadStage } from '@/lib/crm/stages'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 import { hasFeature } from '@/lib/company/features'
@@ -86,9 +87,9 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
   await syncCompanyFeatures()
   const from = new Date(Date.now() - days * 86400_000).toISOString()
   const [leadsRes, empRes, reasonRes, stageCfg] = await Promise.all([
-    db.from('leads')
+    selectAll<any>((a, b) => db.from('leads')
       .select('id, created_at, source, stage, result, assigned_to, first_contact_at, order_id, reason_id, request')
-      .filter('line', line === 'uv' ? 'eq' : 'neq', 'uv').gte('created_at', from).order('created_at', { ascending: false }).limit(5000),
+      .filter('line', line === 'uv' ? 'eq' : 'neq', 'uv').gte('created_at', from).order('created_at', { ascending: false }).order('id').range(a, b)),
     db.from('employees').select('id, full_name'),
     db.from('lead_reasons').select('id, label'),
     getStageConfig(),
@@ -106,8 +107,8 @@ export async function funnelReport(days: number, line: 'main' | 'uv' = 'main'): 
     withOrders
       ? Promise.all(chunk(orderIds).map((ids) => db.from('orders').select('id, status, total_amount, prepayment_amount, remaining_amount, remaining_paid').in('id', ids)))
       : Promise.resolve([]),
-    Promise.all(chunk(leads.map((l) => l.id)).map((ids) => db.from('lead_events').select('lead_id, created_at, type, to_stage')
-      .in('lead_id', ids).in('type', ['created', 'repeat', 'stage', 'order_link', 'won']).order('created_at', { ascending: true }).limit(10000))),
+    Promise.all(chunk(leads.map((l) => l.id)).map((ids) => selectAll<any>((a, b) => db.from('lead_events').select('lead_id, created_at, type, to_stage')
+      .in('lead_id', ids).in('type', ['created', 'repeat', 'stage', 'order_link', 'won']).order('created_at', { ascending: true }).order('id').range(a, b)))),
   ])
   const orders = new Map<string, OrderRow>()
   for (const r of orderParts) for (const o of ((r as any).data || []) as OrderRow[]) orders.set(o.id, o)

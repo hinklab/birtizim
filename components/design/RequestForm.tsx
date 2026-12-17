@@ -7,6 +7,7 @@
 //    So'rov saqlangach ular chatga birinchi xabarlar bo'lib tushadi.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { useRouter } from 'next/navigation'
 import { Circle, FileText, Image as ImageIcon, Loader2, Mic, Music, Paperclip, Search, Square, Video, X } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
@@ -60,7 +61,8 @@ export function RequestForm({ onClose, leadId: presetLead, clientId: presetClien
 
   useEffect(() => {
     if (fromLead) return
-    createClient().from('clients').select('id, client_code, first_name, last_name, company_name, phone_primary').order('created_at', { ascending: false }).limit(2000)
+    const sb = createClient()
+    selectAll<any>((a, b) => sb.from('clients').select('id, client_code, first_name, last_name, company_name, phone_primary').order('created_at', { ascending: false }).order('id').range(a, b))
       .then(({ data }) => setClients(((data || []) as any[]).map((c) => ({
         id: c.id, phone: c.phone_primary,
         label: [c.client_code, c.company_name || [c.first_name, c.last_name].filter(Boolean).join(' ')].filter(Boolean).join(' · '),

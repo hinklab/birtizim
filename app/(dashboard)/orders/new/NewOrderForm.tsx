@@ -7,6 +7,7 @@
 // Eski forma: EduSystem\legacy-backup\orders-new\page.tsx.bak
 
 import { hasFeature } from '@/lib/company/features'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -2056,7 +2057,7 @@ function BookOrderForm() {
       const [{ data: clientsData }, { data: emp }, { data: ctr }] = seed ? [
         { data: seed.clients as any[] }, { data: seed.managerId ? { id: seed.managerId } : null }, { data: seed.nextNumber ? { next_number: seed.nextNumber } : null },
       ] : await Promise.all([
-        supabase.from('clients').select('id, client_code, first_name, last_name, company_name, phone_primary, type, telegram_username, customer_segment').order('company_name', { ascending: true }),
+        selectAll<any>((a, b) => supabase.from('clients').select('id, client_code, first_name, last_name, company_name, phone_primary, type, telegram_username, customer_segment').order('company_name', { ascending: true }).order('id').range(a, b)),
         supabase.from('employees').select('id').in('role', ['admin', 'manager', 'sales']).limit(1).maybeSingle(),
         supabase.from('order_counters').select('next_number').limit(1).maybeSingle(),
       ])
@@ -2467,7 +2468,9 @@ function BookOrderForm() {
       let cid = clientId
       if (!cid && newClientName.trim()) {
         // ID: donalik — yozilganning o'zi; asosiy — bazadagi eng so'nggi raqamdan keyingisi (boshqa menejer ham qo'shgan bo'lishi mumkin)
-        const { data: codes } = await supabase.from('clients').select('client_code, notes')
+        // Hamma mijoz kerak (1000 tada kesilsa — takror ID çiqardi)
+        const { data: codes, error: codesErr } = await selectAll<any>((a, b) => supabase.from('clients').select('client_code, notes').order('id').range(a, b))
+        if (codesErr) throw new Error(`Mijoz ID si aniqlanmadi: ${codesErr.message}`)
         const all = (codes || []) as { client_code: string | null; notes: string | null }[]
         const typed = newClientName.trim()
         const retail = isRetailCode(typed.startsWith('#') ? typed : `#${typed}`)

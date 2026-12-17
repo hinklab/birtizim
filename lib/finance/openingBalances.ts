@@ -1,5 +1,6 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { selectAll, selectAllIn } from '@/lib/supabase/fetchAll'
 
 // Mijozlarning boshlang'ich qoldig'i (jadval: client_opening_balances, migratsiya 20261219).
 //  amount > 0 — oldingi oylardan qolgan qarz; amount < 0 — mijozning bizdagi puli (avans).
@@ -24,9 +25,10 @@ export const OPENING_LABEL = 'Qoldiq'
 const missingTable = (msg: string) => /client_opening_balances|opening_balance_id|schema cache|does not exist/.test(msg)
 
 export async function loadOpeningBalances(db: SupabaseClient, clientId?: string): Promise<OpeningBalance[]> {
-  let q = db.from('client_opening_balances').select('id, client_id, amount, as_of, note').order('as_of', { ascending: true }).limit(5000)
-  if (clientId) q = q.eq('client_id', clientId)
-  const { data, error } = await q
+  const { data, error } = await selectAll<any>((a, b) => {
+    const q = db.from('client_opening_balances').select('id, client_id, amount, as_of, note')
+    return (clientId ? q.eq('client_id', clientId) : q).order('as_of', { ascending: true }).order('id').range(a, b)
+  })
   if (error) {
     if (missingTable(error.message)) return []
     throw new Error(error.message)
@@ -34,7 +36,8 @@ export async function loadOpeningBalances(db: SupabaseClient, clientId?: string)
   const rows = (data || []) as { id: string; client_id: string; amount: number; as_of: string; note: string }[]
   const paid = new Map<string, number>()
   if (rows.length) {
-    const { data: pays, error: pErr } = await db.from('payments').select('opening_balance_id, amount').in('opening_balance_id', rows.map((r) => r.id))
+    const { data: pays, error: pErr } = await selectAllIn<any>(rows.map((r) => r.id), (ids, a, b) =>
+      db.from('payments').select('opening_balance_id, amount').in('opening_balance_id', ids).order('id').range(a, b))
     if (pErr) throw new Error(pErr.message)
     for (const p of (pays || []) as { opening_balance_id: string; amount: number }[]) {
       paid.set(p.opening_balance_id, (paid.get(p.opening_balance_id) || 0) + Number(p.amount || 0))

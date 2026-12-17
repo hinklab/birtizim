@@ -1,4 +1,5 @@
 import { getFinanceActor } from '@/lib/crm/team'
+import { selectAll } from '@/lib/supabase/fetchAll'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
@@ -27,9 +28,10 @@ async function guard() {
 
 /** (after, upTo] oralig'idagi naqd oqim: naqd kirim (+) va naqd chiqim (−). after = null — boshidan */
 async function cashFlow(after: string | null, upTo: string) {
-  let q = serviceClient().from('expenses').select('amount').in('category', ['income_cash', 'expense_cash']).lte('date', upTo)
-  if (after) q = q.gt('date', after)
-  const { data, error } = await q.limit(100000)
+  const { data, error } = await selectAll<any>((a, b) => {
+    const q = serviceClient().from('expenses').select('amount').in('category', ['income_cash', 'expense_cash']).lte('date', upTo)
+    return (after ? q.gt('date', after) : q).order('id').range(a, b)
+  })
   if (error) throw new Error(error.message)
   // O'tkazmalar: karta → naqd kassaga qo'shiladi, naqd → karta ayriladi (after dan keyin, upTo gacha)
   const tr = (await transfersBetween(null, upTo)).filter((t) => !after || t.date > after)
