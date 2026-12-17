@@ -48,3 +48,6 @@ scripts/leadtime/leadtime_rows.json
 
 # Telegram tarixini yuklash skripti — o'z kutubxonalari (asosiy ilovaga kirmaydi)
 /scripts/tg-history/node_modules
+
+# Lokal sinov serverlari (NEXT_DIST_DIR)
+/.next-*/

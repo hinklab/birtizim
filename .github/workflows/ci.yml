@@ -1,0 +1,29 @@
+# Sayt kodi tekshiruvi (Tizim 7, 2026-12-17): har push va pull request'da TypeScript va avtomatik testlar.
+# Xato bo'lsa GitHub'da qizil belgi chiqadi. Vercel deployini to'xtatmaydi — faqat ogohlantiradi.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['apps/**', 'docs/**', '**/*.md']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # next-env.d.ts git'da yo'q (Next o'zi yaratadi) — tekshiruv uchun shu yerda
+      - run: printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
+      - run: npm run typecheck
+      - run: npm test
