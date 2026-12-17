@@ -198,14 +198,16 @@ export async function POST(req: NextRequest) {
       const mine = lead && (seesAllLeads(actor) || !lead.assigned_to || lead.assigned_to === actor.employeeId)
       if (lead && mine && !lead.order_id) {
         const now = new Date().toISOString()
-        await db.from('leads').update({
+        // .is('order_id', null) — tugma ikki marta bosilsa, lid ikkinchi buyurtmaga o'tib ketmasin
+        const { data: upd, error: linkErr } = await db.from('leads').update({
           order_id: made[0].orderId, client_id: clientId, stage: 'in_progress', updated_at: now,
           first_contact_at: lead.first_contact_at ?? now, reason_id: null, reason_note: null, next_contact_at: null,
           ...(lead.assigned_to ? {} : { assigned_to: actor.employeeId }),
-        }).eq('id', leadId)
-        await leadEvent({ leadId, actorId: actor.employeeId, type: 'order_link', fromStage: lead.stage, toStage: 'in_progress', note: made.map((o) => o.orderNumber).join(', ') })
+        }).eq('id', leadId).is('order_id', null).select('id')
+        if (linkErr) console.error('lead link:', linkErr.message)
+        if (upd?.length) await leadEvent({ leadId, actorId: actor.employeeId, type: 'order_link', fromStage: lead.stage, toStage: 'in_progress', note: made.map((o) => o.orderNumber).join(', ') })
         leadLinked = true
-      }
+      } else if (lead?.order_id) leadLinked = true // lid allaqaçon boğlangan — boşqa lid qidirilmaydi
     }
     // Lid kartasidan emas, to'g'ridan-to'g'ri yozilgan buyurtma — mijozning ochiq lidi bo'lsa, o'zi bog'lanadi (Sotuv 1)
     if (!leadLinked && made.length) {
