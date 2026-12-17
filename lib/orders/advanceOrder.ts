@@ -1,6 +1,7 @@
 import { hasFeature } from '@/lib/company/features'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
 import 'server-only'
+import { requestCompanyId } from '@/lib/storage/access'
 import { SupabaseClient, User, createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { OrderStage } from '@/lib/types'
 
@@ -112,7 +113,7 @@ export async function advanceOrder(
             const { data: emp } = await serviceClient.from('employees').select('role').eq('auth_user_id', user.id).maybeSingle()
             return { user, role: (emp?.role as string | null) ?? null }
           })(),
-      serviceClient.from('orders').select('id, stage, line, intake_type, postpress_expected, order_items(spec)').eq('id', orderId).single(),
+      serviceClient.from('orders').select('id, stage, line, intake_type, postpress_expected, company_id, order_items(spec)').eq('id', orderId).single(),
       needsCorel
         // .cdr YOKI muqova rasm (muqova tashqarida chiqadi — lib/orders/externalCover.ts)
         ? serviceClient.from('order_files').select('id', { count: 'exact', head: true })
@@ -144,7 +145,9 @@ export async function advanceOrder(
     // 2. Joriy bosqich (service client — RLS'siz)
     const { data: order, error: fetchErr } = orderRes
 
-    if (fetchErr || !order) {
+    // Bu klient kompaniya cheklovisiz ishlaydi — boshqa kompaniyaning buyurtmasi ko'chirilmasin (Tizim 3)
+    const company = requestCompanyId()
+    if (fetchErr || !order || (company && (order as { company_id?: string }).company_id !== company)) {
       return { success: false, error: `Buyurtma topilmadi (${orderId})` }
     }
 

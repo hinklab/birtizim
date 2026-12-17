@@ -938,7 +938,7 @@ export default function DesignCardPage({ params }: { params: { id: string } }) {
       forgetStageMove(id)
       // Bosmadan "muammo bor" bilan qaytgan bo'lsa — tuzatildi, belgi olinadi
       if (hadIssue) {
-        await supabase.from('orders').update({ has_issue: false, issue_topic: null, updated_at: new Date().toISOString() }).eq('id', id)
+        await fetch(`/api/orders/${id}/issue`, { method: 'DELETE' }).catch(() => null)
       }
     } catch (e) {
       forgetStageMove(id)

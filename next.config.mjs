@@ -23,6 +23,17 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Himoya sarlavhalari (Tizim 3): sahifani begona sayt ichiga joylab bo'lmaydi, fayl turi taxmin qilinmaydi
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    }];
+  },
   experimental: {
     optimizePackageImports: ['lucide-react'],
     // Router keshi (HOLAT.md N1/N2): menyu bo'limlari fonda oldindan yuklanadi (sidebar.tsx) va 30 daqiqa saqlanadi —

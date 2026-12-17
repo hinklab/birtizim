@@ -43,6 +43,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!emp) return NextResponse.json({ error: "Xodim topilmadi (öçirilgan bölişi mumkin) — sahifani yangilang" }, { status: 404 })
   if (!emp.auth_user_id) return NextResponse.json({ error: "Bu xodimning kiriş logini yöq" }, { status: 400 })
 
+  // Bosh admin (platforma egasi) hisobini boshqa admin o'zgartira olmaydi: parolini almashtirgan odam hamma kompaniyaga kirardi (Tizim 3)
+  if (['reset-password', 'block', 'unblock'].includes(action)) {
+    const { data: target, error: tErr } = await systemClient().auth.admin.getUserById(emp.auth_user_id)
+    if (tErr || !target?.user) return NextResponse.json({ error: tErr?.message || 'Xodim hisobi topilmadi' }, { status: 400 })
+    if (target.user.app_metadata?.platform_admin === true) return NextResponse.json({ error: 'Boş admin hisobini bu yerdan özgartirib bölmaydi' }, { status: 403 })
+  }
+
   if (action === 'reset-password') {
     const password = randomPassword()
     const { error } = await systemClient().auth.admin.updateUserById(emp.auth_user_id, { password })

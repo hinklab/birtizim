@@ -192,6 +192,8 @@ export async function POST(req: NextRequest) {
 
   // Tahrirlaşda — oldingi holat (Tarix uçun)
   const before = id ? (await serviceClient().from('expenses').select('*').eq('id', id).maybeSingle()).data : null
+  // Şu kompaniyada bunday kirim yöq (öçirilgan yoki boşqa kompaniyaniki) — bazadagi funksiyaga yuborilmaydi (Tizim 3)
+  if (id && !before) return NextResponse.json({ error: 'Kirim topilmadi. Sahifani yangilang.' }, { status: 404 })
   const { data, error: rpcErr } = await serviceClient().rpc('finance_save_income', {
     p_id: id,
     p_client_id: clientId,

@@ -3095,16 +3095,9 @@ function OrdersPageContent() {
     setOrders(prev => prev.map(o => o.id === order.id ? { ...o, has_issue: false, issue_topic: null } : o))
 
     try {
-      const { error } = await supabase
-        .from('orders')
-        .update({
-          has_issue: false,
-          issue_topic: null,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', order.id)
-
-      if (error) throw error
+      // Server orqali (Tizim 3): brauzer buyurtmalar jadvaliga to'g'ridan-to'g'ri yozmaydi
+      const res = await fetch(`/api/orders/${order.id}/issue`, { method: 'DELETE' })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Belgi olinmadi')
       // Holat yuqorida darhol yangilangan; realtime obuna qolganini o'zi tortadi
     } catch (err: any) {
       console.error('Error resolving issue:', err)
