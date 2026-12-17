@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 
 export const dynamic = 'force-dynamic'
@@ -11,7 +12,7 @@ const MAX_SPANS = 500
 const MAX_SPAN_MS = 16 * 3600_000
 const MAX_AGE_MS = 7 * 86_400_000
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor?.employeeId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const b = await req.json().catch(() => null)
@@ -38,3 +39,6 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true, saved: rows.size })
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const POST = timed(handlePOST)

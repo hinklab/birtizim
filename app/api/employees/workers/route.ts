@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { SHOP_FLOOR_ROLES, allowedWorkers } from '@/lib/kpi/workers'
 
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic'
  *  • aks holda — hamma seh xodimlari (pechatnik va ishchi).
  * Telefon, login kabi maxfiy maydonlar qaytarilmaydi.
  */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -35,3 +36,6 @@ export async function GET(req: NextRequest) {
   }))
   return NextResponse.json({ workers, me: actor.employeeId })
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

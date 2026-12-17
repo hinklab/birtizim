@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 
 export const dynamic = 'force-dynamic'
@@ -11,7 +12,7 @@ const WINDOW_MS = 12 * 3600 * 1000
 /** Shu yangilanishgacha yuborilganlar "ko'rildi" deb belgilanmagan (ilgari belgi yo'q edi) — ular qayta chiqmasin */
 const TRACKING_SINCE = Date.parse('2026-11-23T06:45:00Z')
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!actor.employeeId || String(actor.role || '').toLowerCase() === 'admin') return NextResponse.json({ notifications: [] })
@@ -50,3 +51,6 @@ export async function POST(req: NextRequest) {
     .in('id', ids).eq('recipient_id', actor.employeeId).is('read_at', null)
   return NextResponse.json({ ok: true })
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

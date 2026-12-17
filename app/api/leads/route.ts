@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { supervisorAccess } from '@/lib/crm/team'
 import { getStageConfig } from '@/lib/crm/stageConfig'
 import { getLeadForm } from '@/lib/crm/leadFormConfig'
@@ -54,7 +55,7 @@ const LEAD_SELECT = '*, reason:lead_reasons(id, kind, label), assignee:employees
  * GET ?archived=1 — arxiv (yutilgan/eski); ?id=… — bitta lid aloqa tarixi bilan
  * → { leads, reasons, managers, me: { id, all } }
  */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const { actor, error } = await guard()
   if (error) return error
   const db = serviceClient()
@@ -642,3 +643,6 @@ export async function POST(req: NextRequest) {
 
   return bad("Notöğri amal")
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

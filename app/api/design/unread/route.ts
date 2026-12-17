@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { MISSING, canUseDesignChat } from '@/lib/design/chat'
 import { fetchAllRows } from '@/lib/supabase/fetchAll'
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic'
 // Kanban kartasi uchun: har buyurtma dizayn chatida menga o'qilmagan xabarlar soni va oxirgi variant holati.
 //  GET → { byOrder: { [orderId]: { unread, lastVersion, review } } }
 // Faqat faol (arxivlanmagan) buyurtmalar.
-export async function GET() {
+async function handleGET() {
   const actor = await getFileActor()
   if (!canUseDesignChat(actor)) return NextResponse.json({ byOrder: {} })
   const db = serviceClient()
@@ -34,3 +35,6 @@ export async function GET() {
     return NextResponse.json(MISSING(msg) ? { byOrder: {}, needsMigration: true } : { error: msg }, { status: MISSING(msg) ? 200 : 500 })
   }
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

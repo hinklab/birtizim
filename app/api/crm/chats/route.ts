@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { getFileActor, serviceClient, UUID_RE } from '@/lib/storage/access'
 import { canUseLeads, isUvActor, seesAllLeads } from '@/lib/crm/leads'
 import { supervisorAccess } from '@/lib/crm/team'
@@ -13,18 +14,25 @@ export const dynamic = 'force-dynamic'
 // biriktirilgan lidlar. To'liq ro'yxat panel ochilganda /api/leads dan olinadi.
 
 
-export async function GET() {
+async function handleGET() {
   const actor = await getFileActor()
   if (!actor?.employeeId || !canUseLeads(actor)) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
   const uv = isUvActor(actor)
-  const all = seesAllLeads(actor) || uv || Boolean((await supervisorAccess(actor))?.supervisor)
+  // Hammasi bir vaqtda (Tizim 5): oldin rahbar tekshiruvi → lidlar → Telegram chatlari ketma-ket kutilardi.
+  // Lidlar hamma uchun bir xil so'raladi, menejerniki keyin ajratiladi (soni bir necha yuz — farqi yo'q)
   // Faqat oxirgi xabar (messages->-1): son uçun butun yozişma kerak emas — javob 10+ baravar kiçik (2026-12-14, tezlik 1-bosqiç)
   let q = serviceClient().from('leads').select('id, assigned_to, stage, result, last:messages->-1').is('archived_at', null).limit(1000)
   q = uv ? q.eq('line', 'uv') : q.neq('line', 'uv')
-  if (!all) q = q.eq('assigned_to', actor.employeeId)
-  const [{ data, error }, reads] = await Promise.all([q, loadChatReads()])
+  const [{ data, error }, reads, sup, tg] = await Promise.all([
+    q,
+    loadChatReads(),
+    seesAllLeads(actor) || uv ? Promise.resolve(null) : supervisorAccess(actor),
+    uv ? Promise.resolve(null) : listTgChats().catch((e: any) => { console.error('tg chats count:', e?.message || e); return null }),
+  ])
+  const all = seesAllLeads(actor) || uv || Boolean(sup?.supervisor)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const rows = ((data || []) as any[]).map(({ last, ...l }) => ({ ...l, messages: last ? [last] : [] }) as ChatLeadLite & { id: string }).filter(isChat)
+  const rows = ((data || []) as any[]).filter((l) => all || l.assigned_to === actor.employeeId)
+    .map(({ last, ...l }) => ({ ...l, messages: last ? [last] : [] }) as ChatLeadLite & { id: string }).filter(isChat)
   const chats = rows.length
   const waiting = rows.filter((l) => chatWaits(l, reads?.get(`lead:${l.id}`))).length
   // «Javob shart emas» belgilari — panel ro'yxati ham shulardan hisoblaydi (faqat ko'rinadigan lidlarniki)
@@ -32,9 +40,9 @@ export async function GET() {
   for (const l of rows) { const at = reads?.get(`lead:${l.id}`); if (at) leadReads[l.id] = at }
   // Lidsiz Telegram suhbatlari (eski mijozlar; admin va rahbarga — boshqalar ham): so'nggi 7 kunda javob kutayotganlari
   let clientWaiting = 0
-  if (!uv) {
+  if (tg) {
     // Tugmadagi songa faqat bazadagi mijozlar kiradi; «Boshqalar» (noma'lum yozishmalar) soni panel ichida ko'rinadi
-    try { clientWaiting = (await visibleTgChats(await listTgChats(), actor, all)).filter((i) => i.waiting && i.kind === 'client').length } catch (e: any) { console.error('tg chats count:', e?.message || e) }
+    try { clientWaiting = (await visibleTgChats(tg, actor, all)).filter((i) => i.waiting && i.kind === 'client').length } catch (e: any) { console.error('tg chats count:', e?.message || e) }
   }
   return NextResponse.json({ chats, waiting: waiting + clientWaiting, leadWaiting: waiting, clientWaiting, all, reads: leadReads, readsReady: reads !== null })
 }
@@ -62,3 +70,6 @@ export async function POST(req: NextRequest) {
   if (err) return bad(err, 500)
   return NextResponse.json({ ok: true })
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

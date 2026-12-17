@@ -33,7 +33,8 @@ export function TalkTime() {
   }, [])
   useEffect(() => {
     void load()
-    const t = window.setInterval(load, 5 * 60_000)
+    // Yashirin varaqda so'ralmaydi (Tizim 5); varaqqa qaytilganda focus bilan yangilanadi
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 5 * 60_000)
     const onFocus = () => void load()
     window.addEventListener('focus', onFocus)
     return () => { window.clearInterval(t); window.removeEventListener('focus', onFocus) }

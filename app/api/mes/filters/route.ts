@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { BOARD_FILTER_IDS, normalizeEnabledFilters, normalizePrinterUsers } from '@/lib/mes/boardFilters'
 
@@ -17,7 +18,7 @@ async function readValue() {
 }
 
 /** GET → { enabled, printerUsers, printers? } — printers (bosmachilar ro'yxati) faqat adminga */
-export async function GET() {
+async function handleGET() {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
@@ -54,3 +55,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: e?.message || 'Server xatosi' }, { status: 500 })
   }
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

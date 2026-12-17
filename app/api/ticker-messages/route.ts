@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 
 // Panelga bir qatorda sig'ishi uchun (components/orders/OrdersTicker.tsx bilan bir xil)
@@ -47,7 +48,7 @@ async function actorOrError(needManage: boolean) {
   return { actor, view: VIEWERS.has(role) }
 }
 
-export async function GET() {
+async function handleGET() {
   const { error, view } = await actorOrError(false)
   if (error) return error
   if (!view) return NextResponse.json({ messages: [] })
@@ -90,3 +91,6 @@ export async function DELETE(req: NextRequest) {
   await notifyTickerChanged()
   return NextResponse.json({ ok: true })
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const GET = timed(handleGET)

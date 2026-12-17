@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { advanceOrder } from '@/lib/orders/advanceOrder'
 import { bookPages, parseSpec } from '@/lib/orders/bookSpec'
@@ -37,7 +38,7 @@ type Action = (typeof ACTIONS)[number]
  * Bosqichdagi hamma ish bajarilgach buyurtma avtomatik keyingi bosqichga o'tadi:
  *   print → cutting (kitob) yoki ready;  cutting → ready.
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   // Kompaniya qo'shimchalari (mes_books) — nextStageFor/isSimpleFlow shunga qaraydi. Usiz kitobli kompaniyada
   // ham "oddiy oqim" deb hisoblanib, bosma tugagach buyurtma keyingi bosqichga o'tmay qolardi (12-dek, db5c6e5)
   const [actor] = await Promise.all([getFileActor(), syncCompanyFeatures()])
@@ -401,3 +402,6 @@ export async function POST(req: NextRequest) {
   await afterResponse('track', () => Promise.allSettled(background.map((f) => f())))
   return NextResponse.json({ ok: true, done: Array.from(done), stage })
 }
+
+// Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
+export const POST = timed(handlePOST)
