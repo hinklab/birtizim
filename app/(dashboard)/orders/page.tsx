@@ -386,6 +386,10 @@ function boardLayoutSignature(list: OrderWithRelations[]): string {
   }
   return parts.sort().join(';')
 }
+// Sudrash sozlamalari — doimiy (useSensor ularni solishtiradi; yangi obyekt = hamma karta qayta chiziladi)
+// Sichqonça — 8px surilganda sudraladi; planşet/telefon — barmoq 200ms bosib turilsa (oddiy surişda taxta aylanadi)
+const MOUSE_SENSOR = { activationConstraint: { distance: 8 } }
+const TOUCH_SENSOR = { activationConstraint: { delay: 200, tolerance: 6 } }
 const COLUMN_BY_KEY = new Map(ALL_BOARD_COLUMNS.map(c => [c.key, c]))
 const MULTI_STAGES = new Set<OrderStage>(['print', 'cutting'])
 /** Ko'p ustunli bosqichda kartaning sortable id'si: "<orderId>::<ustun>" */
@@ -793,7 +797,8 @@ function usePairPad(pairKey: string | null, colKey: string, cardEl: React.RefObj
 }
 
 // ── Draggable card ────────────────────────────────────────────────────────────
-const DraggableCard = memo(function DraggableCard({
+const CardView = memo(function CardView({
+  sortable,
   order,
   onStageChange,
   onAdvance,
@@ -833,6 +838,8 @@ const DraggableCard = memo(function DraggableCard({
   ghost?: boolean
   /** Bosma soyasi: shu ustundagi ish bosilib bo'lgan — karta xira holda joyini saqlab turadi (bosilmaydi, sudralmaydi) */
   shadow?: boolean
+  /** useSortable natijasi — tashqi qobiqdan (DraggableCard) */
+  sortable: SortableBits
 }) {
   const userRole = (useDashboardUser()?.role || '').toLowerCase()
   // Pechatnik va ishchi (seh xodimlari): faqat "Bajarildi" — sudrash va "Keyingi bosqich" yo'q
@@ -844,22 +851,8 @@ const DraggableCard = memo(function DraggableCard({
   const noManualMove = floorLocked || userRole === 'designer' || userRole === 'uv'
   // Dizayner faqat "PDF buyurtma" ustunidagi kartani sudraydi (Dizayn TY ga o'tkazish uchun)
   const dragOff = floorLocked || userRole === 'uv' || (userRole === 'designer' && (order.stage || 'reception') !== 'reception')
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: sortableId ?? order.id,
-    // Pechatnik va ishchi kartani sudrab ko'chirmaydi — ish faqat "Bajarildi" bilan yopiladi
-    disabled: ghost || shadow || dragDisabled || dragOff,
-    data: {
-      type: 'Order',
-      order,
-    },
-  })
+  // Sudrash qiymatlari tashqi qobiqdan keladi (DraggableCard): bu komponent dnd-kit kontekstiga obuna bo'lmaydi
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = sortable
   const [menuOpen, setMenuOpen] = useState(false)
   const [openUpward, setOpenUpward] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -1851,6 +1844,33 @@ function animateCardExit(cardContainer: HTMLElement, onComplete: () => void) {
 
 
 // ── Droppable column ──────────────────────────────────────────────────────────
+type SortableBits = Pick<ReturnType<typeof useSortable>, 'attributes' | 'listeners' | 'setNodeRef' | 'transform' | 'transition' | 'isDragging'>
+type CardProps = Omit<React.ComponentProps<typeof CardView>, 'sortable'>
+
+/**
+ * Sudrash qobig'i: useSortable shu yerda, karta mazmuni (CardView) — alohida memo (2026-12-18).
+ * dnd-kit konteksti o'zgarganda (karta qo'shildi/ketdi, ustun almashdi) oldin HAR karta qayta chizilardi —
+ * har o'zgarishda butun taxta 350–750 ms band bo'lardi. Endi faqat shu yupqa qobiq chiziladi; mazmun o'z qiymatlari
+ * o'zgarmasa chizilmaydi.
+ */
+const DraggableCard = memo(function DraggableCard(props: CardProps) {
+  const userRole = (useDashboardUser()?.role || '').toLowerCase()
+  // CardView'dagi bilan bir xil qoida: seh xodimi, UV va dizayner (PDF buyurtmadan tashqari) kartani sudramaydi
+  const floorLocked = SHOP_FLOOR_ROLES.includes(userRole) && !isSimpleFlow(props.order)
+  const dragOff = floorLocked || userRole === 'uv' || (userRole === 'designer' && (props.order.stage || 'reception') !== 'reception')
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.sortableId ?? props.order.id,
+    // Pechatnik va ishchi kartani sudrab ko'chirmaydi — ish faqat "Bajarildi" bilan yopiladi
+    disabled: props.ghost || props.shadow || props.dragDisabled || dragOff,
+    data: { type: 'Order', order: props.order },
+  })
+  const sortable = useMemo(
+    () => ({ attributes, listeners, setNodeRef, transform, transition, isDragging }),
+    [attributes, listeners, setNodeRef, transform, transition, isDragging],
+  )
+  return <CardView {...props} sortable={sortable} />
+})
+
 const DroppableColumn = memo(function DroppableColumn({
   column,
   orders,
@@ -2947,9 +2967,11 @@ function OrdersPageContent() {
   const closeBoardMenu = useCallback(() => setBoardMenu(null), [])
 
   // Sichqonça — 8px surilganda sudraladi; planşet/telefon — barmoq 200ms bosib turilsa (oddiy surişda taxta aylanadi)
+  // Sozlamalar fayl darajasida (MOUSE_SENSOR, TOUCH_SENSOR): har renderda yangi obyekt bo'lsa, dnd-kit butun taxtani
+  // (har bir ustun va kartani) qayta chizardi — Dashboard qotishining asosiy sababi (2026-12-18 o'lchovi)
   const sensors = useSensors(
-    useSensor(LeftMouseSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } })
+    useSensor(LeftMouseSensor, MOUSE_SENSOR),
+    useSensor(TouchSensor, TOUCH_SENSOR)
   )
 
   async function fetchOrders(showLoading = false) {
