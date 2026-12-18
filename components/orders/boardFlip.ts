@@ -22,6 +22,14 @@ const ENTER = { type: spring, visualDuration: 0.36, bounce: 0.1 } as const
 const bodyOf = (el: HTMLElement) => (el.querySelector('[data-card-body="true"]') || el.firstElementChild) as HTMLElement | null
 const orderIdOfEl = (el: HTMLElement) => el.id.replace('order-card-', '').split('--')[0]
 
+/**
+ * Ekrandan tashqaridagi (content-visibility: auto bilan chizilmay turgan) karta ölçanmaydi: uning joyini so'raş
+ * brauzerni o'şa yaşirin kartalarni ham joylaşga majbur qiladi — yuzta karta bölsa 400–900 ms qotiş (18.12 diagnostika).
+ * Körinmaydigan karta uçun animatsiya baribir kerak emas.
+ */
+const onScreen = (el: HTMLElement) =>
+  typeof el.checkVisibility === 'function' ? el.checkVisibility({ contentVisibilityAuto: true } as CheckVisibilityOptions) : true
+
 export function motionAllowed(): boolean {
   if (typeof window === 'undefined' || document.hidden) return false
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -32,6 +40,7 @@ export function snapshotBoard(): BoardSnapshot {
   const byKey = new Map<string, DOMRect>()
   const byOrder = new Map<string, DOMRect>()
   document.querySelectorAll<HTMLElement>(CARD_SELECTOR).forEach((el) => {
+    if (!onScreen(el)) return
     const body = bodyOf(el)
     if (!body) return
     const r = body.getBoundingClientRect()
@@ -54,11 +63,12 @@ export function playBoardFlip(
   hooks: { onStart?: () => void; onEnd?: () => void } = {}
 ) {
   if (!motionAllowed()) return
-  const els = Array.from(document.querySelectorAll<HTMLElement>(CARD_SELECTOR))
-  const bodies = els.map(bodyOf)
+  const all = Array.from(document.querySelectorAll<HTMLElement>(CARD_SELECTOR))
 
   // 1. Yozish: ketayotgan animatsiyalar to'xtatiladi — haqiqiy (yangi) joyni o'lchash uchun
-  bodies.forEach((b) => { if (b) { running.get(b)?.cancel(); running.delete(b) } })
+  all.forEach((el) => { const b = bodyOf(el); if (b) { running.get(b)?.cancel(); running.delete(b) } })
+  const els = all.filter(onScreen)
+  const bodies = els.map(bodyOf)
   // 2. O'qish: yangi joylar (hammasi birdaniga — layout bir marta hisoblanadi)
   const rects = bodies.map((b) => b?.getBoundingClientRect() ?? null)
 

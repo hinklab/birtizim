@@ -778,6 +778,9 @@ function usePairPad(pairKey: string | null, colKey: string, cardEl: React.RefObj
       setPad((prev) => (Math.abs(prev - next) < 1 ? prev : next))
     }
     const ro = new ResizeObserver(() => {
+      // Ekrandan tashqarida chizilmay turgan karta (content-visibility) ölçanmaydi: uning öz böyi hali yöq,
+      // ölçaş esa brauzerni uni joylaşga majbur qiladi. Oldingi ölçangan böyi qoladi
+      if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ contentVisibilityAuto: true } as CheckVisibilityOptions)) return
       // Tabiiy balandlik = karta − qöşilgan böş joy (DOM dan özi öqiladi — holat bilan poyga yöq)
       const natural = el.offsetHeight - (spacerEl.current?.offsetHeight || 0)
       if (natural <= 0 || Math.abs((heights.get(colKey) ?? -1) - natural) < 1) return
@@ -2096,11 +2099,11 @@ const DroppableColumn = memo(function DroppableColumn({
             visibleBlocks.map(block => {
               // Mijoz kartasi (avatar + nom + muddat) har doim — kitob bitta bo'lsa ham.
               // Faqat mijozi umuman yo'q buyurtma oddiy karta bo'lib qoladi.
-              // Ko'rinmayotgan kartalar chizilmaydi (content-visibility) — faqat juftlanmagan ustunlarda:
-              // juft ustunlarda karta balandligi qo'shni ustun bilan tekislanadi (usePairPad o'lchaydi)
+              // Ko'rinmayotgan kartalar chizilmaydi (content-visibility) — juft ustunlarda ham (bosma, seh: kartalarning
+              // asosiy qismi shu yerda). usePairPad chizilmay turgan kartani ölçamaydi — oxirgi ölçangan böyi qoladi
               if (!block.key.startsWith('client:')) {
                 const card = renderCard(block.orders[0], false)
-                return column.multi ? card : <div key={block.key} className="kanban-lazy">{card}</div>
+                return <div key={block.key} className="kanban-lazy">{card}</div>
               }
               const first = block.orders[0]
               // Katta karta muddati — kitoblarning ENG YAQIN muddati (ishçilar uçun eng şoşilinçi kitob)
@@ -2125,8 +2128,7 @@ const DroppableColumn = memo(function DroppableColumn({
                   aria-label={`${label}: ${block.orders.length} ta ${itemWord()}`}
                   onMouseLeave={stackable && openGroups.has(block.key) ? () => scheduleAutoClose(block.key) : undefined}
                   onMouseEnter={stackable ? () => cancelAutoClose(block.key) : undefined}
-                  className={cn('rounded-2xl border border-white/60 bg-white/30 p-1.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]',
-                    !column.multi && 'kanban-lazy')}
+                  className={cn('rounded-2xl border border-white/60 bg-white/30 p-1.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] kanban-lazy')}
                 >
                   {/* Mijoz sarlavhasi — ichki kartalarda mijoz nomi takrorlanmaydi */}
                   <header className="flex items-start gap-2 px-1 pt-0.5 pb-0.5">
