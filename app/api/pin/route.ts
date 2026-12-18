@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
     if (failed >= PIN_MAX_ATTEMPTS) {
       // Ko'p marta xato — sessiya yopiladi; login va parol bilan qayta kirgach PINni yangilash mumkin
       await db.from('employee_pins').update({ failed_attempts: 0 }).eq('employee_id', actor.employeeId)
-      await (await createClient()).auth.signOut().catch(() => {})
+      // Faqat shu qurilma: PIN shu yerda terilgan, xodimning boshqa qurilmalari ishlayveradi
+      await (await createClient()).auth.signOut({ scope: 'local' }).catch(() => {})
       return NextResponse.json({ ok: false, locked: true })
     }
     await db.from('employee_pins').update({ failed_attempts: failed }).eq('employee_id', actor.employeeId)

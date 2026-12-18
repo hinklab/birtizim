@@ -10,7 +10,9 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST() {
   const supabase = await createClient()
-  await supabase.auth.signOut().catch(() => {})
+  // scope 'local' — faqat shu qurilma (brauzer/telefon) sessiyasi yopiladi. Standart (global) xodimni boshqa
+  // qurilmalaridan ham chiqarib yuborardi: telefonda chiqsa — kompyuterda ham (2026-12-18)
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
   const res = NextResponse.json({ ok: true })
   res.cookies.set('pf_logged_out', '1', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 })
   return res

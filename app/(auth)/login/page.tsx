@@ -45,7 +45,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('e') !== 'noaccess') return
     setError("Bu akkauntga tizimga kiriş ruxsati yöq. Administratorga murojaat qiling.")
-    createClient().auth.signOut().catch(() => {})
+    createClient().auth.signOut({ scope: 'local' }).catch(() => {})
   }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
