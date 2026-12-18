@@ -16,7 +16,7 @@ function admin() {
 }
 
 async function currentUser() {
-  const { data: { user } } = await createServerClient().auth.getUser()
+  const { data: { user } } = await (await createServerClient()).auth.getUser()
   return user
 }
 

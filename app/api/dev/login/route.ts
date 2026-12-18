@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error: verifyError } = await supabase.auth.verifyOtp({
     type: 'magiclink',
     token_hash: link.properties.hashed_token,

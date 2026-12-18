@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useParams } from 'next/navigation'
 import { ArrowLeft, CalendarClock, CheckCircle2, Hand, Loader2, Palette, PhoneCall, RotateCcw, ShoppingBag, XCircle } from 'lucide-react'
 import { DesignChat } from '@/components/design/DesignChat'
 import { ChatDock } from '@/components/design/ChatDock'
@@ -31,7 +31,9 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 }
 const dmy = (iso: string | null) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—')
 
-export default function DesignRequestPage({ params }: { params: { id: string } }) {
+export default function DesignRequestPage() {
+  // Next 15: sahifa params — Promise; brauzer komponentida useParams() (React 19 shart emas, Tizim 9)
+  const params = useParams<{ id: string }>()
   const router = useRouter()
   const [req, setReq] = useState<Req | null>(null)
   const [role, setRole] = useState('')

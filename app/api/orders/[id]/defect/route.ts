@@ -20,7 +20,8 @@ function splitEven(n: number, k: number): number[] {
  * Buyurtmadagi kitoblar soni tanlangan xodimlar orasida teng bo'linib, har biriga brak yoziladi;
  * so'ng buyurtma bekor qilinadi (Kanbandan yo'qoladi) — menejer uni qaytadan yozadi.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await currentActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canMarkDefects(actor)) return NextResponse.json({ error: "Brak belgilaşga ruxsat yöq" }, { status: 403 })
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 })
 
   // Buyurtma bekor qilinadi (bosqich tarixi va ruxsat tekshiruvi — umumiy dvigatel orqali)
-  const res = await advanceOrder(createClient() as any, order.id, 'cancelled', { reason: 'defect' })
+  const res = await advanceOrder((await createClient()) as any, order.id, 'cancelled', { reason: 'defect' })
   if (!res.success) {
     // Bekor qilinmasa — brak yozuvlari ham qaytariladi (yarim holat qolmasin)
     await db.from('order_defects').delete().eq('order_id', order.id).in('employee_id', employeeIds)

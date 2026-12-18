@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
  * DELETE — buyurtmadagi "Muammo bor" belgisini olish (Kanban "Hal qilindi", dizayn kartasi "Tayyor").
  * Oldin brauzer orders jadvaliga o'zi yozardi; endi jadval brauzerdan yozishga yopiq (Tizim 3).
  */
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Buyurtma topilmadi' }, { status: 404 })

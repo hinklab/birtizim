@@ -23,6 +23,6 @@ export const isPlatformAdmin = cache(async (): Promise<boolean> => {
   // qayta borilmaydi (bosh ekranda bitta ortiqcha borish edi, 2026-12-12)
   const me = await getCurrentUser()
   if (me) return me.user.app_metadata?.platform_admin === true
-  const { data: { user } } = await createClient().auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   return user?.app_metadata?.platform_admin === true
 })

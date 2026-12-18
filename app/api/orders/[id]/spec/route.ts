@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic'
  * PATCH /api/orders/:id/spec  { itemId, spineMm }
  * Karishok (koreshok, mm) — dizayner texnik kartada har bir kitob uchun kiritadi. Boshqa maydonlar o'zgarmaydi.
  */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: "id notöğri" }, { status: 400 })

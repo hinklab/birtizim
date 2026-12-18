@@ -11,7 +11,8 @@ type Q = { id?: string; question: string; options: string[]; correct: number }
  * Mavjud savol (id bilan) tahrirlanadi — xodimlarga biriktirilgan savollar saqlanib qoladi;
  * ro'yxatdan olib tashlangani o'chadi (xodimga keyingi ochishda o'rniga boshqasi biriktiriladi).
  */
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error

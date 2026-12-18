@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic'
  * GET /api/files/:id?inline=1   → brauzerda ochish (PDF/rasm ko'rish)
  * GET /api/files/:id?json=1     → { url } (fetch orqali olish uchun)
  */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: "id notöğri" }, { status: 400 })
@@ -59,7 +60,8 @@ function designerMayDelete(kind: string) {
  * Bazada deleted_at belgilanadi (fayl darhol hamma joydan yo'qoladi), so'ng R2 dan o'chiriladi.
  * Muqova o'chirilsa — undan yasalgan kichik rasmlar ("<nom>-preview(-hd).jpg") ham o'chadi.
  */
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: "id notöğri" }, { status: 400 })

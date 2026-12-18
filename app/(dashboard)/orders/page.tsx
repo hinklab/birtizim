@@ -1094,7 +1094,7 @@ const DraggableCard = memo(function DraggableCard({
       )}
       <div
         data-card-body="true"
-        {...(shadow ? { inert: '' } as any : {})}
+        {...(shadow ? { inert: true } : {})}
         ref={(el) => {
           ;(cardRef as any).current = el
         }}
@@ -2155,7 +2155,7 @@ const DroppableColumn = memo(function DroppableColumn({
                         <span aria-hidden="true" className="absolute inset-x-5 top-4 bottom-[32px] rounded-xl bg-white/70 ring-1 ring-slate-300/70 shadow-sm" />
                       )}
                       <span aria-hidden="true" className="absolute inset-x-2.5 top-2 bottom-[40px] rounded-xl bg-white/90 ring-1 ring-slate-300/70 shadow-sm transition-transform duration-200 group-hover/stack:translate-y-0.5" />
-                      <div className="relative pointer-events-none select-none transition-transform duration-200 group-hover/stack:-translate-y-0.5" {...({ inert: '' } as any)}>
+                      <div className="relative pointer-events-none select-none transition-transform duration-200 group-hover/stack:-translate-y-0.5" inert>
                         {renderCard(first, true)}
                       </div>
                       <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-7 flex items-end justify-center gap-1 text-2xs font-semibold text-slate-600 group-hover/stack:text-slate-900">

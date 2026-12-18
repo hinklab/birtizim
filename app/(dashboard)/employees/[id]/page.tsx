@@ -7,7 +7,8 @@ import { EmployeeDetailClient } from '@/components/employees/EmployeeDetailClien
 export const dynamic = 'force-dynamic'
 
 /** Xodim sahifasi — ma'lumot serverda, HTML bilan birga (brauzerda kutish yo'q) */
-export default async function EmployeePage({ params }: { params: { id: string } }) {
+export default async function EmployeePage({ params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const me = await getCurrentUser()
   const role = me?.role || ''
   // /employees/me — o'zining sahifasi (o'z braklari). Boshqa xodimlarnikini faqat admin/menejer/sotuvchi ko'radi

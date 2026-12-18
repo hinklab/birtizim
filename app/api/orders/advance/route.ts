@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
     // Kim: tekşirilgan token → faol xodim (60 soniya xotirada — har köçirişda Auth'ga va xodimlar jadvaliga borilmaydi)
     const actor = await getFileActor()
     if (!actor) return NextResponse.json({ success: false, error: 'Avtorizatsiyadan ötilmagan' }, { status: 401 })
@@ -206,7 +206,7 @@ const ADMIN_STAGES = ['reception', 'design', 'design_ready', 'print', 'cutting',
  *   { orderId, adminUndo: { stage, tracks_done, postpress_done, tracks_expected, postpress_expected, voidedAt } } — qaytariş
  */
 async function adminColumnMove(
-  supabase: ReturnType<typeof createClient>,
+  supabase: Awaited<ReturnType<typeof createClient>>,
   user: User,
   actor: FileActor,
   orderId: string,

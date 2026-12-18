@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
  * POST { watched_s, duration_s? } — xodim videoni qayergacha ko'rgani (eng uzog'i saqlanadi).
  * 90% ko'rilsa — «ko'rildi». Brauzer pauza, tugash, varaq yashirilishida va ko'rish paytida daqiqada bir marta yuboradi.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error

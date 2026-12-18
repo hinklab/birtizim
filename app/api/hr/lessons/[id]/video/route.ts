@@ -18,7 +18,8 @@ const VIDEO_RE = /^video\//
  *  { action: 'abort', key, uploadId }                       → tugallanmagan bo'laklar tozalanadi (yuklangan fayl emas)
  * Eski video R2 da qoladi (birtizim fayl o'chirmaydi).
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Topilmadi' }, { status: 404 })
   const r = await lessonActor()
   if ('error' in r) return r.error

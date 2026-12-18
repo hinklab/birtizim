@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   const tokenHash = link?.properties?.hashed_token
   if (error || !tokenHash) return bad(error?.message || 'Kiriş kodi yaratilmadi', 500)
 
-  const { data: { user: me } } = await createClient().auth.getUser()
+  const { data: { user: me } } = await (await createClient()).auth.getUser()
   console.info('platform enter:', JSON.stringify({ by: me?.email, company: (company as { slug: string }).slug, admin: admin.login, at: new Date().toISOString() }))
 
   return NextResponse.json({

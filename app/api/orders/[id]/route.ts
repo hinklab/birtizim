@@ -21,7 +21,8 @@ export const dynamic = 'force-dynamic'
  * Bitta mahsulotli buyurtma (oddiy yoki UV — kitob texnik ko'rsatkichisiz):
  * { itemId?, clientId, customerSegment, deadline, deadlineTime, item: { name, quantity, total, notes } } — narx ham o'zgaradi.
  */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+  const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!['admin', 'manager'].includes(actor.role ?? '')) {

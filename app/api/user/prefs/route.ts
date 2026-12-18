@@ -19,7 +19,7 @@ function cleanPrinters(v: unknown): PrinterKey[] | null {
 }
 
 export async function GET() {
-  const { data: { user } } = await createServerClient().auth.getUser()
+  const { data: { user } } = await (await createServerClient()).auth.getUser()
   if (!user) return NextResponse.json({ error: 'Avtorizatsiyadan ötilmagan' }, { status: 401 })
   const printPrinters = cleanPrinters((user.user_metadata || {}).print_printers) || [...PRINTER_KEYS]
   return NextResponse.json({ printPrinters })
@@ -27,7 +27,7 @@ export async function GET() {
 
 /** PATCH { printPrinters: ('riso' | 'epson')[] } — kamida bittasi majburiy */
 export async function PATCH(req: NextRequest) {
-  const { data: { user } } = await createServerClient().auth.getUser()
+  const { data: { user } } = await (await createServerClient()).auth.getUser()
   if (!user) return NextResponse.json({ error: 'Avtorizatsiyadan ötilmagan' }, { status: 401 })
   const body = await req.json().catch(() => ({}))
   const printPrinters = cleanPrinters(body?.printPrinters)

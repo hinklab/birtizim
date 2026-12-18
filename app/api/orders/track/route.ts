@@ -363,7 +363,7 @@ async function handlePOST(req: NextRequest) {
       const target = nextStageFor(updated)
       if (target) {
         // Foydalanuvçi allaqaçon aniqlangan — advanceOrder Auth'ga va xodimlar jadvaliga qayta bormaydi
-        const res = await advanceOrder(createClient(), orderId, target, {
+        const res = await advanceOrder((await createClient()), orderId, target, {
           actor: { user: { id: actor.userId, email: actor.email ?? undefined, app_metadata: {}, user_metadata: {} } as unknown as User, role: actor.role },
         })
         if (res.success) stage = target
