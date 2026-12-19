@@ -4126,8 +4126,12 @@ function OrdersPageContent() {
   // Har ustun ro'yxati — tarkibi o'zgarmagan bo'lsa ESKI massiv qoladi, shunda o'sha ustun (memo) qayta chizilmaydi.
   // Sudrashda faqat karta chiqqan va kirgan ustunlar yangilanadi
   const columnListsRef = useRef<Record<string, OrderWithRelations[]>>({})
+  const myEmployeeId = dashboardUser?.employeeId ?? null
   const ordersByColumn = useMemo(() => {
     const prev = columnListsRef.current
+    const baseSort = boardSort === 'deadline' ? byDeadline : byOrderNumber
+    // Bosma (Içki / Muqova): «Bosilmoqda» tepada — avval özim bosayotganlarim; ikkala ustunda bir xil tartib
+    const printSort = pinPrinting<OrderWithRelations>(myEmployeeId, baseSort)
     const next: Record<string, OrderWithRelations[]> = {}
     for (const g of visibleGroups) {
       for (const c of g.columns) {
@@ -4135,15 +4139,13 @@ function OrdersPageContent() {
         const list = filteredOrders.filter((o) => {
           const placed = placementOf({ stage: o.stage, board_column: boardColumnOf(o) }, customIds)
           return c.custom ? placed === c.key : !placed && (c.match(o) || isPrintShadow(c, o))
-        }).sort(c.stage === 'print' && c.track
-          ? pinPrinting<OrderWithRelations>(c.track, boardSort === 'deadline' ? byDeadline : byOrderNumber)
-          : boardSort === 'deadline' ? byDeadline : byOrderNumber)
+        }).sort(c.stage === 'print' && c.track ? printSort : baseSort)
         next[c.key] = sameItems(prev[c.key], list) ? prev[c.key] : list
       }
     }
     columnListsRef.current = next
     return next
-  }, [filteredOrders, visibleGroups, customIds, boardSort])
+  }, [filteredOrders, visibleGroups, customIds, boardSort, myEmployeeId])
 
   // Kartalarga beriladigan amallar — BIR MARTA yaratiladi (har renderda yangi funksiya bo'lsa `memo` ishlamaydi
   // va bitta harf yoki bitta sudrash butun taxtani qayta chizadi). Ichida doim eng yangi holat ishlatiladi.
