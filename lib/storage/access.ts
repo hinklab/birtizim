@@ -149,13 +149,17 @@ export async function getFileActor(): Promise<FileActor | null> {
     systemClient().from('employees').select('id, role, is_active, auth_user_id').eq('auth_user_id', uid).maybeSingle()
 
   const authStart = Date.now()
-  const [{ data: userData }, empGuess] = await Promise.all([
-    supabase.auth.getUser(token), // haqiqiy tekshiruv — imzo va bekor qilinganligi Supabase'da tekshiriladi
+  // Token imzosi serverning özida tekshiriladi (getClaims): loyiha kalitlari ES256, oçiq kalit (JWKS) bir marta olinib
+  // xotirada turadi. Oldin har safar Supabase Auth'ga borilardi (getUser) — 0,5 s, Supabase sekinlaşganda 1,4–2,6 s
+  // (19.12 diagnostika: actor). Muddati ötgan yoki soxta token — rad etiladi. Kalit topilmasa kutubxona özi getUser'ga qaytadi
+  const [claimsRes, empGuess] = await Promise.all([
+    supabase.auth.getClaims(token).catch(() => ({ data: null })),
     peek.sub ? empQuery(peek.sub) : Promise.resolve({ data: null }),
   ])
   markStep('actor', Date.now() - authStart)
-  const user = userData?.user
-  if (!user) return null
+  const claims = (claimsRes?.data?.claims ?? null) as { sub?: string; email?: string; app_metadata?: Record<string, unknown> } | null
+  if (!claims?.sub) return null
+  const user = { id: claims.sub, email: claims.email ?? null, app_metadata: claims.app_metadata ?? {} }
 
   // Taxminiy sub tekshirilgan foydalanuvchiga mos kelmasa — qayta olamiz
   let emp = empGuess.data as { id: string; role: string | null; is_active: boolean | null; auth_user_id: string } | null
