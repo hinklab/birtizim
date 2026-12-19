@@ -4,7 +4,7 @@
 // Yuqoridan tushadi, 3 soniya turadi (sichqoncha ustida bo'lsa kutadi), keyin yonga sirpanib so'nadi.
 // Bosilsa — buyurtma ochiladi. Admin hisobida ko'rsatilmaydi. Bir nechta vkladka ochiq bo'lsa — faqat bittasida chiqadi.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, m } from 'motion/react'
 import { AlertTriangle, BellRing, Star, X } from 'lucide-react'
@@ -102,7 +102,9 @@ export function NotificationToaster({ employeeId, role }: { employeeId?: string 
       const shown: Note[] = fresh.length > 4
         ? [...fresh.slice(-3), { id: `summary-${Date.now()}`, order_id: null, kind: 'summary', track: null, title: `Yana ${fresh.length - 3} ta yangi iş`, body: 'Hammasi Kanban taxtasida', urgency: 'normal' }]
         : fresh
-      setNotes((prev) => [...prev, ...shown].slice(-4))
+      // Fon yangilanişi (transition): telefon uyqudan qaytganda bu çizish va animatsiya sahifaning öz işini
+      // tösib qöymasin — 19.12 16:15 da «oynaga qaytiş» 0,75 s qotiş edi (Ramazon telefoni)
+      startTransition(() => setNotes((prev) => [...prev, ...shown].slice(-4)))
       // Qöng'iroqça (chap menyu) — yangilar soni
       window.dispatchEvent(new CustomEvent('pf-notify', { detail: { count: fresh.length } }))
       void fetch('/api/user-notifications', {
@@ -134,11 +136,17 @@ export function NotificationToaster({ employeeId, role }: { employeeId?: string 
       .subscribe()
 
     // Xodim sahifaga qaytdi (vkladka, oyna, PIN ochildi) — kutayotganlar chiqadi
-    const onBack = () => flush()
+    // Qaytişda darhol emas — sahifa öz yangilanişini (taxta, xabarlar) qilib olsin, keyin bildirişnomalar
+    let backTimer: ReturnType<typeof setTimeout> | null = null
+    const onBack = () => {
+      if (backTimer) clearTimeout(backTimer)
+      backTimer = setTimeout(() => { backTimer = null; flush() }, 400)
+    }
     document.addEventListener('visibilitychange', onBack)
     window.addEventListener('focus', onBack)
     window.addEventListener('pf-pin-unlocked', onBack)
     return () => {
+      if (backTimer) clearTimeout(backTimer)
       void supabase.removeChannel(ch)
       document.removeEventListener('visibilitychange', onBack)
       window.removeEventListener('focus', onBack)
