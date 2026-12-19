@@ -46,7 +46,7 @@ function loadShared(uv: boolean): { p: Promise<Shared>; joined: boolean } {
 
 async function handleGET() {
   const t = steps()
-  const actor = await t.run('actor', getFileActor())
+  const actor = await getFileActor()
   if (!actor?.employeeId || !canUseLeads(actor)) return NextResponse.json({ error: 'Ruxsat yöq' }, { status: 403 })
   const uv = isUvActor(actor)
   // Hammasi bir vaqtda (Tizim 5): oldin rahbar tekshiruvi → lidlar → Telegram chatlari ketma-ket kutilardi.

@@ -1874,6 +1874,9 @@ const DraggableCard = memo(function DraggableCard(props: CardProps) {
   return <CardView {...props} sortable={sortable} />
 })
 
+/** Taxta oçilişida har ustunda darhol çiziladigan mijoz bloklari soni (ekranga siğadigani; qolgani — keyingi kadrlarda) */
+const FIRST_BLOCKS = 6
+
 const DroppableColumn = memo(function DroppableColumn({
   column,
   orders,
@@ -1970,6 +1973,11 @@ const DroppableColumn = memo(function DroppableColumn({
   const [expanded, setExpanded] = useState(false)
   const limited = Boolean(limit && !showAll && !expanded && blocks.length > limit)
   const visibleBlocks = useMemo(() => (limited ? blocks.slice(blocks.length - (limit as number)) : blocks), [blocks, limited, limit])
+  // Taxta oçilganda (ayniqsa «orqaga» bilan qaytganda — React uni bölmasdan, bir yöla çizadi: 0,35–0,48 s qotiş, 19.12 diagnostika)
+  // avval har ustunning ekranga siğadigan birinçi kartalari çiziladi; qolganlari darhol keyin, bölib-bölib (transition) qöşiladi
+  const [allMounted, setAllMounted] = useState(false)
+  useEffect(() => { startTransition(() => setAllMounted(true)) }, [])
+  const shownBlocks = allMounted || visibleBlocks.length <= FIRST_BLOCKS ? visibleBlocks : visibleBlocks.slice(0, FIRST_BLOCKS)
   const hiddenCount = useMemo(
     () => (limited ? blocks.slice(0, blocks.length - visibleBlocks.length).reduce((s, b) => s + b.orders.length, 0) : 0),
     [blocks, limited, visibleBlocks.length]
@@ -2096,7 +2104,7 @@ const DroppableColumn = memo(function DroppableColumn({
               Böş
             </div>
           )) : (
-            visibleBlocks.map(block => {
+            shownBlocks.map(block => {
               // Mijoz kartasi (avatar + nom + muddat) har doim — kitob bitta bo'lsa ham.
               // Faqat mijozi umuman yo'q buyurtma oddiy karta bo'lib qoladi.
               // Ko'rinmayotgan kartalar chizilmaydi (content-visibility) — juft ustunlarda ham (bosma, seh: kartalarning

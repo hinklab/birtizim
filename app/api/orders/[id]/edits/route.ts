@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { UUID_RE, getFileActor } from '@/lib/storage/access'
 import { unseenEdits } from '@/lib/orders/editAlerts'
 import { logActivity } from '@/lib/activity/log'
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic'
 const CAN_SEE = new Set(['admin', 'manager', 'sales', 'designer'])
 
 /** GET — dizayn bosqichidagi buyurtmaning ko'rilmagan tahrirlari (kim, qachon, nima o'zgardi) */
-export async function GET(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+async function handleGET(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
   const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -19,7 +20,7 @@ export async function GET(_req: NextRequest, { params: paramsP }: { params: Prom
 }
 
 /** POST — dizayner tahrirni ko'rdi ("Ko'rdim"): ogohlantirish yo'qoladi, Tarixga yoziladi */
-export async function POST(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
+async function handlePOST(_req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
   const params = await paramsP // Next 15: params — Promise (Tizim 9)
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -29,3 +30,7 @@ export async function POST(_req: NextRequest, { params: paramsP }: { params: Pro
   await logActivity({ actor, action: 'edit_seen', orderId: params.id })
   return NextResponse.json({ ok: true })
 }
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const GET = timed(handleGET)
+export const POST = timed(handlePOST)

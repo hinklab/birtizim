@@ -39,7 +39,7 @@ async function handleGET(req: NextRequest) {
   return NextResponse.json({ notifications: data || [] })
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!actor.employeeId) return NextResponse.json({ ok: true })
@@ -54,3 +54,6 @@ export async function POST(req: NextRequest) {
 
 // Javobga server vaqti (Tizim 5, lib/perf/serverTiming.ts)
 export const GET = timed(handleGET)
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const POST = timed(handlePOST)

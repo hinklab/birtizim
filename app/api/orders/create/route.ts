@@ -1,4 +1,5 @@
 import { convertDesignRequest } from '@/lib/design/convert'
+import { timed } from '@/lib/perf/serverTiming'
 import { NextResponse, type NextRequest } from 'next/server'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
@@ -10,6 +11,7 @@ import { leadEvent, seesAllLeads } from '@/lib/crm/leads'
 import { clientHasNoPhone } from '@/lib/clients/rules'
 import { cleanRequestId, doneByRequest } from '@/lib/activity/requestOnce'
 import { autoLinkLeadToOrder } from '@/lib/crm/autoLinkOrder'
+import { afterResponse } from '@/lib/server/afterResponse'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +36,7 @@ type BookInput = { spec: BookSpec; copies: number; price: number; postpress: str
  *
  * Kitob bo'lmagan eski format: { items: [...], totalAmount, quantity, description } → bitta buyurtma.
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   // Buyurtmani faqat ofis yozadi (B8, 2026-11-26): seh xodimi o'zi buyurtma ochib, unga ball yozib olmasin
@@ -45,9 +47,16 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: "Notöğri JSON" }, { status: 400 })
 
+  const clientId = body.clientId ? String(body.clientId) : null
+  if (clientId && !UUID_RE.test(clientId)) return NextResponse.json({ error: "clientId notöğri" }, { status: 400 })
   // Javob yo'lda yo'qolib, xodim qayta bosgan bo'lsa — buyurtma ikkinchi marta yozilmaydi, yozilganlari qaytariladi (Tizim 4)
   const requestId = cleanRequestId(body.requestId)
-  const doneIds = (await doneByRequest(requestId, 'order_create')).map((r) => r.order_id).filter(Boolean) as string[]
+  // Takror tekshiruvi va mijoz telefoni — bir vaqtda (Tizim 10: buyurtma yaratish 2–6 s edi, so'rovlar ketma-ket kutilardi)
+  const [doneRows, clientRow] = await Promise.all([
+    doneByRequest(requestId, 'order_create'),
+    clientId ? serviceClient().from('clients').select('phone_primary').eq('id', clientId).maybeSingle() : Promise.resolve({ data: null }),
+  ])
+  const doneIds = doneRows.map((r) => r.order_id).filter(Boolean) as string[]
   if (doneIds.length) {
     const { data: prev } = await serviceClient().from('orders').select('id, order_number, order_items(id)').in('id', doneIds)
     const num = (o: any) => Number(String(o.order_number || '').replace(/\D/g, '')) || 0
@@ -57,14 +66,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ orders: list.map((o) => ({ orderId: o.id, orderNumber: o.order_number, itemId: o.order_items?.[0]?.id ?? null })), duplicate: true })
   }
 
-  const clientId = body.clientId ? String(body.clientId) : null
-  if (clientId && !UUID_RE.test(clientId)) return NextResponse.json({ error: "clientId notöğri" }, { status: 400 })
   // Telefon majburiy (egasi, 2026-12-03): raqami yöq mijozga buyurtma yozilmaydi — formada avval raqam kiritiladi
-  if (clientId) {
-    const { data: cl } = await serviceClient().from('clients').select('phone_primary').eq('id', clientId).maybeSingle()
-    if (cl && clientHasNoPhone(cl)) {
-      return NextResponse.json({ error: 'Mijozning telefon raqami kiritilmagan. Avval raqamni kiriting.' }, { status: 400 })
-    }
+  const cl = clientRow.data as { phone_primary?: string | null } | null
+  if (cl && clientHasNoPhone(cl)) {
+    return NextResponse.json({ error: 'Mijozning telefon raqami kiritilmagan. Avval raqamni kiriting.' }, { status: 400 })
   }
 
   const deadline =
@@ -193,41 +198,49 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.code === '23503' ? 'Mijoz topilmadi' : `Buyurtma yaratilmadi: ${error.message}` }, { status })
     }
     const made = (data || []) as { orderId: string; orderNumber: string; itemId: string | null }[]
-    // Aniq soat — alohida yoziladi (create_book_orders funksiyasi ustunlar ro'yxati bilan ishlaydi)
-    if (deadlineTime && made.length) {
-      const { error: tErr } = await db.from('orders').update({ deadline_time: deadlineTime }).in('id', made.map((o) => o.orderId))
-      if (tErr) console.error('deadline_time:', tErr.message)
-    }
-    // Tarix: har bir yangi buyurtma (kitob) — kim yozgani
-    await Promise.all(made.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId, details: requestId ? { requestId } : {} })))
-    // Bildirishnoma: yangi buyurtma kimning ishidan boshlanadi (dizayn yoki bosma)
-    await Promise.all(made.map((o) => notifyNewWork(o.orderId, null, actor.employeeId)))
-    await Promise.all(made.map((o) => notifyClient(o.orderId)))
-    // CRM: lid kartasidan "Buyurtma yoziş" — lid birinçi buyurtmaga bog'lanadi va "Jarayon"ga ötadi
+    // Yaratilgandan keyingi ishlar bir-biriga bog'liq emas — bir vaqtda bajariladi (Tizim 10; oldin ketma-ket kutilardi):
     const leadId = body.leadId ? String(body.leadId) : null
-    let leadLinked = false
-    if (leadId && UUID_RE.test(leadId) && made.length) {
-      const { data: lead } = await db.from('leads').select('id, stage, assigned_to, first_contact_at, order_id').eq('id', leadId).maybeSingle()
-      const mine = lead && (seesAllLeads(actor) || !lead.assigned_to || lead.assigned_to === actor.employeeId)
-      if (lead && mine && !lead.order_id) {
-        const now = new Date().toISOString()
-        // .is('order_id', null) — tugma ikki marta bosilsa, lid ikkinchi buyurtmaga o'tib ketmasin
-        const { data: upd, error: linkErr } = await db.from('leads').update({
-          order_id: made[0].orderId, client_id: clientId, stage: 'in_progress', updated_at: now,
-          first_contact_at: lead.first_contact_at ?? now, reason_id: null, reason_note: null, next_contact_at: null,
-          ...(lead.assigned_to ? {} : { assigned_to: actor.employeeId }),
-        }).eq('id', leadId).is('order_id', null).select('id')
-        if (linkErr) console.error('lead link:', linkErr.message)
-        if (upd?.length) await leadEvent({ leadId, actorId: actor.employeeId, type: 'order_link', fromStage: lead.stage, toStage: 'in_progress', note: made.map((o) => o.orderNumber).join(', ') })
-        leadLinked = true
-      } else if (lead?.order_id) leadLinked = true // lid allaqaçon boğlangan — boşqa lid qidirilmaydi
-    }
-    // Lid kartasidan emas, to'g'ridan-to'g'ri yozilgan buyurtma — mijozning ochiq lidi bo'lsa, o'zi bog'lanadi (Sotuv 1)
-    if (!leadLinked && made.length) {
-      await autoLinkLeadToOrder({ clientId, orderId: made[0].orderId, orderNumbers: made.map((o) => o.orderNumber), line: 'main', actorId: actor.employeeId })
-    }
-    // Dizayn so'rovidan (buyurtmasiz dizayn) — chat va tasdiqlangan muqova birinchi buyurtmaga ko'chadi
-    if (made.length) await convertDesignRequest(body.designRequestId, made[0].orderId, made[0].itemId, actor)
+    await Promise.all([
+      // Aniq soat — alohida yoziladi (create_book_orders funksiyasi ustunlar ro'yxati bilan ishlaydi)
+      (async () => {
+        if (!deadlineTime || !made.length) return
+        const { error: tErr } = await db.from('orders').update({ deadline_time: deadlineTime }).in('id', made.map((o) => o.orderId))
+        if (tErr) console.error('deadline_time:', tErr.message)
+      })(),
+      // Tarix: har bir yangi buyurtma (kitob) — kim yozgani. Takroriy bosishdan himoya shu yozuvga tayanadi — javobdan oldin yoziladi
+      ...made.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId, details: requestId ? { requestId } : {} })),
+      (async () => {
+        // CRM: lid kartasidan "Buyurtma yoziş" — lid birinçi buyurtmaga bog'lanadi va "Jarayon"ga ötadi
+        let leadLinked = false
+        if (leadId && UUID_RE.test(leadId) && made.length) {
+          const { data: lead } = await db.from('leads').select('id, stage, assigned_to, first_contact_at, order_id').eq('id', leadId).maybeSingle()
+          const mine = lead && (seesAllLeads(actor) || !lead.assigned_to || lead.assigned_to === actor.employeeId)
+          if (lead && mine && !lead.order_id) {
+            const now = new Date().toISOString()
+            // .is('order_id', null) — tugma ikki marta bosilsa, lid ikkinchi buyurtmaga o'tib ketmasin
+            const { data: upd, error: linkErr } = await db.from('leads').update({
+              order_id: made[0].orderId, client_id: clientId, stage: 'in_progress', updated_at: now,
+              first_contact_at: lead.first_contact_at ?? now, reason_id: null, reason_note: null, next_contact_at: null,
+              ...(lead.assigned_to ? {} : { assigned_to: actor.employeeId }),
+            }).eq('id', leadId).is('order_id', null).select('id')
+            if (linkErr) console.error('lead link:', linkErr.message)
+            if (upd?.length) await leadEvent({ leadId, actorId: actor.employeeId, type: 'order_link', fromStage: lead.stage, toStage: 'in_progress', note: made.map((o) => o.orderNumber).join(', ') })
+            leadLinked = true
+          } else if (lead?.order_id) leadLinked = true // lid allaqaçon boğlangan — boşqa lid qidirilmaydi
+        }
+        // Lid kartasidan emas, to'g'ridan-to'g'ri yozilgan buyurtma — mijozning ochiq lidi bo'lsa, o'zi bog'lanadi (Sotuv 1)
+        if (!leadLinked && made.length) {
+          await autoLinkLeadToOrder({ clientId, orderId: made[0].orderId, orderNumbers: made.map((o) => o.orderNumber), line: 'main', actorId: actor.employeeId })
+        }
+      })(),
+      // Dizayn so'rovidan (buyurtmasiz dizayn) — chat va tasdiqlangan muqova birinchi buyurtmaga ko'chadi
+      made.length ? convertDesignRequest(body.designRequestId, made[0].orderId, made[0].itemId, actor) : null,
+    ])
+    // Bildirishnomalar (xodimlarga yangi ish, mijozga Telegram) — javob ketgandan keyin, fonda: menejer ularni kutmaydi
+    await afterResponse('order-create', () => Promise.allSettled([
+      ...made.map((o) => notifyNewWork(o.orderId, null, actor.employeeId)),
+      ...made.map((o) => notifyClient(o.orderId)),
+    ]))
     return NextResponse.json({ orders: made })
   }
 
@@ -315,27 +328,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: e?.message || 'Buyurtma yaratilmadi' }, { status: 500 })
   }
 
-  if (clientId) {
-    const nowIso = new Date().toISOString()
-    const { data: c } = await db.from('clients').select('total_orders, status').eq('id', clientId).maybeSingle()
-    await db
-      .from('clients')
-      .update({
-        total_orders: (c?.total_orders || 0) + created.length,
-        last_order_date: nowIso,
-        status: c?.status === 'vip' ? 'vip' : 'active',
-        updated_at: nowIso,
-      })
-      .eq('id', clientId)
-  }
-
-  await Promise.all(created.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId, details: requestId ? { requestId } : {} })))
-  // Mijozning ochiq lidi bo'lsa — buyurtma unga o'zi bog'lanadi (Sotuv 1)
-  if (created.length) {
-    await autoLinkLeadToOrder({ clientId, orderId: created[0].orderId, orderNumbers: created.map((o) => o.orderNumber), line: isUv ? 'uv' : 'main', actorId: actor!.employeeId })
-  }
-  await Promise.all(created.map((o) => notifyNewWork(o.orderId, null, actor!.employeeId)))
-  await Promise.all(created.map((o) => notifyClient(o.orderId)))
-  if (created.length) await convertDesignRequest(body.designRequestId, (created[0] as any).orderId, (created[0] as any).itemId ?? null, actor!)
+  await Promise.all([
+    (async () => {
+      if (!clientId) return
+      const nowIso = new Date().toISOString()
+      const { data: c } = await db.from('clients').select('total_orders, status').eq('id', clientId).maybeSingle()
+      await db
+        .from('clients')
+        .update({
+          total_orders: (c?.total_orders || 0) + created.length,
+          last_order_date: nowIso,
+          status: c?.status === 'vip' ? 'vip' : 'active',
+          updated_at: nowIso,
+        })
+        .eq('id', clientId)
+    })(),
+    ...created.map((o) => logActivity({ actor, action: 'order_create', orderId: o.orderId, details: requestId ? { requestId } : {} })),
+    // Mijozning ochiq lidi bo'lsa — buyurtma unga o'zi bog'lanadi (Sotuv 1)
+    created.length ? autoLinkLeadToOrder({ clientId, orderId: created[0].orderId, orderNumbers: created.map((o) => o.orderNumber), line: isUv ? 'uv' : 'main', actorId: actor!.employeeId }) : null,
+    created.length ? convertDesignRequest(body.designRequestId, (created[0] as any).orderId, (created[0] as any).itemId ?? null, actor!) : null,
+  ])
+  // Bildirishnomalar — javob ketgandan keyin, fonda
+  await afterResponse('order-create', () => Promise.allSettled([
+    ...created.map((o) => notifyNewWork(o.orderId, null, actor!.employeeId)),
+    ...created.map((o) => notifyClient(o.orderId)),
+  ]))
   return NextResponse.json({ orders: created })
 }
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const POST = timed(handlePOST)

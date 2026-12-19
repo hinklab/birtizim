@@ -4,6 +4,7 @@ import { headers, type UnsafeUnwrappedHeaders } from 'next/headers'
 import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { COMPANY_HEADER } from '@/lib/company/tenant'
+import { markStep } from '@/lib/perf/serverTiming'
 
 // 'chat' — dizayn chatidagi ilova (2026-12-02): muqova/bosma hisob-kitoblariga kirmaydi
 export const FILE_KINDS = ['pdf', 'cover', 'approval', 'photo', 'design', 'other', 'preview', 'chat'] as const
@@ -101,7 +102,11 @@ export function serviceClient() {
  * sahifa eski ma'lumot bilan tayyorlanib qolardi: Mijozlar sahifasi bir ochilishda 2 ta, boshqasida 5 ta
  * donalik mijoz ko'rsatardi, Reytingda kechagi ballar chiqardi.
  */
-export const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' })
+export const noStoreFetch: typeof fetch = (input, init) => {
+  // Server vaqti o'lchovi: bazaga so'rovlarning umumiy vaqti va soni (lib/perf/serverTiming.ts — db, dbn)
+  const s = Date.now()
+  return fetch(input, { ...init, cache: 'no-store' }).finally(() => { markStep('db', Date.now() - s); markStep('dbn', 1) })
+}
 
 // Tekshirilgan token → xodim. Har bir API so'rovida Supabase Auth'ga borish (~0.4 s) o'rniga
 // bir marta tekshirilgan token natijasi qisqa muddat xotirada saqlanadi.
@@ -143,10 +148,12 @@ export async function getFileActor(): Promise<FileActor | null> {
   const empQuery = (uid: string) =>
     systemClient().from('employees').select('id, role, is_active, auth_user_id').eq('auth_user_id', uid).maybeSingle()
 
+  const authStart = Date.now()
   const [{ data: userData }, empGuess] = await Promise.all([
     supabase.auth.getUser(token), // haqiqiy tekshiruv — imzo va bekor qilinganligi Supabase'da tekshiriladi
     peek.sub ? empQuery(peek.sub) : Promise.resolve({ data: null }),
   ])
+  markStep('actor', Date.now() - authStart)
   const user = userData?.user
   if (!user) return null
 

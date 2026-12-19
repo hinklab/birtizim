@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import { currentMonthTashkent, ratingDetails, ratingDetailsAll } from '@/lib/kpi/rating'
 import { PERIOD_RE } from '@/lib/kpi/summary'
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic'
  * xodim bosilganda ro'yxat kutishsiz ochiladi.
  * Reyting kabi hamma xodimlarga ochiq (tizimga kirgan bo'lishi kifoya).
  */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   if (!(await getFileActor())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const sp = req.nextUrl.searchParams
   const q = sp.get('month') || ''
@@ -32,3 +33,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: e?.message || 'Xato' }, { status: 500 })
   }
 }
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const GET = timed(handleGET)

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
 import { normalizeBoardLayout } from '@/lib/mes/boardLayout'
 
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic'
 const isAdmin = (role: unknown) => String(role || '').toLowerCase() === 'admin'
 
 /** GET → { layout } — taxtani ko'radigan har bir xodim uchun (null — standart) */
-export async function GET() {
+async function handleGET() {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { data, error } = await serviceClient().from('crm_settings').select('value').eq('key', 'mes_board').maybeSingle()
@@ -19,7 +20,7 @@ export async function GET() {
 }
 
 /** POST { layout } — saqlaydi; { reset: true } — standartga qaytaradi. Faqat admin */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor || !isAdmin(actor.role)) return NextResponse.json({ error: 'Taxtani faqat admin özgartiradi' }, { status: 403 })
   const body = await req.json().catch(() => null)
@@ -35,3 +36,7 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ layout })
 }
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const GET = timed(handleGET)
+export const POST = timed(handlePOST)

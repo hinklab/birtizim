@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { createClient } from '@/lib/supabase/server'
 import { advanceOrder } from '@/lib/orders/advanceOrder'
 import { getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
@@ -49,7 +50,7 @@ async function verifyUndo(orderId: string, fromStage: string, toStage: string, w
  * and DOES NOT trigger a full-route React Server Component (RSC) revalidation,
  * preventing any full-screen re-render or layout blink during Kanban drag-and-drop.
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json()
     const { orderId } = body
@@ -313,3 +314,6 @@ async function adminColumnMove(
     voided: voidedCount,
   })
 }
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const POST = timed(handlePOST)

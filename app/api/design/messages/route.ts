@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { timed } from '@/lib/perf/serverTiming'
 import { UUID_RE, getFileActor, serviceClient } from '@/lib/storage/access'
 import {
   MISSING, NEEDS_MIGRATION, canReview, canUseDesignChat, cleanMedia, markDesignRead, notifyDesignChat, roleOf, type ChatTarget,
@@ -57,7 +58,7 @@ async function targetOf(src: { orderId?: unknown; requestId?: unknown }): Promis
 }
 const colOf = (t: ChatTarget) => (t.orderId ? { order_id: t.orderId } : { request_id: t.requestId })
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const { actor, error } = await guard()
   if (error) return error
   const sp = req.nextUrl.searchParams
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ messages: (data || []).map(shape), me: { id: actor!.employeeId, role: roleOf(actor), canReview: canReview(actor) } })
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const { actor, error } = await guard()
   if (error) return error
   const body = await req.json().catch(() => null)
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, message: shape(data) })
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   const { actor, error } = await guard()
   if (error) return error
   if (!canReview(actor)) return NextResponse.json({ error: 'Variantni menejer tasdiqlaydi' }, { status: 403 })
@@ -173,3 +174,8 @@ export async function PATCH(req: NextRequest) {
   }
   return NextResponse.json({ ok: true, message: shape(data) })
 }
+
+// Javobga server vaqti (lib/perf/serverTiming.ts): app, actor, db, dbn
+export const GET = timed(handleGET)
+export const POST = timed(handlePOST)
+export const PATCH = timed(handlePATCH)
