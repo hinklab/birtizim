@@ -2553,9 +2553,18 @@ function OrdersPageContent() {
   }, [])
   const innerBackfillDone = useRef<Set<string>>(new Set())
   const backfillRole = (useDashboardUser()?.role || '').toLowerCase()
+  // Rasmi yöq buyurtmalar röyxati — faqat TARKIBI özgarganda yangilanadi. Oldin effekt butun `orders`ga bog'liq edi:
+  // ish vaqtida har realtime yangilaniş (sudraş, «Bosilmoqda»...) kutiş taymerini bekor qilardi va rasm hech qaçon
+  // yasalmasdi — Bosma kartalarida içki blok örniga muqova turardi (19.12: ORD-381, 395, 400, 401, 404)
+  const innerTodoKey = useMemo(() => orders
+    .filter((o: any) => ['print', 'cutting'].includes(o.stage || '') && !o.inner?.[0] && o.pdfs?.[0])
+    .map((o: any) => `${o.id}:${o.pdfs[0].id}`).join(','), [orders])
+  // Kompyuterda bosmaçi ham yasaydi (taxtani eng köp şular oçadi); telefonda — yöq (PDF çiziş og'ir)
+  const backfillAllowed = ['admin', 'manager', 'sales', 'designer'].includes(backfillRole)
+    || (backfillRole === 'printer' && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: coarse)').matches)
   useEffect(() => {
-    if (!['admin', 'manager', 'sales', 'designer'].includes(backfillRole)) return
-    const todo = orders.filter((o: any) => ['print', 'cutting'].includes(o.stage || '') && !o.inner?.[0] && o.pdfs?.[0] && !innerBackfillDone.current.has(o.id))
+    if (!backfillAllowed || !innerTodoKey) return
+    const todo = ordersRef.current.filter((o: any) => ['print', 'cutting'].includes(o.stage || '') && !o.inner?.[0] && o.pdfs?.[0] && !innerBackfillDone.current.has(o.id))
     if (!todo.length) return
     let cancelled = false
     // Brauzer bo'sh paytini kutish: PDF'ni chizish asosiy oqimni band qiladi — foydalanuvchi bosayotgan/aylantirayotgan
@@ -2584,7 +2593,7 @@ function OrdersPageContent() {
       }
     }, 4000)
     return () => { cancelled = true; clearTimeout(t) }
-  }, [orders, backfillRole])
+  }, [innerTodoKey, backfillAllowed])
   useEffect(() => {
     // Yangi rasm faqat bitta buyurtmaga tegishli — faqat o'sha buyurtma qayta o'qiladi (oldin butun taxta so'ralardi)
     const onUpdated = (e: Event) => {
