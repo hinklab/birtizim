@@ -165,25 +165,27 @@ export function SiteHealth() {
 
   return (
     <section ref={sectionRef} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      {/* Bitta qator: tavsif sığmasa qatorga bölinadi (asosi 420px), ball va vaqt tugmalari pastga tuşmaydi (egasi, 19.12).
+          Faqat tor ekranda (tavsifga 420px qolmasa) tugmalar ikkinçi qatorga ötadi */}
       <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="w-9 h-9 rounded-lg bg-white ring-1 ring-slate-200 text-slate-600 flex items-center justify-center" aria-hidden="true"><Activity className="w-4 h-4" /></span>
-        <div className="min-w-0 mr-auto">
+        <span className="w-9 h-9 shrink-0 rounded-lg bg-white ring-1 ring-slate-200 text-slate-600 flex items-center justify-center" aria-hidden="true"><Activity className="w-4 h-4" /></span>
+        <div className="min-w-0 flex-[1_1_420px]">
           <h2 className="text-base font-semibold text-slate-900">Diagnostika — sayt ishlaşi</h2>
           <p className="text-xs text-slate-500">Qotiş, bosişga keç javob va sekin so‘rovlar ko‘paysa çiziq pastga tuşadi. Barça xodimlarning kompyuter va telefonidan. Xodimning interneti uzilgani alohida sanaladi.</p>
         </div>
         {data?.ready && (
-          <div className="flex items-baseline gap-2" title={step < 3600_000 && frame.group === 'live' ? 'Oynadagi ortaça holat, 0–100' : 'Iş soatlari (08–20) bo‘yiça ortaça holat, 0–100'}>
+          <div className="flex items-baseline gap-2 shrink-0 whitespace-nowrap" title={step < 3600_000 && frame.group === 'live' ? 'Oynadagi ortaça holat, 0–100' : 'Iş soatlari (08–20) bo‘yiça ortaça holat, 0–100'}>
             <span className="text-2xl font-semibold tabular-nums" style={{ color: tone(avg) }}>{avg}</span>
             <span className="text-sm font-medium" style={{ color: tone(avg) }}>{verdict(avg)}</span>
             {data.worst != null && data.worst < avg && <span className="text-xs text-slate-500">· eng past {data.worst}</span>}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {(['live', 'days'] as const).map((g) => (
             <div key={g} className="inline-flex rounded-lg ring-1 ring-slate-200 bg-white p-0.5" role="group" aria-label={g === 'live' ? 'Jonli oraliq' : 'Davr'}>
               {FRAMES.filter((f) => f.group === g).map((f) => (
                 <button key={f.id} type="button" aria-pressed={frame.id === f.id} title={f.window} onClick={() => { setHover(null); setFrameId(f.id) }}
-                  className={cn('h-8 px-3 rounded-md text-sm font-medium transition-colors', frame.id === f.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50')}>
+                  className={cn('h-8 px-3 rounded-md text-sm font-medium whitespace-nowrap transition-colors', frame.id === f.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50')}>
                   {f.label}
                 </button>
               ))}
