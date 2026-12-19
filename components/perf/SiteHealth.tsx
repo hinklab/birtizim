@@ -6,7 +6,7 @@
 // Jonli (2026-12-19, egasi: «tradingdagi çart kabi, refresh bermasdan kuzatay»): grafik özi yangilanib turadi.
 // Oraliqlar: 30 s, 1 daqiqa, 5 daqiqa, 1 soat (har nuqta şu oraliq) va 1 / 7 / 30 kun. Tanlov eslab qolinadi.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
@@ -48,8 +48,8 @@ const FRAMES: { id: Frame; label: string; query: string; every: number; window: 
   { id: '30d', label: '30 kun', query: 'days=30', every: 300_000, window: 'har nuqta 6 soat', group: 'days' },
 ]
 const isFrame = (v: unknown): v is Frame => FRAMES.some((f) => f.id === v)
-// Grafik bo'yi oyna bo'yiga qarab: katta ekranda baland, kiçigida ham oqiladigan
-const chartHeight = () => (typeof window === 'undefined' ? 360 : Math.max(300, Math.min(640, window.innerHeight - 330)))
+// Grafikning eng kiçik bo'yi: oyna bundan ham past bölsa — sahifa aylanadi (grafik oqiladigan qolsin)
+const MIN_H = 160
 
 export function SiteHealth() {
   const [frameId, setFrameId] = usePersistentState<Frame>('diag.frame', '1d', isFrame)
@@ -62,6 +62,7 @@ export function SiteHealth() {
   const [stale, setStale] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
   const [W, setW] = useState(900)
   const [H, setH] = useState(360)
   const seq = useRef(0)
@@ -93,12 +94,33 @@ export function SiteHealth() {
     window.addEventListener('focus', onBack)
     return () => { window.clearInterval(i); document.removeEventListener('visibilitychange', onBack); window.removeEventListener('focus', onBack) }
   }, [frame.query, frame.every, load])
-  useEffect(() => {
-    const fit = () => setH(chartHeight())
-    fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
+  // Grafik bo'yi — oynaning qolgan joyiga aniq siğadi: sahifa aylanmaydi (egasi, 19.12: «scrolli bölmasin»).
+  // Bo'ş joy = oyna bo'yi − grafikdan yuqoridagi hamma narsa − grafik ostidagi qator − sahifaning pastki çegaralari.
+  // Ostki qator ikki qatorga tuşsa yoki banner çiqsa ham qayta hisoblanadi (ResizeObserver)
+  const fit = useCallback(() => {
+    const box = boxRef.current, sec = sectionRef.current
+    if (!box || !sec) return
+    const b = box.getBoundingClientRect(), s = sec.getBoundingClientRect()
+    const chart = box.querySelector<HTMLElement | SVGElement>('[data-chart]')
+    const inBox = b.height - (chart ? chart.getBoundingClientRect().height : 0) // quti içidagi boşqa joy (çegara)
+    let below = s.bottom - b.bottom // grafik ostidagi qator
+    for (let n: HTMLElement | null = sec.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n)
+      below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+    }
+    const next = Math.max(MIN_H, Math.floor(window.innerHeight - (b.top + window.scrollY) - inBox - below - 1))
+    setH((prev) => (Math.abs(prev - next) < 1 ? prev : next))
   }, [])
+  useLayoutEffect(() => {
+    fit()
+    const sec = sectionRef.current
+    const ro = new ResizeObserver(fit)
+    if (sec) { ro.observe(sec); if (sec.parentElement) ro.observe(sec.parentElement) }
+    window.addEventListener('resize', fit)
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit) }
+  }, [fit])
+  // Ma'lumot kelganda ostki qator bo'yi özgaradi
+  useLayoutEffect(() => { fit() }, [fit, data, err])
 
   // Çiziq ekran eniga çiziladi (çiziq qalinligi va yozuvlar çözilmasin)
   useEffect(() => {
@@ -141,7 +163,7 @@ export function SiteHealth() {
   const avg = data?.avg ?? 100
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+    <section ref={sectionRef} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
       <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="w-9 h-9 rounded-lg bg-white ring-1 ring-slate-200 text-slate-600 flex items-center justify-center" aria-hidden="true"><Activity className="w-4 h-4" /></span>
         <div className="min-w-0 mr-auto">
@@ -186,9 +208,9 @@ export function SiteHealth() {
       {data && !data.ready && <p className="px-5 py-3 text-sm text-slate-500">Jurnal jadvali hali yaratilmagan.</p>}
 
       <div ref={boxRef} className={cn('relative px-2 pt-2 transition-opacity', busy && 'opacity-50')}>
-        {!data && busy && <p style={{ height: H }} className="flex items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…</p>}
+        {!data && busy && <p data-chart style={{ height: H }} className="flex items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…</p>}
         {data?.ready && (
-          <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block touch-none select-none"
+          <svg data-chart width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block touch-none select-none"
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`Sayt holati çizig'i, ortaça ${avg} ball`}>
             <defs>
               {/* Rang balandlikka bog'liq: 100–80 yaşil, 80–50 sariq, 50 dan past qizil */}
