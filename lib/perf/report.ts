@@ -100,17 +100,29 @@ export function startPerfReport(): () => void {
   // Fayl sudraş hodisalari (dragover…) kiritilmaydi: sudraş paytida brauzer ekranni kam çizadi va ölçov buni «keç javob»
   // deb sanaydi (14.12 da 34 ta soxta yozuv). Bir xil hodisa ketma-ket kelsa — 3 soniyada bitta yozuv (eng uzuni)
   const lastInput = new Map<string, { at: number; ev: Ev }>()
+  // Bitta harakat — bitta yozuv: tugma bosilişi brauzerda keydown + keypress + keyup, siçqonça — pointerdown + pointerup +
+  // click bölib keladi, hammasining interactionId'si bir xil. Oldin har biri alohida yozilardi — bitta bosiş 3 marta
+  // sanalib, ball 3 baravar pasayardi (19.12, 15:02: bitta tugma 1,1 s → 3 ta «keç javob»)
+  const byInteraction = new Map<number, Ev>()
   watch('event', { durationThreshold: INPUT_MS } as PerformanceObserverInit, (e) => {
     // Faqat haqiqiy harakat (bosiş, yoziş, teginiş — interactionId > 0). Sichqoncha ustidan öting (pointerenter, mouseover …)
     // hisoblanmaydi: varaq yaşirin turganda bular 100+ soniyalik soxta «keç javob» berardi (14.12, Dashboard).
     // 60 s dan uzun «javob» ham soxta (alert/confirm oynasi yoki uxlagan kompyuter)
     if (!((e as any).interactionId > 0) || e.duration > 60_000) return
     if (e.duration < INPUT_MS || /^drag|^drop$/.test(e.name) || duringPrint(e)) return
+    const iid = (e as any).interactionId as number
+    const same = byInteraction.get(iid)
+    if (same) { same.ms = Math.max(same.ms, Math.round(e.duration)); return }
     const prev = lastInput.get(e.name)
     if (prev && e.startTime - prev.at < 3000) { prev.ev.ms = Math.max(prev.ev.ms, Math.round(e.duration)); return }
     const before = queue.length
     push({ kind: 'input', page: '', ms: e.duration, detail: e.name })
-    if (queue.length > before) lastInput.set(e.name, { at: e.startTime, ev: queue[queue.length - 1] })
+    if (queue.length > before) {
+      const ev = queue[queue.length - 1]
+      lastInput.set(e.name, { at: e.startTime, ev })
+      byInteraction.set(iid, ev)
+      if (byInteraction.size > 50) byInteraction.delete(byInteraction.keys().next().value as number)
+    }
   })
   watch('resource', {}, (e) => {
     const r = e as PerformanceResourceTiming

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { selectAll } from '@/lib/supabase/fetchAll'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
-import { dupKey, isNetworkEvent } from '@/lib/perf/classify'
+import { dupKey, isNetworkEvent, mergeInteractions } from '@/lib/perf/classify'
 
 export const dynamic = 'force-dynamic'
 
@@ -88,9 +88,9 @@ export async function GET(req: NextRequest) {
   const HOVER = /^(pointer|mouse)(enter|leave|over|out)$|^drag|^drop$/
   // Takror yozuvlar (to'plam ikki marta yuborilgan) — bitta sanaladi: bir xil xodim, sahifa, vaqt va matn 10 daqiqa içida
   const dup = new Set<string>()
-  const rows = ((data || []) as { created_at: string; employee_id: string | null; kind: string; page: string; duration_ms: number; detail: string | null; rtt: number | null; downlink: number | null; ua: string | null }[])
+  const rows = mergeInteractions(((data || []) as { created_at: string; employee_id: string | null; kind: string; page: string; duration_ms: number; detail: string | null; rtt: number | null; downlink: number | null; ua: string | null }[])
     .filter((r) => !(r.kind === 'input' && (HOVER.test(r.detail || '') || r.duration_ms > 60_000)))
-    .filter((r) => { const k = `${Math.floor(Date.parse(r.created_at) / 600_000)}|${dupKey(r)}`; if (dup.has(k)) return false; dup.add(k); return true })
+    .filter((r) => { const k = `${Math.floor(Date.parse(r.created_at) / 600_000)}|${dupKey(r)}`; if (dup.has(k)) return false; dup.add(k); return true }))
   const n = Math.round((end - start) / step)
   const buckets = Array.from({ length: n }, (_, i) => ({ t: start + i * step, pen: 0, count: 0, net: 0, kinds: {} as Record<string, number>, worst: null as null | { kind: string; page: string; ms: number } }))
   const byKind = new Map<string, { kind: string; count: number; total: number; max: number }>()

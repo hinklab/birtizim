@@ -50,3 +50,26 @@ export function isNetworkEvent(r: PerfRow): boolean {
 /** Bir xil yozuv ikki marta kelgani (internet uzilganda brauzer to'plamni qayta yuboradi) — kalit bo'yicha ajratiladi */
 export const dupKey = (r: { employee_id?: string | null; kind: string; page: string; duration_ms: number; detail?: string | null }) =>
   `${r.employee_id || '-'}|${r.kind}|${r.page}|${r.duration_ms}|${r.detail || ''}`
+
+/** Bitta harakatning bo'laklari: tugma (keydown/keypress/keyup) va bosish (pointerdown/pointerup/click) */
+const inputFamily = (name: string | null | undefined) =>
+  /^key(down|press|up)$/.test(name || '') ? 'key' : /^(pointer(down|up)|mouse(down|up)|click|touch(start|end))$/.test(name || '') ? 'tap' : null
+
+/**
+ * Eski brauzer kodi bitta harakatni bo'laklari bo'yicha 2–3 ta «kech javob» qilib yozardi (19.12 gacha). Bir to'plamda
+ * (bir xil vaqt) kelgan, bitta oiladan va davomiyligi yaqin (≤ 300 ms farq) yozuvlar bitta sanaladi — eng uzuni qoladi.
+ */
+export function mergeInteractions<T extends { employee_id?: string | null; kind: string; page: string; duration_ms: number; detail?: string | null; created_at: string }>(rows: T[]): T[] {
+  const seen = new Map<string, T[]>()
+  const out: T[] = []
+  for (const r of rows) {
+    const fam = r.kind === 'input' ? inputFamily(r.detail) : null
+    if (!fam) { out.push(r); continue }
+    const k = `${r.employee_id || '-'}|${r.page}|${r.created_at}|${fam}`
+    const list = seen.get(k) || []
+    const twin = list.find((x) => Math.abs(x.duration_ms - r.duration_ms) <= 300)
+    if (twin) { if (r.duration_ms > twin.duration_ms) twin.duration_ms = r.duration_ms; continue }
+    list.push(r); seen.set(k, list); out.push(r)
+  }
+  return out
+}

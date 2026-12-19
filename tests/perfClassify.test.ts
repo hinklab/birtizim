@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dupKey, isNetworkEvent, requestParts } from '@/lib/perf/classify'
+import { dupKey, isNetworkEvent, mergeInteractions, requestParts } from '@/lib/perf/classify'
 
 // Namunalar — 18–19.12 dagi haqiqiy diagnostika yozuvlari
 const req = (duration_ms: number, detail: string, rtt: number | null = 250, downlink: number | null = 1.4) =>
@@ -61,5 +61,25 @@ describe('dupKey', () => {
     const a = { employee_id: 'e1', kind: 'request', page: '/dashboard', duration_ms: 28776, detail: 'x' }
     expect(dupKey(a)).toBe(dupKey({ ...a }))
     expect(dupKey(a)).not.toBe(dupKey({ ...a, duration_ms: 28777 }))
+  })
+})
+
+describe('mergeInteractions — bitta harakat bitta sanaladi', () => {
+  const at = '2026-12-19T10:02:07.1+00:00'
+  const inp = (detail: string, duration_ms: number, created_at = at) => ({ employee_id: 'e1', kind: 'input', page: '/dashboard', duration_ms, detail, created_at })
+  it('19.12, 15:02: bitta tugma 3 ta yozuv edi — bitta qoladi, eng uzuni', () => {
+    const out = mergeInteractions([inp('keydown', 1152), inp('keypress', 1152), inp('keyup', 976)])
+    expect(out).toHaveLength(1)
+    expect(out[0].duration_ms).toBe(1152)
+  })
+  it('pointerup + click — bitta', () => {
+    expect(mergeInteractions([inp('pointerup', 440), inp('click', 440)])).toHaveLength(1)
+  })
+  it('bir to\'plamdagi ikki xil bosish (davomiyligi uzoq farq qiladi) — ikkalasi qoladi', () => {
+    expect(mergeInteractions([inp('click', 400), inp('click', 1500)])).toHaveLength(2)
+  })
+  it('boshqa vaqt yoki boshqa tur — birlashtirilmaydi', () => {
+    expect(mergeInteractions([inp('keydown', 500), inp('keyup', 500, '2026-12-19T10:03:00+00:00')])).toHaveLength(2)
+    expect(mergeInteractions([inp('keydown', 500), inp('click', 500)])).toHaveLength(2)
   })
 })
