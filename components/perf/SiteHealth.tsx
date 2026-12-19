@@ -3,16 +3,21 @@
 // Diagnostika (admin, 2026-12-14): butun sayt ishlaşi vaqt bo'yiça — bitta çiziq (egasi: xodim bo'yiça emas).
 // Qotiş, bosişga keç javob, sekin so'rov (tarmoq) ko'paysa çiziq pastga tuşadi: past — qizil, o'rta — sariq,
 // yaxşi va barqaror — yaşil. Ma'lumot — /api/perf (perf_events). Sozlamalar → Diagnostika, eni bo'yiça to'liq.
+// Jonli (2026-12-19, egasi: «tradingdagi çart kabi, refresh bermasdan kuzatay»): grafik özi yangilanib turadi.
+// Oraliqlar: 30 s, 1 daqiqa, 5 daqiqa, 1 soat (har nuqta şu oraliq) va 1 / 7 / 30 kun. Tanlov eslab qolinadi.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { usePersistentState } from '@/lib/hooks/usePersistentState'
 
-type Point = { t: number; score: number; count: number; kinds: Record<string, number>; worst: { kind: string; page: string; ms: number } | null }
+type Point = { t: number; score: number; count: number; net?: number; kinds: Record<string, number>; worst: { kind: string; page: string; ms: number } | null }
 type Data = {
-  ready: boolean; days?: number; step?: number; total?: number; avg?: number; worst?: number; points?: Point[]
+  ready: boolean; days?: number; step?: number; span?: number; total?: number; avg?: number; worst?: number; points?: Point[]
   byKind?: { kind: string; count: number; avg: number; max: number }[]
   byPage?: { page: string; count: number; pen: number }[]
+  /** Xodimning interneti yoki brauzer navbati tufayli sekin so'rovlar — ballga kirmaydi */
+  net?: { count: number; avg: number; max: number; people: number }
 }
 
 const KIND: Record<string, string> = { longtask: 'Sahifa qotdi', input: 'Bosişga keç javob', request: 'Sekin so‘rov' }
@@ -26,31 +31,74 @@ const verdict = (s: number) => (s >= 80 ? 'Yaxşi' : s >= 50 ? 'O‘rtaça' : 'Y
 const sec = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 const tz = { timeZone: 'Asia/Tashkent' } as const
 const hm = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { ...tz, hour: '2-digit', minute: '2-digit' })
+const hms = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { ...tz, hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const dm = (t: number) => new Date(t).toLocaleDateString('ru-RU', { ...tz, day: '2-digit', month: '2-digit' })
 const pageName = (p: string) => PAGE[p] || p
 
-const H = 220, PAD_L = 34, PAD_R = 12, PAD_T = 10, PAD_B = 26
-const PERIODS = [{ d: 1, label: '1 kun' }, { d: 7, label: '7 kun' }, { d: 30, label: '30 kun' }]
+const PAD_L = 34, PAD_R = 12, PAD_T = 10, PAD_B = 26
+// every — grafik neça millisekundda özi yangilanadi (joriy nuqta jonli turadi); window — oynada qança vaqt körinadi
+type Frame = '30s' | '1m' | '5m' | '1h' | '1d' | '7d' | '30d'
+const FRAMES: { id: Frame; label: string; query: string; every: number; window: string; group: 'live' | 'days' }[] = [
+  { id: '30s', label: '30 s', query: 'tf=30s', every: 30_000, window: 'har nuqta 30 soniya · oxirgi 1 soat', group: 'live' },
+  { id: '1m', label: '1 daq', query: 'tf=1m', every: 60_000, window: 'har nuqta 1 daqiqa · oxirgi 2 soat', group: 'live' },
+  { id: '5m', label: '5 daq', query: 'tf=5m', every: 60_000, window: 'har nuqta 5 daqiqa · oxirgi 12 soat', group: 'live' },
+  { id: '1h', label: '1 soat', query: 'tf=1h', every: 60_000, window: 'har nuqta 1 soat · oxirgi 5 kun', group: 'live' },
+  { id: '1d', label: '1 kun', query: 'days=1', every: 60_000, window: 'har nuqta 30 daqiqa', group: 'days' },
+  { id: '7d', label: '7 kun', query: 'days=7', every: 60_000, window: 'har nuqta 1 soat', group: 'days' },
+  { id: '30d', label: '30 kun', query: 'days=30', every: 300_000, window: 'har nuqta 6 soat', group: 'days' },
+]
+const isFrame = (v: unknown): v is Frame => FRAMES.some((f) => f.id === v)
+// Grafik bo'yi oyna bo'yiga qarab: katta ekranda baland, kiçigida ham oqiladigan
+const chartHeight = () => (typeof window === 'undefined' ? 360 : Math.max(300, Math.min(640, window.innerHeight - 330)))
 
 export function SiteHealth() {
-  const [days, setDays] = useState(7)
+  const [frameId, setFrameId] = usePersistentState<Frame>('diag.frame', '1d', isFrame)
+  const frame = FRAMES.find((f) => f.id === frameId) || FRAMES[4]
   const [data, setData] = useState<Data | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // Jonli yangilaniş: oxirgi muvaffaqiyatli vaqt; yangilab bölmasa — eski grafik qoladi, «ulanmadi» körinadi
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+  const [stale, setStale] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(900)
+  const [H, setH] = useState(360)
+  const seq = useRef(0)
+  const lastLoad = useRef(0)
 
-  const load = useCallback(async (d: number) => {
-    setBusy(true); setErr('')
+  // silent — fondagi yangilaniş: grafik xiralaşmaydi, xato bölsa eski ma'lumot qoladi
+  const load = useCallback(async (query: string, silent: boolean) => {
+    const my = ++seq.current
+    lastLoad.current = Date.now()
+    if (!silent) { setBusy(true); setErr('') }
     try {
-      const r = await fetch(`/api/perf?days=${d}`, { cache: 'no-store' })
+      const r = await fetch(`/api/perf?${query}`, { cache: 'no-store' })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
-      setData(j as Data)
-    } catch (e: any) { setErr(e?.message || 'Yuklanmadi') } finally { setBusy(false) }
+      if (my !== seq.current) return // eski javob (oraliq almaşgan)
+      setData(j as Data); setUpdatedAt(Date.now()); setStale(false); setErr('')
+    } catch (e: any) {
+      if (my !== seq.current) return
+      if (silent) setStale(true); else setErr(e?.message || 'Yuklanmadi')
+    } finally { if (my === seq.current) setBusy(false) }
   }, [])
-  useEffect(() => { void load(days) }, [days, load])
+  // Jonli: oraliq tanlanganda darhol, keyin har `every` da. Oyna yaşirin bölsa so'ralmaydi; qaytilganda darhol yangilanadi
+  useEffect(() => {
+    void load(frame.query, false)
+    const tick = () => { if (document.visibilityState === 'visible') void load(frame.query, true) }
+    const i = window.setInterval(tick, frame.every)
+    const onBack = () => { if (document.visibilityState === 'visible' && Date.now() - lastLoad.current > Math.min(frame.every, 30_000) / 2) tick() }
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('focus', onBack)
+    return () => { window.clearInterval(i); document.removeEventListener('visibilitychange', onBack); window.removeEventListener('focus', onBack) }
+  }, [frame.query, frame.every, load])
+  useEffect(() => {
+    const fit = () => setH(chartHeight())
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [])
 
   // Çiziq ekran eniga çiziladi (çiziq qalinligi va yozuvlar çözilmasin)
   useEffect(() => {
@@ -62,6 +110,9 @@ export function SiteHealth() {
   }, [])
 
   const pts = data?.points || []
+  const step = data?.step || 3600_000
+  // Pastki yozuvlar: oyna 36 soatgaça — soat:daqiqa, undan uzun — kunlar
+  const timeAxis = (data?.span ?? 0) <= 36 * 3600_000
   const geo = useMemo(() => {
     const n = pts.length
     const x = (i: number) => PAD_L + (n <= 1 ? 0 : (i / (n - 1)) * (W - PAD_L - PAD_R))
@@ -73,11 +124,11 @@ export function SiteHealth() {
     const want = Math.max(3, Math.floor((W - PAD_L - PAD_R) / 90))
     const every = Math.max(1, Math.ceil(n / want))
     pts.forEach((p, i) => {
-      if (days === 1) { if (i % every === 0) ticks.push({ i, label: hm(p.t) }) }
+      if (timeAxis) { if (i % every === 0) ticks.push({ i, label: hm(p.t) }) }
       else if (hm(p.t) === '00:00' && (ticks.length === 0 || i - ticks[ticks.length - 1].i >= every)) ticks.push({ i, label: dm(p.t) })
     })
     return { x, y, line, area, ticks }
-  }, [pts, W, days])
+  }, [pts, W, H, timeAxis])
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!pts.length) return
@@ -95,30 +146,47 @@ export function SiteHealth() {
         <span className="w-9 h-9 rounded-lg bg-white ring-1 ring-slate-200 text-slate-600 flex items-center justify-center" aria-hidden="true"><Activity className="w-4 h-4" /></span>
         <div className="min-w-0 mr-auto">
           <h2 className="text-base font-semibold text-slate-900">Diagnostika — sayt ishlaşi</h2>
-          <p className="text-xs text-slate-500">Qotiş, bosişga keç javob va sekin so‘rovlar ko‘paysa çiziq pastga tuşadi. Barça xodimlar kompyuteridan.</p>
+          <p className="text-xs text-slate-500">Qotiş, bosişga keç javob va sekin so‘rovlar ko‘paysa çiziq pastga tuşadi. Barça xodimlar kompyuteridan. Xodimning interneti uzilgani alohida sanaladi.</p>
         </div>
         {data?.ready && (
-          <div className="flex items-baseline gap-2" title="Iş soatlari (08–20) bo‘yiça ortaça holat, 0–100">
+          <div className="flex items-baseline gap-2" title={step < 3600_000 && frame.group === 'live' ? 'Oynadagi ortaça holat, 0–100' : 'Iş soatlari (08–20) bo‘yiça ortaça holat, 0–100'}>
             <span className="text-2xl font-semibold tabular-nums" style={{ color: tone(avg) }}>{avg}</span>
             <span className="text-sm font-medium" style={{ color: tone(avg) }}>{verdict(avg)}</span>
             {data.worst != null && data.worst < avg && <span className="text-xs text-slate-500">· eng past {data.worst}</span>}
           </div>
         )}
-        <div className="inline-flex rounded-lg ring-1 ring-slate-200 bg-white p-0.5" role="group" aria-label="Davr">
-          {PERIODS.map((p) => (
-            <button key={p.d} type="button" aria-pressed={days === p.d} onClick={() => { setHover(null); setDays(p.d) }}
-              className={cn('h-8 px-3 rounded-md text-sm font-medium transition-colors', days === p.d ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50')}>
-              {p.label}
-            </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {(['live', 'days'] as const).map((g) => (
+            <div key={g} className="inline-flex rounded-lg ring-1 ring-slate-200 bg-white p-0.5" role="group" aria-label={g === 'live' ? 'Jonli oraliq' : 'Davr'}>
+              {FRAMES.filter((f) => f.group === g).map((f) => (
+                <button key={f.id} type="button" aria-pressed={frame.id === f.id} title={f.window} onClick={() => { setHover(null); setFrameId(f.id) }}
+                  className={cn('h-8 px-3 rounded-md text-sm font-medium transition-colors', frame.id === f.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50')}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
+      </div>
+      {/* Jonli holat: özi yangilanadi — sahifani yangilaş şart emas */}
+      <div className="px-5 py-1.5 border-b border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" aria-live="off">
+        <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: stale ? YELLOW : GREEN }}>
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            {!stale && <span className="absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping" style={{ background: GREEN }} />}
+            <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: stale ? YELLOW : GREEN }} />
+          </span>
+          {stale ? 'Ulanmadi — qayta urinilmoqda' : 'Jonli'}
+        </span>
+        <span>{frame.window}</span>
+        <span>· har {frame.every >= 60_000 ? `${frame.every / 60_000} daqiqada` : `${frame.every / 1000} soniyada`} yangilanadi</span>
+        {updatedAt && <span className="ml-auto tabular-nums">Yangilandi: {hms(updatedAt)}</span>}
       </div>
 
       {err && <p role="alert" className="px-5 py-3 text-sm text-rose-700">{err}</p>}
       {data && !data.ready && <p className="px-5 py-3 text-sm text-slate-500">Jurnal jadvali hali yaratilmagan.</p>}
 
       <div ref={boxRef} className={cn('relative px-2 pt-2 transition-opacity', busy && 'opacity-50')}>
-        {!data && busy && <p className="h-[220px] flex items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…</p>}
+        {!data && busy && <p style={{ height: H }} className="flex items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…</p>}
         {data?.ready && (
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block touch-none select-none"
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`Sayt holati çizig'i, ortaça ${avg} ball`}>
@@ -161,15 +229,16 @@ export function SiteHealth() {
           <div className="pointer-events-none absolute top-3 z-10 w-60 rounded-lg bg-slate-900 text-white text-xs shadow-lg p-2.5 space-y-1"
             style={{ left: Math.min(Math.max(8, geo.x(hover) + 14), W - 248) }}>
             <p className="flex items-center justify-between gap-2">
-              <span className="text-slate-300">{dm(hp.t)}, {hm(hp.t)}–{hm(hp.t + (data?.step || 3600_000))}</span>
+              <span className="text-slate-300">{dm(hp.t)}, {step < 60_000 ? `${hms(hp.t)}–${hms(hp.t + step)}` : `${hm(hp.t)}–${hm(hp.t + step)}`}</span>
               <b className="tabular-nums" style={{ color: tone(hp.score) }}>{hp.score} · {verdict(hp.score)}</b>
             </p>
-            {hp.count === 0 ? <p className="text-slate-300">Muammo qayd etilmagan</p> : (
+            {hp.count === 0 ? <p className="text-slate-300">{hp.net ? 'Saytda muammo qayd etilmagan' : 'Muammo qayd etilmagan'}</p> : (
               <>
                 {Object.entries(hp.kinds).map(([k, c]) => <p key={k} className="flex justify-between"><span className="text-slate-300">{KIND[k] || k}</span><span className="tabular-nums">{c}</span></p>)}
                 {hp.worst && <p className="pt-1 border-t border-white/10 text-slate-300">Eng og‘iri: {KIND[hp.worst.kind] || hp.worst.kind}, {sec(hp.worst.ms)} · {pageName(hp.worst.page)}</p>}
               </>
             )}
+            {!!hp.net && <p className="pt-1 border-t border-white/10 flex justify-between text-slate-300"><span>Internet sekin (ballga kirmaydi)</span><span className="tabular-nums">{hp.net}</span></p>}
           </div>
         )}
       </div>
@@ -183,6 +252,12 @@ export function SiteHealth() {
             </span>
           ))}
           {!data.byKind?.length && <span className="text-slate-500">Bu davrda muammo qayd etilmagan</span>}
+          {!!data.net?.count && (
+            <span className="text-slate-600" title="Xodimning interneti uzilgan yoki sekin bo‘lgan, yoki so‘rov brauzer navbatida turgan. Sayt aybi emas — ballga kirmaydi.">
+              Internet sekin: <b className="font-semibold text-slate-900 tabular-nums">{data.net.count}</b>
+              <span className="text-slate-400"> · {data.net.people} xodimda, eng uzuni {sec(data.net.max)} · ballga kirmaydi</span>
+            </span>
+          )}
           {!!data.byPage?.length && (
             <span className="text-slate-600 ml-auto">
               Ko‘p muammo: {data.byPage.slice(0, 3).map((p, i) => (

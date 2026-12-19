@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { selectAll } from '@/lib/supabase/fetchAll'
 import { getFileActor, serviceClient } from '@/lib/storage/access'
+import { dupKey, isNetworkEvent } from '@/lib/perf/classify'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,9 +38,19 @@ export async function POST(req: NextRequest) {
       detail: e.detail ? clip(e.detail, 300).replace(/\?[^ ·]*/, '') : null, device,
     }))
   if (!rows.length) return NextResponse.json({ ok: true, saved: 0 })
-  const { error } = await serviceClient().from('perf_events').insert(rows)
+  // Internet uzilganda brauzer to'plamni qayta yuboradi (19.12: bir xil yozuvlar juft bo'lib tushdi) — so'nggi 10 daqiqada
+  // shu xodimdan aynan shunday yozuv kelgan bo'lsa, ikkinchi marta yozilmaydi
+  let fresh = rows
+  if (actor.employeeId) {
+    const { data: recent } = await serviceClient().from('perf_events').select('employee_id, kind, page, duration_ms, detail')
+      .eq('employee_id', actor.employeeId).gte('created_at', new Date(Date.now() - 600_000).toISOString()).limit(200)
+    const seen = new Set(((recent || []) as any[]).map(dupKey))
+    fresh = rows.filter((r) => { const k = dupKey(r); if (seen.has(k)) return false; seen.add(k); return true })
+  }
+  if (!fresh.length) return NextResponse.json({ ok: true, saved: 0 })
+  const { error } = await serviceClient().from('perf_events').insert(fresh)
   if (error && !MISSING(error.message)) console.error('perf_events:', error.message)
-  return NextResponse.json({ ok: !error, saved: error ? 0 : rows.length })
+  return NextResponse.json({ ok: !error, saved: error ? 0 : fresh.length })
 }
 
 // Sayt holati bali (0–100) vaqt bo'yiça — Diagnostika çizig'i (egasi, 14.12: xodim bo'yiça emas, umumiy sayt ishlaşi).
@@ -49,18 +60,24 @@ const WEIGHT: Record<string, number> = { longtask: 6, input: 4, request: 2 } // 
 const CAP: Record<string, number> = { longtask: 8000, input: 5000, request: 8000 }
 const penalty = (kind: string, ms: number) => (WEIGHT[kind] || 2) * Math.min(ms, CAP[kind] || 8000) / 1000
 const TZ = 5 * 3600_000 // Toşkent
+// Jonli oraliqlar: bölak uzunligi va nuqtalar soni (30 s → oxirgi 1 soat, 1 daqiqa → 2 soat, 5 daqiqa → 12 soat, 1 soat → 5 kun)
+const LIVE: Record<string, { step: number; n: number }> = {
+  '30s': { step: 30_000, n: 120 }, '1m': { step: 60_000, n: 120 }, '5m': { step: 300_000, n: 144 }, '1h': { step: 3600_000, n: 120 },
+}
 
 export async function GET(req: NextRequest) {
   const actor = await getFileActor()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (String(actor.role || '').toLowerCase() !== 'admin') return NextResponse.json({ error: 'Faqat admin' }, { status: 403 })
   const days = Math.min(30, Math.max(1, Number(req.nextUrl.searchParams.get('days')) || 7))
-  // Bölak: 1 kun — 30 daqiqa, 7 kun — 1 soat, 30 kun — 6 soat (ekran eniga ~50–170 nuqta)
-  const step = (days <= 1 ? 0.5 : days <= 7 ? 1 : 6) * 3600_000
+  // Jonli grafik (2026-12-19, egasi: «tradingdagi çart kabi»): ?tf=30s|1m|5m|1h — bölak şu oraliq, oxirgi LIVE[tf].n ta bölak.
+  // tf berilmasa — kunlar: 1 kun — 30 daqiqa, 7 kun — 1 soat, 30 kun — 6 soat (ekran eniga ~50–170 nuqta)
+  const live = LIVE[req.nextUrl.searchParams.get('tf') || '']
+  const step = live ? live.step : (days <= 1 ? 0.5 : days <= 7 ? 1 : 6) * 3600_000
   const end = Math.ceil((Date.now() + TZ) / step) * step - TZ
-  const start = end - Math.ceil(days * 86_400_000 / step) * step
+  const start = end - (live ? live.n : Math.ceil(days * 86_400_000 / step)) * step
   const { data, error } = await selectAll<any>((a, b) => serviceClient().from('perf_events')
-    .select('created_at, kind, page, duration_ms, detail')
+    .select('created_at, employee_id, kind, page, duration_ms, detail, rtt:device->rtt, downlink:device->downlink')
     .gte('created_at', new Date(start).toISOString()).order('created_at', { ascending: true }).order('id').range(a, b))
   if (error) {
     if (MISSING(error.message)) return NextResponse.json({ ready: false })
@@ -68,16 +85,27 @@ export async function GET(req: NextRequest) {
   }
   // Eski soxta yozuvlar (14.12 gaça brauzer sichqoncha ustidan ötiş va fayl sudrașni ham «keç javob» deb yozardi) hisobga olinmaydi
   const HOVER = /^(pointer|mouse)(enter|leave|over|out)$|^drag|^drop$/
-  const rows = ((data || []) as { created_at: string; kind: string; page: string; duration_ms: number; detail: string | null }[])
+  // Takror yozuvlar (to'plam ikki marta yuborilgan) — bitta sanaladi: bir xil xodim, sahifa, vaqt va matn 10 daqiqa içida
+  const dup = new Set<string>()
+  const rows = ((data || []) as { created_at: string; employee_id: string | null; kind: string; page: string; duration_ms: number; detail: string | null; rtt: number | null; downlink: number | null }[])
     .filter((r) => !(r.kind === 'input' && (HOVER.test(r.detail || '') || r.duration_ms > 60_000)))
+    .filter((r) => { const k = `${Math.floor(Date.parse(r.created_at) / 600_000)}|${dupKey(r)}`; if (dup.has(k)) return false; dup.add(k); return true })
   const n = Math.round((end - start) / step)
-  const buckets = Array.from({ length: n }, (_, i) => ({ t: start + i * step, pen: 0, count: 0, kinds: {} as Record<string, number>, worst: null as null | { kind: string; page: string; ms: number } }))
+  const buckets = Array.from({ length: n }, (_, i) => ({ t: start + i * step, pen: 0, count: 0, net: 0, kinds: {} as Record<string, number>, worst: null as null | { kind: string; page: string; ms: number } }))
   const byKind = new Map<string, { kind: string; count: number; total: number; max: number }>()
   const byPage = new Map<string, { page: string; count: number; pen: number }>()
+  // Internet (Tizim 10): xodimning interneti yoki brauzer navbati tufayli sekin so'rovlar — alohida sanaladi, ballga kirmaydi
+  const net = { count: 0, total: 0, max: 0, people: new Set<string>() }
   for (const r of rows) {
     const i = Math.floor((Date.parse(r.created_at) - start) / step)
     if (i < 0 || i >= n) continue
     const b = buckets[i]
+    if (isNetworkEvent(r)) {
+      b.net++
+      net.count++; net.total += Math.min(r.duration_ms, CAP.request); net.max = Math.max(net.max, r.duration_ms)
+      if (r.employee_id) net.people.add(r.employee_id)
+      continue
+    }
     const pen = penalty(r.kind, r.duration_ms)
     b.pen += pen; b.count++; b.kinds[r.kind] = (b.kinds[r.kind] || 0) + 1
     if (!b.worst || pen > penalty(b.worst.kind, b.worst.ms)) b.worst = { kind: r.kind, page: r.page, ms: r.duration_ms }
@@ -90,10 +118,13 @@ export async function GET(req: NextRequest) {
   const score = (pen: number) => Math.round(100 * Math.exp(-pen / 60))
   const busy = buckets.filter((b) => b.count)
   // Davr bahosi faqat iş soatlari (08–20, Toşkent) bo'yiça — tungi tinç soatlar muammoni yaşirmasin
-  const work = buckets.filter((b) => { const h = new Date(b.t + TZ).getUTCHours(); return step >= 6 * 3600_000 ? h >= 6 && h < 20 : h >= 8 && h < 20 })
+  // Qisqa jonli oraliqlarda (30 s – 5 daqiqa) butun oyna hisoblanadi: u baribir «hozir»ni körsatadi
+  const work = step < 3600_000 && live ? buckets
+    : buckets.filter((b) => { const h = new Date(b.t + TZ).getUTCHours(); return step >= 6 * 3600_000 ? h >= 6 && h < 20 : h >= 8 && h < 20 })
   return NextResponse.json({
-    ready: true, days, step, total: rows.length,
-    points: buckets.map((b) => ({ t: b.t, score: score(b.pen), count: b.count, kinds: b.kinds, worst: b.worst })),
+    ready: true, days, step, span: end - start, now: Date.now(), total: rows.length,
+    points: buckets.map((b) => ({ t: b.t, score: score(b.pen), count: b.count, net: b.net, kinds: b.kinds, worst: b.worst })),
+    net: { count: net.count, avg: net.count ? Math.round(net.total / net.count) : 0, max: net.max, people: net.people.size },
     avg: work.length ? Math.round(work.reduce((s, b) => s + score(b.pen), 0) / work.length) : 100,
     worst: busy.length ? Math.min(...busy.map((b) => score(b.pen))) : 100,
     byKind: Array.from(byKind.values()).map((k) => ({ ...k, avg: Math.round(k.total / k.count) })).sort((a, b) => b.count - a.count),

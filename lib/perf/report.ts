@@ -121,10 +121,13 @@ export function startPerfReport(): () => void {
     // Boşqa domenlar (Supabase) uçun brauzer bu vaqtlarni bermaydi (0) — unda faqat umumiy vaqt yoziladi
     const wait = r.responseStart > 0 && r.requestStart > 0 ? Math.round(r.responseStart - r.requestStart) : 0
     const down = r.responseEnd > 0 && r.responseStart > 0 ? Math.round(r.responseEnd - r.responseStart) : 0
+    // Navbat: so'rov boşlanganidan serverga ketguniça (band ulaniş, oldindan yuklaş navbati, qayta ulaniş) —
+    // bu vaqt sayt aybi emas, diagnostika uni internetga yozadi (lib/perf/classify.ts)
+    const queue = r.requestStart > 0 ? Math.round(r.requestStart - r.startTime) : 0
     // Server vaqti (Tizim 5): mw-auth — middleware, app — handler, cold — server nusxasi endi uyg'ongan (lib/perf/serverTiming.ts)
     const st = ((r as PerformanceResourceTiming & { serverTiming?: { name: string; duration: number }[] }).serverTiming || [])
       .map((x) => `${x.name} ${Math.round(x.duration)}`).join(', ')
-    push({ kind: 'request', page: '', ms: r.duration, detail: (wait ? `${path} · kutiş ${wait} ms, yuklaş ${down} ms` : path) + (st ? ` · server: ${st}` : '') })
+    push({ kind: 'request', page: '', ms: r.duration, detail: (wait ? `${path} · kutiş ${wait} ms, yuklaş ${down} ms${queue >= 300 ? `, navbat ${queue} ms` : ''}` : path) + (st ? ` · server: ${st}` : '') })
   })
 
   const timer = window.setInterval(() => flush(), FLUSH_MS)

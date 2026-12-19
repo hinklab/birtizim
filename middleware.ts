@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 import { isDemo } from '@/lib/dev/demo'
 import { COMPANY_HEADER, companyOfUser } from '@/lib/company/tenant'
@@ -50,7 +50,7 @@ function pass(request: NextRequest, companyId: string | null, base?: NextRespons
 }
 
 // DEV ONLY: .env.local da DEV_BYPASS_AUTH=1 bo'lsa, login o'rniga /api/dev/login orqali avtomatik kiriladi
-export async function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl
   // Foydalanuvchi o'zi "Chiqish" bosgan bo'lsa (pf_logged_out) — lokal avtomatik kirish to'xtaydi, login sahifasi ochiladi
   const DEV_ENV = process.env.NODE_ENV !== 'production' && process.env.DEV_BYPASS_AUTH === '1'
@@ -111,7 +111,9 @@ export async function middleware(request: NextRequest) {
   // Kompaniya to'xtatilgan (bosh admin, /kompaniyalar) — xodimlar ishlay olmaydi, ma'lumot o'chmaydi. Chiqish ochiq qoladi
   const companyId = companyOfUser(user)
   const t1 = Date.now()
-  if (pathname !== '/api/auth/logout' && await companyPaused(companyId)) {
+  // O'qish so'rovi eskirgan qiymatni kutmaydi (yangisi orqa fonda olinadi); yozish so'rovi — har doim yangi qiymat bilan
+  const strict = request.method !== 'GET' && request.method !== 'HEAD'
+  if (pathname !== '/api/auth/logout' && await companyPaused(companyId, { strict, defer: (p) => event.waitUntil(p) })) {
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: "Tizim vaqtinça töxtatilgan" }, { status: 423 })
     return NextResponse.redirect(new URL('/toxtatilgan', request.url))
   }

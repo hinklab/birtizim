@@ -109,10 +109,11 @@ async function openLeadChatIds(): Promise<Set<string>> {
 }
 
 /** Kompaniyaning lidsiz Telegram suhbatlari (yengil: faqat oxirgi xabar), eng yangisi tepada */
-export async function listTgChats(): Promise<TgChatItem[]> {
+// readsP — «javob shart emas» belgilari allaqachon so'ralgan bo'lsa (chat soni), ikkinchi marta so'ralmaydi
+export async function listTgChats(readsP: Promise<ChatReads | null> = loadChatReads()): Promise<TgChatItem[]> {
   const db = serviceClient()
   const [d, skip, reads, { data, error }] = await Promise.all([
-    directory(), openLeadChatIds(), loadChatReads(),
+    directory(), openLeadChatIds(), readsP,
     selectAll<any>((a, b) => db.from('tg_business_chats').select('chat_id, username, name, updated_at, last:messages->-1').order('updated_at', { ascending: false }).order('chat_id').range(a, b)),
   ])
   if (error) throw new Error(`tg_business_chats: ${error.message}`)

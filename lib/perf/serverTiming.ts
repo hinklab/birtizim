@@ -28,3 +28,23 @@ export function timed<A extends unknown[]>(handler: Handler<A>): Handler<A> {
     return res
   }
 }
+
+/**
+ * Handler ichidagi qadamlar vaqti (Tizim 10, 2026-12-19): qaysi qismi sekinligini bilish uchun.
+ *   const t = steps(); const actor = await t.run('actor', getFileActor()); ... return t.apply(res)
+ * Javobga Server-Timing qatori qo'shiladi (brauzer uni sekin so'rov yozuviga yozadi). Parallel qadamlar ham o'lchanadi.
+ */
+export function steps() {
+  const marks: [string, number][] = []
+  return {
+    async run<T>(name: string, p: Promise<T> | PromiseLike<T>): Promise<T> {
+      const s = Date.now()
+      try { return await p } finally { marks.push([name, Date.now() - s]) }
+    },
+    add(name: string, ms: number) { marks.push([name, Math.round(ms)]) },
+    apply<R extends Response>(res: R): R {
+      try { if (marks.length) res.headers.append('Server-Timing', marks.map(([n, d]) => `${n};dur=${d}`).join(', ')) } catch { /* o'lchovsiz */ }
+      return res
+    },
+  }
+}
