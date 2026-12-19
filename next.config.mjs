@@ -12,7 +12,8 @@ const demoEnv = process.env.NEXT_PUBLIC_SUPABASE_URL
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  env: demoEnv,
+  // Sayt versiyasi (commit'ning 7 belgisi) — Diagnostika har o'lçov qaysi versiyada bo'lganini biladi (Tizim 11)
+  env: { ...demoEnv, NEXT_PUBLIC_BUILD: (process.env.VERCEL_GIT_COMMIT_SHA || 'lokal').slice(0, 7) },
   // Lokal tekshiruv uchun alohida papkaga build (dev server .next ni ishlatib turganda): NEXT_DIST_DIR=.next-build
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // GitHub Pages demo nusxasi sayt ildizida emas, /birtizim ostida turadi (scripts/pages-demo.sh)

@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const d = body?.device || {}
   const device = {
     cores: Number(d.cores) || null, memory: Number(d.memory) || null,
-    net: clip(d.net, 20) || null, screen: clip(d.screen, 20) || null, ua: clip(d.ua, 160) || null,
+    net: clip(d.net, 20) || null, screen: clip(d.screen, 20) || null, ua: clip(d.ua, 160) || null, ver: clip(d.ver, 12) || null,
     rtt: Number.isFinite(Number(d.rtt)) && d.rtt !== null ? Math.round(Number(d.rtt)) : null,
     downlink: Number.isFinite(Number(d.downlink)) && d.downlink !== null ? Number(d.downlink) : null,
   }
@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
 // CAP ms hisoblanadi — tasdiqlaş oynasi oçiq turgan 2 daqiqa bitta yozuv bilan butun kunni qizil qilmasin.
 const WEIGHT: Record<string, number> = { longtask: 6, input: 4, request: 2 } // 1 soniya uçun ball
 const CAP: Record<string, number> = { longtask: 8000, input: 5000, request: 8000 }
+const isPhone = (ua: string | null) => /Android|iPhone|iPad|Mobile/i.test(ua || '')
 const penalty = (kind: string, ms: number) => (WEIGHT[kind] || 2) * Math.min(ms, CAP[kind] || 8000) / 1000
 const TZ = 5 * 3600_000 // Toşkent
 // Jonli oraliqlar: bölak uzunligi va nuqtalar soni (30 s → oxirgi 1 soat, 1 daqiqa → 2 soat, 5 daqiqa → 12 soat, 1 soat → 5 kun)
@@ -77,7 +78,7 @@ export async function GET(req: NextRequest) {
   const end = Math.ceil((Date.now() + TZ) / step) * step - TZ
   const start = end - (live ? live.n : Math.ceil(days * 86_400_000 / step)) * step
   const { data, error } = await selectAll<any>((a, b) => serviceClient().from('perf_events')
-    .select('created_at, employee_id, kind, page, duration_ms, detail, rtt:device->rtt, downlink:device->downlink')
+    .select('created_at, employee_id, kind, page, duration_ms, detail, rtt:device->rtt, downlink:device->downlink, ua:device->>ua')
     .gte('created_at', new Date(start).toISOString()).order('created_at', { ascending: true }).order('id').range(a, b))
   if (error) {
     if (MISSING(error.message)) return NextResponse.json({ ready: false })
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
   const HOVER = /^(pointer|mouse)(enter|leave|over|out)$|^drag|^drop$/
   // Takror yozuvlar (to'plam ikki marta yuborilgan) — bitta sanaladi: bir xil xodim, sahifa, vaqt va matn 10 daqiqa içida
   const dup = new Set<string>()
-  const rows = ((data || []) as { created_at: string; employee_id: string | null; kind: string; page: string; duration_ms: number; detail: string | null; rtt: number | null; downlink: number | null }[])
+  const rows = ((data || []) as { created_at: string; employee_id: string | null; kind: string; page: string; duration_ms: number; detail: string | null; rtt: number | null; downlink: number | null; ua: string | null }[])
     .filter((r) => !(r.kind === 'input' && (HOVER.test(r.detail || '') || r.duration_ms > 60_000)))
     .filter((r) => { const k = `${Math.floor(Date.parse(r.created_at) / 600_000)}|${dupKey(r)}`; if (dup.has(k)) return false; dup.add(k); return true })
   const n = Math.round((end - start) / step)
@@ -96,6 +97,8 @@ export async function GET(req: NextRequest) {
   const byPage = new Map<string, { page: string; count: number; pen: number }>()
   // Internet (Tizim 10): xodimning interneti yoki brauzer navbati tufayli sekin so'rovlar — alohida sanaladi, ballga kirmaydi
   const net = { count: 0, total: 0, max: 0, people: new Set<string>() }
+  // Telefondagi qotiş va keç javoblar (Tizim 11, 19.12: qotişlarning 2/3 qismi bitta telefondan edi)
+  const phone = { count: 0, freezes: 0, people: new Set<string>() }
   for (const r of rows) {
     const i = Math.floor((Date.parse(r.created_at) - start) / step)
     if (i < 0 || i >= n) continue
@@ -105,6 +108,10 @@ export async function GET(req: NextRequest) {
       net.count++; net.total += Math.min(r.duration_ms, CAP.request); net.max = Math.max(net.max, r.duration_ms)
       if (r.employee_id) net.people.add(r.employee_id)
       continue
+    }
+    if (r.kind !== 'request') {
+      phone.freezes++
+      if (isPhone(r.ua)) { phone.count++; if (r.employee_id) phone.people.add(r.employee_id) }
     }
     const pen = penalty(r.kind, r.duration_ms)
     b.pen += pen; b.count++; b.kinds[r.kind] = (b.kinds[r.kind] || 0) + 1
@@ -124,6 +131,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ready: true, days, step, span: end - start, now: Date.now(), total: rows.length,
     points: buckets.map((b) => ({ t: b.t, score: score(b.pen), count: b.count, net: b.net, kinds: b.kinds, worst: b.worst })),
+    phone: { count: phone.count, of: phone.freezes, people: phone.people.size },
     net: { count: net.count, avg: net.count ? Math.round(net.total / net.count) : 0, max: net.max, people: net.people.size },
     avg: work.length ? Math.round(work.reduce((s, b) => s + score(b.pen), 0) / work.length) : 100,
     worst: busy.length ? Math.min(...busy.map((b) => score(b.pen))) : 100,

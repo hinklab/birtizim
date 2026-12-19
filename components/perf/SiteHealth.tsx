@@ -18,6 +18,7 @@ type Data = {
   byPage?: { page: string; count: number; pen: number }[]
   /** Xodimning interneti yoki brauzer navbati tufayli sekin so'rovlar — ballga kirmaydi */
   net?: { count: number; avg: number; max: number; people: number }
+  phone?: { count: number; of: number; people: number }
 }
 
 const KIND: Record<string, string> = { longtask: 'Sahifa qotdi', input: 'Bosişga keç javob', request: 'Sekin so‘rov' }
@@ -168,7 +169,7 @@ export function SiteHealth() {
         <span className="w-9 h-9 rounded-lg bg-white ring-1 ring-slate-200 text-slate-600 flex items-center justify-center" aria-hidden="true"><Activity className="w-4 h-4" /></span>
         <div className="min-w-0 mr-auto">
           <h2 className="text-base font-semibold text-slate-900">Diagnostika — sayt ishlaşi</h2>
-          <p className="text-xs text-slate-500">Qotiş, bosişga keç javob va sekin so‘rovlar ko‘paysa çiziq pastga tuşadi. Barça xodimlar kompyuteridan. Xodimning interneti uzilgani alohida sanaladi.</p>
+          <p className="text-xs text-slate-500">Qotiş, bosişga keç javob va sekin so‘rovlar ko‘paysa çiziq pastga tuşadi. Barça xodimlarning kompyuter va telefonidan. Xodimning interneti uzilgani alohida sanaladi.</p>
         </div>
         {data?.ready && (
           <div className="flex items-baseline gap-2" title={step < 3600_000 && frame.group === 'live' ? 'Oynadagi ortaça holat, 0–100' : 'Iş soatlari (08–20) bo‘yiça ortaça holat, 0–100'}>
@@ -278,6 +279,12 @@ export function SiteHealth() {
             <span className="text-slate-600" title="Xodimning interneti uzilgan yoki sekin bo‘lgan, yoki so‘rov brauzer navbatida turgan. Sayt aybi emas — ballga kirmaydi.">
               Internet sekin: <b className="font-semibold text-slate-900 tabular-nums">{data.net.count}</b>
               <span className="text-slate-400"> · {data.net.people} xodimda, eng uzuni {sec(data.net.max)} · ballga kirmaydi</span>
+            </span>
+          )}
+          {!!data.phone?.count && (
+            <span className="text-slate-600" title="Qotiş va bosişga keç javoblardan qançasi telefonda bo‘lgan">
+              Telefonda: <b className="font-semibold text-slate-900 tabular-nums">{data.phone.count}</b>
+              <span className="text-slate-400"> / {data.phone.of} · {data.phone.people} xodim</span>
             </span>
           )}
           {!!data.byPage?.length && (

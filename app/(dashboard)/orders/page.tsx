@@ -1874,8 +1874,26 @@ const DraggableCard = memo(function DraggableCard(props: CardProps) {
   return <CardView {...props} sortable={sortable} />
 })
 
-/** Taxta oçilişida har ustunda darhol çiziladigan mijoz bloklari soni (ekranga siğadigani; qolgani — keyingi kadrlarda) */
-const FIRST_BLOCKS = 6
+/**
+ * Taxta oçilişida (va «orqaga» bilan qaytişda) har ustunda darhol çiziladigan KARTALAR soni — ekranga siğadigani.
+ * Oldin mijoz bloklari sanalardi (6 ta), lekin BookFactory'da bir blokda 5–20 kitob: deyarli butun ustun baribir
+ * birdan çizilardi (19.12: qaytiş telefonda 450–560 ms). Qolgan kartalar keyin, har ustun alohida kadrda qöşiladi.
+ */
+const FIRST_CARDS = 5
+const fullMountQueue: Array<() => void> = []
+let fullMountTimer: ReturnType<typeof setTimeout> | null = null
+function drainFullMount() {
+  fullMountTimer = null
+  const next = fullMountQueue.shift()
+  if (next) startTransition(next)
+  if (fullMountQueue.length) fullMountTimer = setTimeout(drainFullMount, 16)
+}
+/** Ustunlar qolgan kartalarini navbat bilan oladi: bittasi bitta kadrda (hammasi bir yöla bitta og'ir commit emas) */
+function queueFullMount(fn: () => void): () => void {
+  fullMountQueue.push(fn)
+  if (!fullMountTimer) fullMountTimer = setTimeout(drainFullMount, 0)
+  return () => { const i = fullMountQueue.indexOf(fn); if (i >= 0) fullMountQueue.splice(i, 1) }
+}
 
 const DroppableColumn = memo(function DroppableColumn({
   column,
@@ -1976,8 +1994,21 @@ const DroppableColumn = memo(function DroppableColumn({
   // Taxta oçilganda (ayniqsa «orqaga» bilan qaytganda — React uni bölmasdan, bir yöla çizadi: 0,35–0,48 s qotiş, 19.12 diagnostika)
   // avval har ustunning ekranga siğadigan birinçi kartalari çiziladi; qolganlari darhol keyin, bölib-bölib (transition) qöşiladi
   const [allMounted, setAllMounted] = useState(false)
-  useEffect(() => { startTransition(() => setAllMounted(true)) }, [])
-  const shownBlocks = allMounted || visibleBlocks.length <= FIRST_BLOCKS ? visibleBlocks : visibleBlocks.slice(0, FIRST_BLOCKS)
+  useEffect(() => queueFullMount(() => setAllMounted(true)), [])
+  // Har blokda çiziladigan kitoblar (`shown`); blokning özi (sarlavha, soni) — doim töliq `orders` böyiça
+  const shownBlocks = useMemo(() => {
+    const total = visibleBlocks.reduce((n, b) => n + b.orders.length, 0)
+    if (allMounted || total <= FIRST_CARDS) return visibleBlocks.map(b => ({ ...b, shown: b.orders }))
+    const out: { key: string; orders: OrderWithRelations[]; shown: OrderWithRelations[] }[] = []
+    let left = FIRST_CARDS
+    for (const b of visibleBlocks) {
+      if (left <= 0) break
+      const shown = b.orders.slice(0, left)
+      left -= shown.length
+      out.push({ ...b, shown })
+    }
+    return out
+  }, [visibleBlocks, allMounted])
   const hiddenCount = useMemo(
     () => (limited ? blocks.slice(0, blocks.length - visibleBlocks.length).reduce((s, b) => s + b.orders.length, 0) : 0),
     [blocks, limited, visibleBlocks.length]
@@ -2195,7 +2226,7 @@ const DroppableColumn = memo(function DroppableColumn({
                   ) : stackable ? (
                     // Ochilgan dasta: birinchi kitob joyida, qolganlari ostidan silliq ochiladi (motion, balandlik + shaffoflik)
                     renderCard(first, true)
-                  ) : block.orders.map((o) => renderCard(o, true))}
+                  ) : block.shown.map((o) => renderCard(o, true))}
                   {stackable && (
                     <AnimatePresence initial={false}>
                       {!stacked && (
@@ -2333,6 +2364,13 @@ function reorderOrdersList(
  * Serverdan kelgan yangi ro'yxatda o'zgarmagan buyurtmalar uchun ESKI obyektni qaytaradi.
  * Shunda `memo` kartalar o'zgarmagan bo'lsa qayta chizilmaydi (oldin har yangilashda butun taxta chizilardi).
  */
+/**
+ * Fondan kelgan yangilanish (qayta yuklash, boshqa xodimning o'zgarishi): taxta bölib-bölib çiziladi (transition) —
+ * telefonda bitta yangilanish 200–350 ms, ba'zan 1 s brauzerni band qilardi va bosiş kutib qolardi (19.12 diagnostika).
+ * Xodimning öz harakati (sudraş, tugma) — avvalgidek darhol.
+ */
+const bg = (fn: () => void) => startTransition(fn)
+
 function shareUnchanged(prev: OrderWithRelations[], next: OrderWithRelations[]): OrderWithRelations[] {
   if (prev.length === 0) return next
   const byId = new Map(prev.map((o) => [o.id, o]))
@@ -3005,7 +3043,7 @@ function OrdersPageContent() {
       // oldin shu sabab har yangilashda HAMMA karta "yangi" deb paydo bo'lish animatsiyasini olardi.
       if (!initialLoadDoneRef.current) {
         initialLoadDoneRef.current = true
-        setOrders(shareUnchanged(ordersRef.current, ordersData))
+        bg(() => setOrders(shareUnchanged(ordersRef.current, ordersData)))
         return
       }
 
@@ -3039,7 +3077,7 @@ function OrdersPageContent() {
         })
 
         // O'zgarmagan buyurtmalar eski obyekt bo'lib qoladi — ularning kartalari qayta chizilmaydi
-        setOrders([...shareUnchanged(prev, ordersData), ...preservedForExit])
+        bg(() => setOrders([...shareUnchanged(prev, ordersData), ...preservedForExit]))
       }
     } catch (error) {
       console.error('Error fetching orders:', error)
@@ -3156,7 +3194,7 @@ function OrdersPageContent() {
       const freshById = new Map(fresh.map((o) => [o.id, o]))
       // Taxtadan chiqqanlar (arxiv/bekor) — so'rov ularni qaytarmaydi
       const gone = new Set(ids.filter((id) => !freshById.has(id)))
-      setOrders((prev) => {
+      bg(() => setOrders((prev) => {
         let changed = false
         const prevIds = new Set(prev.map((o) => o.id))
         const updated = prev.flatMap((o) => {
@@ -3169,7 +3207,7 @@ function OrdersPageContent() {
         const added = fresh.filter((f) => !prevIds.has(f.id))
         if (added.length) changed = true
         return changed ? [...added, ...updated] : prev
-      })
+      }))
     } catch (err) {
       console.error('refreshChangedOrders:', err)
       fetchOrders(false)
@@ -3294,7 +3332,7 @@ function OrdersPageContent() {
                 })
               : []
 
-            const applyUpdate = () => setOrders(prev => {
+            const applyUpdate = () => bg(() => setOrders(prev => {
               const exists = prev.some(o => o.id === orderId)
               if (!exists) {
                 pendingEntrancesRef.current.add(orderId)
@@ -3313,7 +3351,7 @@ function OrdersPageContent() {
                 }
                 return o
               })
-            })
+            }))
 
             if (goneParts.length > 0) {
               activeAnimationsCountRef.current++
@@ -3339,10 +3377,10 @@ function OrdersPageContent() {
 
           if (eventType === 'INSERT' && newRec?.id) {
             pendingEntrancesRef.current.add(newRec.id)
-            setOrders(prev => {
+            bg(() => setOrders(prev => {
               if (prev.some(o => o.id === newRec.id)) return prev
               return [newRec as OrderWithRelations, ...prev]
-            })
+            }))
             scheduleOrderRefresh(newRec.id)
             return
           }

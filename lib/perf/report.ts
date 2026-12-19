@@ -39,6 +39,8 @@ export function startPerfReport(): () => void {
       // Brauzer bahosi: serverga borib-keliş vaqti (ms) va tezlik (Mbit/s) — sekinlik internetdanmi, bilish uçun
       rtt: n.connection?.rtt ?? null, downlink: n.connection?.downlink ?? null,
       screen: `${window.screen.width}x${window.screen.height}`, ua: navigator.userAgent,
+      // Sayt versiyasi: tuzatiş xodimning brauzeriga yetib kelganmi — shundan bilinadi
+      ver: process.env.NEXT_PUBLIC_BUILD || null,
     }
   }
   const flush = (beacon = false) => {
