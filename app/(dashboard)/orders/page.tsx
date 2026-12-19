@@ -1,5 +1,6 @@
 'use client'
 
+import { pinPrinting } from '@/lib/orders/printPin'
 import { usePersistentState } from '@/lib/hooks/usePersistentState'
 import { alertDialog, confirmDialog } from '@/components/ui/app-dialog'
 import { BoardMenu, type BoardMenuItem } from '@/components/mes/BoardMenu'
@@ -4134,7 +4135,9 @@ function OrdersPageContent() {
         const list = filteredOrders.filter((o) => {
           const placed = placementOf({ stage: o.stage, board_column: boardColumnOf(o) }, customIds)
           return c.custom ? placed === c.key : !placed && (c.match(o) || isPrintShadow(c, o))
-        }).sort(boardSort === 'deadline' ? byDeadline : byOrderNumber)
+        }).sort(c.stage === 'print' && c.track
+          ? pinPrinting<OrderWithRelations>(c.track, boardSort === 'deadline' ? byDeadline : byOrderNumber)
+          : boardSort === 'deadline' ? byDeadline : byOrderNumber)
         next[c.key] = sameItems(prev[c.key], list) ? prev[c.key] : list
       }
     }
