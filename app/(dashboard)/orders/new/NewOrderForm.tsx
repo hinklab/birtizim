@@ -37,11 +37,12 @@ import { PdfViewer } from '@/components/media/PdfViewer'
 import { isPdfFile } from '@/components/media/usePdfViewer'
 import { loadPdfJs } from '@/lib/pdf/loadPdfJs'
 import { openLocalPdf } from '@/lib/pdf/openLocalPdf'
+import { closePdf } from '@/lib/pdf/closePdf'
 import { POSTPRESS_LABELS, POSTPRESS_OPS, type PostpressOp } from '@/lib/orders/workflow'
 import {
   BINDINGS, BOOK_TYPES, COVER_PAPERS, COVER_SOURCES, COVER_TYPES, EMPTY_BOOK_SPEC, FORMATS, LAMINATIONS, PAPERS, isHardCover, isNoCover,
   PRINTERS, READING_SIDES, SIGNATURES, STAPLE_SIDES, STITCHINGS,
-  normalizeSpec, parseSpec, postpressFromSpec, specChips, spineFromSpec, bookPages, isBooklet, printPagesFromPdf, usesTermokley, validateSpec,
+  normalizeSpec, optionLabel, parseSpec, postpressFromSpec, specChips, spineFromSpec, bookPages, isBooklet, printPagesFromPdf, usesTermokley, validateSpec,
   type BookSpec, type SpecErrors,
 } from '@/lib/orders/bookSpec'
 
@@ -68,6 +69,33 @@ type ArchiveFile = {
   /** O'sha buyurtmaning muqova fayllari (dizaynersiz bosmaga o'tsa aynan shular nusxalanadi) va muqova rasmi */
   coverFiles?: string[]
   coverPreviewId?: string | null
+  /** Shu kitob oldin qanday bosilgan (qayta pechatda menejer ko'rib to'ldiradi) */
+  prev?: ArchivePrev | null
+}
+type ArchivePrev = {
+  pages: number | null
+  format: string | null
+  paper: string | null
+  coverType: string | null
+  coverPaper: string | null
+  lamination: string | null
+  unitPrice: number | null
+  copies: number | null
+}
+
+/** Oldingi buyurtmadagi kitob: laminatsiya, bet, format, 1 dona narxi, muqova va ichki qog'oz */
+function archivePrevItems(p: ArchivePrev | null | undefined): { label: string; value: string }[] {
+  if (!p) return []
+  const out: { label: string; value: string }[] = []
+  const noCover = p.coverType === 'none'
+  if (!noCover && p.lamination) out.push({ label: 'Laminatsiya', value: optionLabel('lamination', p.lamination) })
+  if (p.pages) out.push({ label: 'Bet', value: String(p.pages) })
+  if (p.format) out.push({ label: 'Format', value: optionLabel('format', p.format) })
+  if (p.unitPrice) out.push({ label: '1 dona', value: `${fmtSum(p.unitPrice)} söm${p.copies ? ` (${p.copies} nusxa)` : ''}` })
+  if (noCover) out.push({ label: 'Muqova', value: 'Muqovasiz' })
+  else if (p.coverPaper) out.push({ label: 'Muqova qoğozi', value: optionLabel('coverPaper', p.coverPaper) })
+  if (p.paper) out.push({ label: 'Içki qoğoz', value: optionLabel('paper', p.paper) })
+  return out
 }
 
 type BookErrors =SpecErrors & Partial<Record<'copies' | 'pdf' | 'cover', string>>
@@ -1493,7 +1521,7 @@ async function countPagesAtUrl(url: string): Promise<number | null> {
     const task = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, isEvalSupported: false })
     const doc = await task.promise
     const n = Number(doc.numPages)
-    await doc.destroy()
+    await closePdf(doc)
     return Number.isFinite(n) && n > 0 ? n : null
   } catch {
     return null
@@ -1505,7 +1533,7 @@ async function countPagesWithPdfJs(file: File): Promise<number | null> {
     // Faqat kerakli bo'laklar o'qiladi — 280 MB lik PDF to'liq xotiraga tushmaydi (oldin monoblok qotardi)
     const doc = await openLocalPdf(file)
     const n = Number(doc.numPages)
-    await doc.destroy()
+    await closePdf(doc)
     return Number.isFinite(n) && n > 0 ? n : null
   } catch {
     return null
@@ -1620,6 +1648,11 @@ function ArchiveDialog({
                         {f.coverReady ? ' · muqova bor' : ' · muqovasiz'}
                       </span>
                       {f.coverFiles?.length ? <span className="block text-xs text-slate-600 truncate" title={f.coverFiles.join(', ')}>Muqova: {f.coverFiles[0]}{f.coverFiles.length > 1 ? ` (+${f.coverFiles.length - 1})` : ''}</span> : null}
+                      {archivePrevItems(f.prev).length > 0 && (
+                        <span className="block text-xs text-slate-700">
+                          {archivePrevItems(f.prev).map((x) => `${x.label}: ${x.value}`).join(' · ')}
+                        </span>
+                      )}
                     </span>
                     <span className="text-xs text-slate-500 shrink-0">{(f.sizeBytes / 1024 / 1024).toFixed(1)} MB</span>
                   </button>
@@ -2994,6 +3027,20 @@ function BookOrderForm() {
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
+                            {/* Qayta pechat: shu kitob oldin qanday bosilgani — menejer ko'rib, quyidagilarni shunga qarab to'ldiradi */}
+                            {archivePrevItems(b.archiveFile.prev).length > 0 && (
+                              <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                                <p className="text-xs font-semibold text-slate-500">Oldin qanday bosilgan — {b.archiveFile.orderNumber}</p>
+                                <dl className="mt-1 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">
+                                  {archivePrevItems(b.archiveFile.prev).map((x) => (
+                                    <div key={x.label} className="min-w-0">
+                                      <dt className="text-xs text-slate-500">{x.label}</dt>
+                                      <dd className="text-sm font-medium text-slate-900 truncate" title={x.value}>{x.value}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              </div>
+                            )}
                             </>
                           ) : (
                             <button
