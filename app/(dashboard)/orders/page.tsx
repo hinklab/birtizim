@@ -4645,9 +4645,9 @@ function OrdersPageContent() {
                   className="relative pointer-events-none select-none cursor-grabbing rotate-1"
                 >
                   {/* Dasta qatlamlari — orqada, biroz siljigan */}
-                  {parts > 2 && <div aria-hidden="true" className="absolute inset-0 translate-x-2.5 translate-y-2.5 rounded-xl border border-slate-200 bg-white/80 shadow-sm" />}
-                  {parts > 1 && <div aria-hidden="true" className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-xl border border-slate-200 bg-white shadow-sm" />}
-                  <div className="relative px-2.5 py-2.5 rounded-xl border border-blue-300 bg-white shadow-2xl ring-2 ring-blue-500/30">
+                  {parts > 2 && <div aria-hidden="true" className="drag-solid absolute inset-0 translate-x-2.5 translate-y-2.5 rounded-xl border border-slate-200 bg-white/80 shadow-sm" />}
+                  {parts > 1 && <div aria-hidden="true" className="drag-solid absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-xl border border-slate-200 bg-white shadow-sm" />}
+                  <div className="drag-solid relative px-2.5 py-2.5 rounded-xl border border-blue-300 bg-white shadow-2xl ring-2 ring-blue-500/30">
                     <UrgencyMark urgency={order.stage === 'ready' ? null : dragUrgency === 'urgent' || dragUrgency === 'warning' ? dragUrgency : null} />
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-500 tabular-nums">{formatOrderLabel(order).label}</span>

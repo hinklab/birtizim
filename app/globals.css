@@ -217,6 +217,15 @@ html[data-input="pointer"] :focus-visible:not(input):not(textarea):not(select):n
   transition: box-shadow 0.25s ease, background 0.25s ease;
 }
 /* Yuqoridagi yumshoq yorug'lik aksi — shisha hissi (faqat Kanban kartasida: panellarda ichki joylashuvga tegmaydi) */
+/* Sudralayotgan karta (DragOverlay) — oyna effektisiz, oddiy oq. Har kadrda siljiydigan elementdagi
+   backdrop-filter: blur(30px) orqasidagi butun taxtani qayta xiralashtirardi — sudrash sekin (past FPS) edi */
+.app-glass .drag-solid,
+.drag-solid {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html:not(.dark) .drag-solid { background: #fff !important; }
+
 .liquid-glass::after {
   content: '';
   position: absolute;
