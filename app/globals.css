@@ -33,8 +33,9 @@
   * {
     @apply border-border;
   }
+  /* Masshtab: 110% → 99% (egasi, 21.12: "100% ni 90% qil") — rem'dagi hamma narsa (matn, tugma, bo'şliq) 90% */
   html {
-    font-size: 110%;
+    font-size: 99%;
     scrollbar-gutter: stable;
     overflow-y: scroll;
   }

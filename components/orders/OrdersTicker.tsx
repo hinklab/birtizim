@@ -112,7 +112,8 @@ function countdownItems(orders: TickerOrder[]): Item[] {
     const num = o.order_number || undefined
     out.push({
       key: `cd-${o.id}`, tone: 'amber', icon: AlarmClock, count: null,
-      text: [num, shorten(title, 20)].filter(Boolean).join(' '), countdownTo: at, dueLabel: hhmm || undefined,
+      // Nom 20 harfda «…» bilan kesilmaydi (egasi, 21.12): joy yetarli bo'lsa to'liq, sig'masa oxiri ohista so'nadi
+      text: [num, shorten(title, 120)].filter(Boolean).join(' '), countdownTo: at, dueLabel: hhmm || undefined,
       orderId: o.id, orderNumber: num,
     })
   }
