@@ -575,6 +575,25 @@ function CircleChevronsRight({ className, strokeWidth = 1.5 }: { className?: str
   )
 }
 
+/**
+ * Muddat belgisi (egasi, 2026-12-21; BookFactory saytidagi kabi) — kartaning orqa fonida, o'ng pastki burchakda,
+ * katta, 15° qiyshaygan va chetidan biroz kesilgan. Matnni o'qishga xalaqit bermasligi uchun juda xira.
+ * Qizil (shoshilinch / kechikkan) — dumaloq soat; sariq (yaqinlashyapti) — o'ngga ikki strelka. Bemalol va
+ * tayyor buyurtmada hech narsa yo'q. Oldingi chap chiziq olib tashlandi: kartani o'ngga surardi.
+ */
+function UrgencyMark({ urgency }: { urgency: 'urgent' | 'warning' | null }) {
+  if (!urgency) return null
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+      {urgency === 'urgent' ? (
+        <Clock className="absolute -right-5 -bottom-5 w-24 h-24 rotate-[15deg] text-red-500 opacity-[0.13]" strokeWidth={1.75} />
+      ) : (
+        <CircleChevronsRight className="absolute -right-5 -bottom-5 w-24 h-24 rotate-[15deg] text-amber-500 opacity-[0.16]" strokeWidth={1.75} />
+      )}
+    </span>
+  )
+}
+
 interface OrderWithRelations extends Order {
   client?: Client
   track_status?: Record<string, 'done' | 'in_progress' | 'issue' | 'pending'>
@@ -1149,7 +1168,7 @@ const CardView = memo(function CardView({
           : (order.stage === 'design' || order.stage === 'design_ready') && bookSpecs.length > 0
           ? 'Bosing — dizayn kartasi · Öng tugma — amallar'
           : bookSpecs.length > 0 ? 'Bosing — texnik karta · Öng tugma — amallar' : 'Öng tugma — amallar'}
-        className={`relative ${menuOpen ? 'z-50' : ''} ${shadow ? 'print-shadow-body' : ''} pl-3.5 pr-2.5 py-2.5 rounded-xl border liquid-glass ${dragDisabled || dragOff ? 'cursor-pointer' : 'cursor-pointer active:cursor-grabbing'} select-none transition-[box-shadow,border-color] duration-150 ${
+        className={`relative ${menuOpen ? 'z-50' : ''} ${shadow ? 'print-shadow-body' : ''} px-2.5 py-2.5 rounded-xl border liquid-glass ${dragDisabled || dragOff ? 'cursor-pointer' : 'cursor-pointer active:cursor-grabbing'} select-none transition-[box-shadow,border-color] duration-150 ${
           isHighlighted
             ? 'ring-2 ring-blue-500 ring-offset-1 border-blue-300 shadow-lg'
             : isDragging || ghost
@@ -1157,18 +1176,8 @@ const CardView = memo(function CardView({
             : 'border-white/70 hover:border-white'
         }`}
       >
-        {/* Muddat chizig'i — kartaning chap cheti: holatni bir qarashda ko'rsatadi
-            (qizil — kechikkan/shoshilinch, sariq — yaqin, yashil — tayyor, kulrang — bemalol) */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute left-1 top-2 bottom-2 w-1 rounded-full',
-            currentStage === 'ready' ? 'bg-emerald-500'
-              : urgency === 'urgent' ? 'bg-red-500'
-              : urgency === 'warning' ? 'bg-amber-400'
-              : 'bg-slate-200'
-          )}
-        />
+        {/* Muddat belgisi — orqa fonda (qizil soat / sariq strelkalar); bemalol va tayyorda yo'q */}
+        <UrgencyMark urgency={currentStage === 'ready' ? null : urgency === 'urgent' || urgency === 'warning' ? urgency : null} />
 
         <div className={`relative ${menuOpen ? 'z-50' : 'z-10'}`}>
           {/* Muqova boshqa joyda bosiladi (muqova sifatida rasm yuklangan) — hamma bosqichda ko'rinadi */}
@@ -4637,12 +4646,8 @@ function OrdersPageContent() {
                   {/* Dasta qatlamlari — orqada, biroz siljigan */}
                   {parts > 2 && <div aria-hidden="true" className="absolute inset-0 translate-x-2.5 translate-y-2.5 rounded-xl border border-slate-200 bg-white/80 shadow-sm" />}
                   {parts > 1 && <div aria-hidden="true" className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-xl border border-slate-200 bg-white shadow-sm" />}
-                  <div className="relative pl-3.5 pr-2.5 py-2.5 rounded-xl border border-blue-300 bg-white shadow-2xl ring-2 ring-blue-500/30">
-                    <span
-                      aria-hidden="true"
-                      className={cn('absolute left-1 top-2 bottom-2 w-1 rounded-full',
-                        order.stage === 'ready' ? 'bg-emerald-500' : dragUrgency === 'urgent' ? 'bg-red-500' : dragUrgency === 'warning' ? 'bg-amber-400' : 'bg-slate-200')}
-                    />
+                  <div className="relative px-2.5 py-2.5 rounded-xl border border-blue-300 bg-white shadow-2xl ring-2 ring-blue-500/30">
+                    <UrgencyMark urgency={order.stage === 'ready' ? null : dragUrgency === 'urgent' || dragUrgency === 'warning' ? dragUrgency : null} />
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-500 tabular-nums">{formatOrderLabel(order).label}</span>
                       {parts > 1 && (
