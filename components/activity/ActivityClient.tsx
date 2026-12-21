@@ -54,6 +54,7 @@ const ACTIONS: Record<string, { label: string; dot: string }> = {
   file_upload: { label: 'Fayl yuklandi', dot: 'bg-indigo-400' },
   file_replace: { label: 'Fayl almaştirildi', dot: 'bg-indigo-400' },
   file_copy: { label: 'Fayl nusxalandi', dot: 'bg-indigo-400' },
+  file_move: { label: 'Fayl köçirildi (eski buyurtmadan)', dot: 'bg-indigo-400' },
   file_delete: { label: 'Fayl öçirildi', dot: 'bg-slate-400' },
   file_upload_failed: { label: 'Fayl yuklanmadi', dot: 'bg-rose-500' },
   finance_create: { label: 'Kassa: yangi yozuv', dot: 'bg-emerald-500' },

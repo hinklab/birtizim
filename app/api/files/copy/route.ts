@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { randomUUID } from 'node:crypto'
 import { UUID_RE, getFileActor, orderExists, serviceClient } from '@/lib/storage/access'
 import { logActivity } from '@/lib/activity/log'
+
+const FINISHED_STAGES = ['ready', 'delivered', 'cancelled']
 import { buildOrderFileKey, copyObject } from '@/lib/storage/r2'
 
 export const dynamic = 'force-dynamic'
@@ -12,7 +14,13 @@ export const dynamic = 'force-dynamic'
  * Mijoz arxividagi faylni yangi buyurtmaga R2 ichida nusxalaydi (qayta yuklamasdan).
  * Alohida nusxa — eski buyurtma yoki uning fayli o'chirilsa ham yangisi saqlanib qoladi.
  * Faqat shu mijozning o'z fayllari nusxalanadi.
- * → { fileId }
+ *
+ * move (2026-12-21, egasi) — dizaynersiz to'g'ridan-to'g'ri bosma: fayl NUSXALANMAYDI, eski buyurtmadan yangisiga
+ * KO'CHADI (bazadagi yozuv yangi buyurtmaga o'tadi, R2 dagi fayl o'sha-o'sha — ikkinchi nusxa paydo bo'lmaydi).
+ * Har kitob fayli bitta bo'lib, eng so'nggi buyurtmada turadi; arxivdan tanlashda bitta kitob ikki marta chiqmaydi.
+ * Faqat eski buyurtma tugagan bo'lsa (Tayyor / topshirilgan / bekor) — ishlayotgan buyurtmadan fayl olinmaydi
+ * (unda nusxalanadi). Dizaynerga ketadigan buyurtmada nusxalash avvalgidek.
+ * → { fileId, moved? }
  */
 export async function POST(req: NextRequest) {
   const actor = await getFileActor()
@@ -47,6 +55,35 @@ export async function POST(req: NextRequest) {
   if (orderItemId) {
     const { data: item } = await db.from('order_items').select('id').eq('id', orderItemId).eq('order_id', orderId).maybeSingle()
     if (!item) return NextResponse.json({ error: 'Kitob bu buyurtmaga tegişli emas' }, { status: 400 })
+  }
+
+  // Ko'chirish (dizaynersiz bosma): yozuvlar yangi buyurtmaga o'tadi, R2 ga tegilmaydi
+  if (body?.move === true) {
+    const { data: srcOrder } = await db.from('orders').select('stage').eq('id', src.order_id).maybeSingle()
+    if (srcOrder && FINISHED_STAGES.includes(String(srcOrder.stage || ''))) {
+      const { data: rows } = await db.from('order_files')
+        .select('id, kind, file_name')
+        .eq('order_id', src.order_id).eq('status', 'uploaded').is('deleted_at', null)
+        .in('kind', ['pdf', 'preview', 'cover', 'approval', 'design'])
+      const list = (rows || []) as { id: string; kind: string; file_name: string }[]
+      const baseOf = (n: string) => n.replace(/\.[^.]+$/, '')
+      // Ichki PDF (tanlangani) va muqova fayllari (withCover: cover/approval hammasi, design'dan faqat .cdr)
+      const main = list.filter((f) => f.id === src.id || (body?.withCover === true && (f.kind === 'cover' || f.kind === 'approval' || (f.kind === 'design' && /\.cdr$/i.test(f.file_name)))))
+      // Ularning kichik rasmlari: "<nom>-page1.jpg", "<nom>-preview.jpg", "<nom>-preview-hd.jpg"
+      const previewNames = new Set(main.flatMap((f) => {
+        const b = baseOf(f.file_name)
+        return f.kind === 'pdf' ? [`${b}-page1.jpg`] : [`${b}-preview.jpg`, `${b}-preview-hd.jpg`]
+      }))
+      const previews = list.filter((f) => f.kind === 'preview' && previewNames.has(f.file_name))
+      const ids = [...main, ...previews].map((f) => f.id)
+      const { error: mvErr } = await db.from('order_files')
+        .update({ order_id: orderId, order_item_id: orderItemId })
+        .in('id', ids)
+      if (mvErr) return NextResponse.json({ error: `Fayl köçmadi: ${mvErr.message}` }, { status: 502 })
+      const covers = main.filter((f) => f.id !== src.id).length
+      await logActivity({ actor, action: 'file_move', orderId, details: { file: src.file_name, kind: src.kind, fromOrderId: src.order_id, covers, files: ids.length } })
+      return NextResponse.json({ fileId: src.id, covers, moved: true })
+    }
   }
 
   type Src = { kind: string; r2_key: string; file_name: string; content_type: string | null; size_bytes: number | null }

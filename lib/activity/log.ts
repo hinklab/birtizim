@@ -12,7 +12,7 @@ export type ActivityAction =
   | 'track_start' | 'track_done' | 'track_reopen' | 'issue' | 'issue_clear'
   | 'defect'
   | 'edit_seen'
-  | 'file_upload' | 'file_replace' | 'file_copy' | 'file_delete' | 'file_upload_failed'
+  | 'file_upload' | 'file_replace' | 'file_copy' | 'file_move' | 'file_delete' | 'file_upload_failed'
   | 'finance_create' | 'finance_edit' | 'finance_delete' | 'finance_lock' | 'finance_unlock' | 'cash_close'
   | 'debt_create' | 'debt_pay' | 'debt_delete'
 

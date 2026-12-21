@@ -9,7 +9,7 @@ const KINDS: Record<string, string[]> = {
   track: ['track_start', 'track_done', 'track_reopen', 'issue', 'issue_clear'],
   stage: ['stage_move', 'design_ready', 'cancel', 'archive'],
   order: ['order_create', 'order_edit', 'spec_edit', 'order_delete'],
-  file: ['file_upload', 'file_replace', 'file_copy', 'file_delete', 'file_upload_failed'],
+  file: ['file_upload', 'file_replace', 'file_copy', 'file_move', 'file_delete', 'file_upload_failed'],
   defect: ['defect'],
   finance: ['finance_create', 'finance_edit', 'finance_delete', 'debt_create', 'debt_pay', 'debt_delete', 'finance_lock', 'finance_unlock', 'cash_close'],
 }

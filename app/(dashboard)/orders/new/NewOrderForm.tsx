@@ -2428,7 +2428,8 @@ function BookOrderForm() {
           const r = await fetch('/api/files/copy', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sourceFileId: af.id, orderId: o.orderId, orderItemId: o.itemId, withCover: goesDirectToPrint(b) && !isNoCover(b.spec) }),
+            // Dizaynersiz bosma — fayl eski buyurtmadan KO'CHADI (ikkinchi nusxa yo'q); dizaynerga ketsa — nusxa
+            body: JSON.stringify({ sourceFileId: af.id, orderId: o.orderId, orderItemId: o.itemId, withCover: goesDirectToPrint(b) && !isNoCover(b.spec), move: goesDirectToPrint(b) }),
           })
           const j = await r.json().catch(() => ({}))
           if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
