@@ -53,9 +53,17 @@ export function kpiPoints(r: KpiRate, qty: number | null | undefined, pages: num
  * Ball = kpi_points × koeffitsient × ulush. Boşqa işlar va formatlar — ×1.
  */
 export const HARD_COVER_FACTOR: { tracks: Record<string, number>; formats: string[] } = { tracks: { pechat: 1.5 }, formats: ['B5', 'A4'] }
-export function specFactor(track: string, spec: { coverType?: string | null; format?: string | null } | null | undefined): number {
-  if (!spec || !isHardCover(spec as Parameters<typeof isHardCover>[0]) || !HARD_COVER_FACTOR.formats.includes(String(spec.format || ''))) return 1
-  return HARD_COVER_FACTOR.tracks[track] ?? 1
+/**
+ * Epson 5390 koeffitsienti (egasi, 2026-12-21): 53/90 da bosish Riso'dan oğirroq — Bosma PDF balli ×1,5 (2 ball → 3).
+ * 21.12.2026 (dushanba, yangi hafta) dan boshlab; qattiq muqova koeffitsienti bilan kopaytiriladi.
+ */
+export const PRINTER_FACTOR: Record<string, Record<string, number>> = { epson_5390: { pechat: 1.5 } }
+export function specFactor(track: string, spec: { coverType?: string | null; format?: string | null; printer?: string | null } | null | undefined): number {
+  if (!spec) return 1
+  const printer = PRINTER_FACTOR[String(spec.printer || '')]?.[track] ?? 1
+  const hard = isHardCover(spec as Parameters<typeof isHardCover>[0]) && HARD_COVER_FACTOR.formats.includes(String(spec.format || ''))
+    ? HARD_COVER_FACTOR.tracks[track] ?? 1 : 1
+  return printer * hard
 }
 
 /** Bitta ish uchun ball (stavka yo'q bo'lsa — null) */

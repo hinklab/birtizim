@@ -11,7 +11,8 @@ import { logActivity } from '@/lib/activity/log'
 import { notifyNewWork } from '@/lib/notify/notify'
 import { awardReadyBonus } from '@/lib/kpi/award'
 import { notifyClient } from '@/lib/clientBot/notify'
-import { BONUS_TRACK } from '@/lib/kpi/award'
+import { BONUS_TRACK, DELIVERY_TRACK, awardDelivery, voidDelivery } from '@/lib/kpi/award'
+import { allowedWorkers } from '@/lib/kpi/workers'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,6 +64,10 @@ async function handlePOST(req: NextRequest) {
       : null
     // Arxivdan (yetkazilgan yoki bekor qilingan) buyurtmani taxtaga qaytariş — admin va menejer
     const restore = body?.restore === true
+    // Arxivga yuboriş: kim yetkazib berdi — { workers: [id...] } yoki { self: true } (mijoz özi olib ketdi, ball yöq)
+    const delivery = body?.delivery && typeof body.delivery === 'object'
+      ? { workers: (strList(body.delivery.workers) || []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)), self: body.delivery.self === true }
+      : null
 
     // Admin ustun köçirişi (toColumn / adminUndo) toStage'siz keladi — bosqiç ustundan aniqlanadi
     const isAdminColumnMove = typeof body?.toColumn === 'string' || Boolean(body?.adminUndo && typeof body.adminUndo === 'object')
@@ -130,6 +135,22 @@ async function handlePOST(req: NextRequest) {
         }
       }
     }
+    // Yetkazib bergan xodimlar — shu işga biriktirilganlardan (Sozlamalar → KPI), bölmasa faol seh xodimlaridan
+    let deliveryWorkers: string[] = []
+    if (toStage === 'delivered' && !undo && !restore && delivery) {
+      if (delivery.self && !['admin', 'manager'].includes(role)) {
+        return NextResponse.json({ success: false, error: '«Mijoz özi olib ketdi» ni faqat admin va menejer tanlaydi' }, { status: 403 })
+      }
+      if (!delivery.self && delivery.workers.length) {
+        const db = serviceClient()
+        const only = await allowedWorkers(db, DELIVERY_TRACK)
+        let q = db.from('employees').select('id').eq('is_active', true).in('id', delivery.workers)
+        if (!only) q = q.in('role', ['printer', 'worker'])
+        const { data: emps } = await q
+        deliveryWorkers = ((emps || []) as { id: string }[]).map((e) => e.id).filter((id) => !only || only.includes(id))
+        if (!deliveryWorkers.length) return NextResponse.json({ success: false, error: 'Yetkazib bergan xodim topilmadi. Sahifani yangilang.' }, { status: 400 })
+      }
+    }
     // Foydalanuvchi shu yerda aniqlangan — advanceOrder uni qayta so'ramaydi
     const result = await advanceOrder(supabase, orderId, toStage as OrderStage, {
       actor: { user: user ?? null, role: role || null },
@@ -150,12 +171,19 @@ async function handlePOST(req: NextRequest) {
           updated_at: new Date().toISOString(),
         }).eq('id', orderId)
       }
+      // Arxivdan qaytarildi — yetkazib beriş ballari bekor
+      if (undo.fromStage === 'delivered') await voidDelivery(orderId)
       // Tayyor'dan qaytarildi — şu köçirişda berilgan +1 bonus bekor
       if (undo.fromStage === 'ready' && undoMovedAt) {
         await db.from('work_logs').update({ voided_at: new Date().toISOString() })
           .eq('order_id', orderId).eq('track', BONUS_TRACK).is('voided_at', null).gte('created_at', undoMovedAt)
       }
     }
+
+    // Arxivdan taxtaga qaytarildi — yetkazib beriş ballari bekor (qayta arxivlanganda yangidan beriladi)
+    if (result.success && restore && toStage === 'ready') await voidDelivery(orderId)
+    // Arxivga ötdi — yetkazib bergan xodim(lar)ga ball (javobdan oldin: "Qaytariş" darhol bosilsa ham ball topiladi)
+    if (result.success && deliveryWorkers.length) await awardDelivery(orderId, deliveryWorkers, actor.employeeId)
 
     // Admin karta dizayn ustunlariga (PDF buyurtma / Dizayn TB / Dizayn TY) qaytarsa — bosma va bosmadan keyingi
     // "Bajarildi" belgilari tozalanadi (kitob qayta bosiladi, işlar yana belgilanadi).
@@ -180,7 +208,8 @@ async function handlePOST(req: NextRequest) {
           orderId,
           fromStage: prevStage ?? null,
           toStage,
-          ...(undo ? { details: { note: 'Xato köçiriş qaytarildi' } } : restore ? { details: { note: 'Arxivdan taxtaga qaytarildi' } } : {}),
+          ...(undo ? { details: { note: 'Xato köçiriş qaytarildi' } } : restore ? { details: { note: 'Arxivdan taxtaga qaytarildi' } }
+            : toStage === 'delivered' && delivery ? { details: { note: delivery.self ? 'Mijoz özi olib ketdi — ball yozilmadi' : 'Yetkazib beriş', ...(deliveryWorkers.length ? { workerIds: deliveryWorkers } : {}) } } : {}),
         }),
         // Mijozga Telegram xabari (holat o'zgargan bo'lsa)
         notifyClient(orderId),

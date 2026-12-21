@@ -17,6 +17,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, use
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
+import { DeliveryPicker, type DeliveryChoice } from '@/components/orders/DeliveryPicker'
 import { CorelWarningBanner, type CorelWarnTone } from '@/components/orders/CorelWarningBanner'
 import { fadeOutCard, playBoardFlip, snapshotBoard, type BoardSnapshot } from '@/components/orders/boardFlip'
 import { OrdersTicker } from '@/components/orders/OrdersTicker'
@@ -692,18 +693,26 @@ function ConfirmAdvanceModal({ order, nextStage, onConfirm, onClose }: ConfirmAd
 }
 
 interface ConfirmArchiveModalProps {
-  order: OrderWithRelations
-  onConfirm: () => Promise<void> | void
+  /** Bitta buyurtma yoki bitta mijozning bir nechta "Tayyor" buyurtmasi (birga arxivga) */
+  orders: OrderWithRelations[]
+  /** Admin va menejer — "Mijoz özi olib ketdi" (ball yöq) */
+  canSelf: boolean
+  onConfirm: (delivery: DeliveryChoice) => Promise<void> | void
   onClose: () => void
 }
 
-function ConfirmArchiveModal({ order, onConfirm, onClose }: ConfirmArchiveModalProps) {
+function ConfirmArchiveModal({ orders: list, canSelf, onConfirm, onClose }: ConfirmArchiveModalProps) {
+  const order = list[0]
   const [loading, setLoading] = useState(false)
+  // Kim yetkazib berdi (egasi, 2026-12-21) — tanlanmaguncha arxivga yuborilmaydi
+  const [delivery, setDelivery] = useState<DeliveryChoice>({ workers: [], self: false })
+  const chosen = delivery.self || delivery.workers.length > 0
 
   async function handleConfirm() {
+    if (!chosen) return
     setLoading(true)
     try {
-      await onConfirm()
+      await onConfirm(delivery)
     } finally {
       setLoading(false)
     }
@@ -723,9 +732,19 @@ function ConfirmArchiveModal({ order, onConfirm, onClose }: ConfirmArchiveModalP
 
       <div className="p-5 space-y-4">
         <p className="text-sm text-gray-600">
-          Uşbu buyurtma bajarib bölindi. Uni arxivga yuborişni tasdiqlaysizmi?
+          {list.length > 1 ? `${list.length} ta ${itemWord()} bajarib bölindi. Arxivga yuborişni tasdiqlaysizmi?` : 'Uşbu buyurtma bajarib bölindi. Uni arxivga yuborişni tasdiqlaysizmi?'}
         </p>
 
+        {list.length > 1 ? (
+          <div className="p-3.5 bg-gray-50 rounded-xl space-y-1 border border-gray-200/60 text-xs max-h-40 overflow-y-auto">
+            <div className="text-gray-600 pb-1">
+              Mijoz: <span className="font-medium text-gray-800">{formatClientLabel(order.client, order.hashtags?.[0] || '—')}</span>
+            </div>
+            {list.map((o) => (
+              <div key={o.id} className="truncate text-gray-800">{formatOrderLabelText(o)} — {o.order_items?.[0]?.name || o.order_name || 'Nomsiz'}</div>
+            ))}
+          </div>
+        ) : (
         <div className="p-3.5 bg-gray-50 rounded-xl space-y-1.5 border border-gray-200/60 text-xs">
           <div className="font-semibold text-gray-900 text-sm">
             {formatOrderLabelText(order)} {order.order_items && order.order_items.length > 1 ? `— ${order.order_items.length} ta ${itemWord()} (${order.quantity || 1} ta ${copyWord()})` : (order.order_name ? `— ${order.order_name}` : '')}
@@ -749,6 +768,9 @@ function ConfirmArchiveModal({ order, onConfirm, onClose }: ConfirmArchiveModalP
             </div>
           )}
         </div>
+        )}
+
+        <DeliveryPicker value={delivery} onChange={setDelivery} canSelf={canSelf} />
       </div>
 
       <div className="p-5 border-t border-gray-100 flex gap-3">
@@ -761,11 +783,11 @@ function ConfirmArchiveModal({ order, onConfirm, onClose }: ConfirmArchiveModalP
         </button>
         <button
           onClick={handleConfirm}
-          disabled={loading}
+          disabled={loading || !chosen}
           className="flex-1 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
-          Arxivga yuboriş
+          Arxivga yuboriş{list.length > 1 ? ` (${list.length})` : ''}
         </button>
       </div>
     </Modal>
@@ -2695,7 +2717,7 @@ function OrdersPageContent() {
   useEffect(() => () => { if (corelWarnTimer.current) clearTimeout(corelWarnTimer.current) }, [])
   const [draggedWidth, setDraggedWidth] = useState<number | null>(null)
   const [pendingAdvance, setPendingAdvance] = useState<OrderWithRelations | null>(null)
-  const [archiveModalOrder, setArchiveModalOrder] = useState<OrderWithRelations | null>(null)
+  const [archiveModalOrders, setArchiveModalOrders] = useState<OrderWithRelations[] | null>(null)
   const dashboardUser = useDashboardUser()
   const supabase = createClient()
 
@@ -4010,11 +4032,13 @@ function OrdersPageContent() {
     }
   }
 
-  async function updateOrderStage(orderId: string, newStage: OrderStage, comment?: string) {
+  async function updateOrderStage(orderId: string, newStage: OrderStage, comment?: string, delivery?: DeliveryChoice) {
     const prevOrder = orders.find(o => o.id === orderId)
     if (!prevOrder) return
     const currentStage = prevOrder.stage || 'design'
     if (currentStage === newStage) return
+    // Arxivga (sudrab yoki menyudan) — avval "Kim yetkazib berdi?" oynasi (egasi, 2026-12-21)
+    if (newStage === 'delivered' && currentStage === 'ready' && !delivery) { setArchiveModalOrders([prevOrder]); return }
     if (blockedByCorel(prevOrder, currentStage, newStage)) { showCorelWarning(prevOrder, false, newStage); return }
     const risk = riskyMoveMessage(prevOrder, currentStage, newStage)
     if (risk && !(await confirmDialog({
@@ -4057,7 +4081,7 @@ function OrdersPageContent() {
       const response = await fetch('/api/orders/advance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId, toStage: newStage })
+        body: JSON.stringify({ orderId, toStage: newStage, ...(newStage === 'delivered' && delivery ? { delivery } : {}) })
       })
       const res = await response.json()
 
@@ -4172,17 +4196,8 @@ function OrdersPageContent() {
   async function archiveGroup(list: OrderWithRelations[]) {
     const ready = list.filter(o => o.stage === 'ready')
     if (!ready.length) return
-    const label = formatClientLabel(ready[0].client, ready[0].hashtags?.[0] || '—')
-    const ok = await confirmDialog({
-      title: `${label}: ${ready.length} ta ${itemWord()} arxivga yuborilsinmi?`,
-      message: ready.map(o => `${formatOrderLabelText(o)} — ${o.order_items?.[0]?.name || o.order_name || 'Nomsiz'}`).join('\n'),
-      tone: 'question',
-      confirmLabel: `Arxivga yuboriş (${ready.length})`,
-      cancelLabel: 'Bekor',
-    })
-    if (!ok) return
-    // Ketma-ket: har biri server tekshiruvidan o'tadi; har birida "Qaytariş" bildirishnomasi chiqadi (3 tagacha ko'rinadi)
-    for (const o of ready) await latestHandlersRef.current.updateOrderStage(o.id, 'delivered')
+    // Tasdiq oynasi — "Kim yetkazib berdi?" bilan (egasi, 2026-12-21)
+    setArchiveModalOrders(ready)
   }
   /**
    * Oddiy oqimda kartaning keyingi qadami — taxtada ko'rinib turgan ustunlar tartibi bo'yicha:
@@ -4211,7 +4226,7 @@ function OrdersPageContent() {
       const next = step?.stage ?? nextStageFor(order)
       if (next && next !== 'delivered') void latestHandlersRef.current.updateOrderStage(order.id, next)
     },
-    onArchive: (order: OrderWithRelations) => setArchiveModalOrder(order),
+    onArchive: (order: OrderWithRelations) => setArchiveModalOrders([order]),
     onArchiveGroup: (list: OrderWithRelations[]) => { void latestHandlersRef.current.archiveGroup(list) },
     // Tahrirlash — yaratish formasining o'zida (eski Telegram davri oynasi olib tashlangan)
     onEditOrder: (order: OrderWithRelations) => latestHandlersRef.current.router.push(`/orders/new?edit=${order.id}`),
@@ -4701,15 +4716,17 @@ function OrdersPageContent() {
         <DefectModal order={defectOrder} onClose={() => setDefectOrder(null)} onDone={handleDefectDone} />
       )}
 
-      {archiveModalOrder && (
+      {archiveModalOrders && (
         <ConfirmArchiveModal
-          order={archiveModalOrder}
-          onConfirm={async () => {
-            const ord = archiveModalOrder
-            setArchiveModalOrder(null)
-            await updateOrderStage(ord.id, 'delivered')
+          orders={archiveModalOrders}
+          canSelf={isAdminUser || userRole === 'manager'}
+          onConfirm={async (delivery) => {
+            const list = archiveModalOrders
+            setArchiveModalOrders(null)
+            // Ketma-ket: har biri server tekshiruvidan o'tadi; har birida "Qaytariş" bildirishnomasi chiqadi
+            for (const o of list) await updateOrderStage(o.id, 'delivered', undefined, delivery)
           }}
-          onClose={() => setArchiveModalOrder(null)}
+          onClose={() => setArchiveModalOrders(null)}
         />
       )}
     </div>

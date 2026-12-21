@@ -13,12 +13,18 @@ import { POSTPRESS_LABELS, PRINT_TRACK_LABELS } from '@/lib/orders/workflow'
 // Standart qiymat: KPI jadvalida 'bonus' qatori bo'lmasa. 2026-12-14 dan admin Sozlamalar → KPI'da o'zgartiradi (kpi_rates, track='bonus').
 export const READY_BONUS = 1 // 2026-12-02: 0,2 → 0,3; 2026-12-03: 0,3 → 1 (egasi, 30.11 dan qayta hisoblangan)
 export const BONUS_TRACK = 'bonus'
+/**
+ * Yetkazib berish (egasi, 2026-12-21): "Tayyor" → "Arxivga yuboriş" bosilganda kim chiqarib yuborgani (Yandex, BTS)
+ * yoki mijozga yetkazgani tanlanadi — o'sha xodim(lar)ga ball (Sozlamalar → KPI: "Yetkazib beriş").
+ * Mijoz o'zi olib ketgan bo'lsa — admin/menejer "Mijoz özi olib ketdi" ni tanlaydi, ball yozilmaydi.
+ */
+export const DELIVERY_TRACK = 'yetkazish'
 const INNER_TRACKS = new Set(['pechat', 'rezka1', 'tikish'])
 const COVER_TRACKS = new Set(['muqova', 'laminatsiya', 'begovka'])
 export type DefectPart = 'inner' | 'cover' | 'whole'
 
 export const trackLabel = (t: string) =>
-  t === BONUS_TRACK ? 'Tayyor bonusi' : (PRINT_TRACK_LABELS as Record<string, string>)[t] || (POSTPRESS_LABELS as Record<string, string>)[t] || t
+  t === BONUS_TRACK ? 'Tayyor bonusi' : t === DELIVERY_TRACK ? 'Yetkazib beriş' : (PRINT_TRACK_LABELS as Record<string, string>)[t] || (POSTPRESS_LABELS as Record<string, string>)[t] || t
 const fmt = (n: number) => (Math.round(n * 100) / 100).toLocaleString('ru-RU').replace('.', ',')
 
 type PointsNote = { employee_id: string; points: number; reason: string; orderId: string; orderNumber: string | null; minus?: boolean }
@@ -91,4 +97,39 @@ export async function revokeForDefect(orderId: string, part: DefectPart): Promis
     console.error('revokeForDefect:', e?.message || e)
     return { points: 0, ids: [] }
   }
+}
+
+/**
+ * Buyurtma arxivga o'tdi — yetkazib bergan xodim(lar)ga ball (teng bo'linadi). Ball bazadagi kpi_points() bilan
+ * (trigger: points null bo'lsa hisoblaydi). Bir buyurtmaga bir marta — eski (bekor qilinmagan) yozuv bo'lsa, qo'shilmaydi.
+ */
+export async function awardDelivery(orderId: string, workers: string[], markedBy: string | null) {
+  try {
+    if (!workers.length) return
+    const db = serviceClient()
+    const { count } = await db.from('work_logs').select('id', { count: 'exact', head: true })
+      .eq('order_id', orderId).eq('track', DELIVERY_TRACK).is('voided_at', null)
+    if (count) return
+    const { data: ord } = await db.from('orders').select('order_number').eq('id', orderId).maybeSingle()
+    const orderNumber = (ord as { order_number?: string | null } | null)?.order_number ?? null
+    const share = Math.round((1 / workers.length) * 10000) / 10000
+    const now = new Date().toISOString()
+    const { data: logged, error } = await db.from('work_logs').insert(workers.map((employee_id) => ({
+      order_id: orderId, order_number: orderNumber, stage: 'cutting', track: DELIVERY_TRACK, employee_id,
+      share, confirmed_at: now, marked_by: markedBy,
+    }))).select('employee_id, points')
+    if (error) { console.error('awardDelivery:', error.message); return }
+    await notifyPoints(((logged || []) as { employee_id: string; points: number | null }[]).map((l) => ({
+      employee_id: l.employee_id, points: Number(l.points) || 0, reason: 'Yetkazib beriş', orderId, orderNumber,
+    })))
+  } catch (e: any) {
+    console.error('awardDelivery:', e?.message || e)
+  }
+}
+
+/** Arxivga o'tish qaytarildi (Qaytariş yoki arxivdan taxtaga) — yetkazish ballari bekor */
+export async function voidDelivery(orderId: string) {
+  const { error } = await serviceClient().from('work_logs').update({ voided_at: new Date().toISOString() })
+    .eq('order_id', orderId).eq('track', DELIVERY_TRACK).is('voided_at', null)
+  if (error) console.error('voidDelivery:', error.message)
 }

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 // Begovka — faqat ruchnoy stavka (work_logs.rate_key)
 // Bosma PDF / Muqova; bosmadan keyingi jarayon (ish oqimi tartibida)
-const TRACKS = ['pechat', 'muqova', 'rezka1', 'tikish', 'laminatsiya', 'begovka_ruchnoy', 'termokley', 'prujina', 'rezka', 'qadoqlash'] as const
+const TRACKS = ['pechat', 'muqova', 'rezka1', 'tikish', 'laminatsiya', 'begovka_ruchnoy', 'termokley', 'prujina', 'rezka', 'qadoqlash', 'yetkazish'] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MODES = ['flat', 'per16', 'per100', 'per100thin', 'tiers'] as const
 
