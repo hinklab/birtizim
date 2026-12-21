@@ -577,7 +577,8 @@ function CircleChevronsRight({ className, strokeWidth = 1.5 }: { className?: str
 
 /**
  * Muddat belgisi (egasi, 2026-12-21; BookFactory saytidagi kabi) — kartaning orqa fonida, o'ng pastki burchakda,
- * katta, 15° qiyshaygan va chetidan biroz kesilgan. Matnni o'qishga xalaqit bermasligi uchun juda xira.
+ * katta, 15° qiyshaygan va o'ng chetidan biroz kesilgan. Matnni o'qishga xalaqit bermasligi uchun xira.
+ * Sariq — yellow (amber past shaffoflikda qizilga o'xshab qolardi), shuning uchun u biroz quyuqroq.
  * Qizil (shoshilinch / kechikkan) — dumaloq soat; sariq (yaqinlashyapti) — o'ngga ikki strelka. Bemalol va
  * tayyor buyurtmada hech narsa yo'q. Oldingi chap chiziq olib tashlandi: kartani o'ngga surardi.
  */
@@ -586,9 +587,9 @@ function UrgencyMark({ urgency }: { urgency: 'urgent' | 'warning' | null }) {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
       {urgency === 'urgent' ? (
-        <Clock className="absolute -right-5 -bottom-5 w-24 h-24 rotate-[15deg] text-red-500 opacity-[0.13]" strokeWidth={1.75} />
+        <Clock className="absolute -right-4 bottom-1 w-28 h-28 rotate-[15deg] text-red-500 opacity-[0.14]" strokeWidth={1.75} />
       ) : (
-        <CircleChevronsRight className="absolute -right-5 -bottom-5 w-24 h-24 rotate-[15deg] text-amber-500 opacity-[0.16]" strokeWidth={1.75} />
+        <CircleChevronsRight className="absolute -right-4 bottom-1 w-28 h-28 rotate-[15deg] text-[#f5b400] opacity-[0.38]" strokeWidth={1.75} />
       )}
     </span>
   )
