@@ -587,9 +587,9 @@ function UrgencyMark({ urgency }: { urgency: 'urgent' | 'warning' | null }) {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
       {urgency === 'urgent' ? (
-        <Clock className="absolute -right-4 bottom-1 w-28 h-28 rotate-[15deg] text-red-500 opacity-[0.14]" strokeWidth={1.75} />
+        <Clock className="absolute -right-3 bottom-1.5 w-[100px] h-[100px] rotate-[15deg] text-red-500 opacity-[0.14]" strokeWidth={1.25} />
       ) : (
-        <CircleChevronsRight className="absolute -right-4 bottom-1 w-28 h-28 rotate-[15deg] text-[#f5b400] opacity-[0.38]" strokeWidth={1.75} />
+        <CircleChevronsRight className="absolute -right-3 bottom-1.5 w-[100px] h-[100px] rotate-[15deg] text-[#f5b400] opacity-[0.38]" strokeWidth={1.25} />
       )}
     </span>
   )
