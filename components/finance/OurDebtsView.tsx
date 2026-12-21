@@ -171,7 +171,7 @@ function DebtRow({ d, onPay, onDelete }: { d: Debt; onPay?: () => void; onDelete
                   {left! < 0 ? `muddati ${-left!} kun ötgan` : left === 0 ? 'bugun qaytariş kerak' : `${fmtDay(d.dueDate)} gaça · ${left} kun`}
                 </span>
               )}
-              {d.note && <span className="truncate max-w-[260px]">{d.note}</span>}
+              {d.note && <span className="truncate max-w-[calc(260*var(--px))]">{d.note}</span>}
             </span>
             <span className="mt-1.5 block h-1.5 w-40 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
               <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />

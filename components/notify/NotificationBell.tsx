@@ -88,7 +88,7 @@ export function NotificationBell({ expanded = true }: { expanded?: boolean }) {
         <span className="relative">
           <Bell className="w-5 h-5" aria-hidden="true" />
           {unseen > 0 && (
-            <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-2xs font-bold leading-[18px] text-center tabular-nums">{unseen > 99 ? '99+' : unseen}</span>
+            <span className="absolute -top-1.5 -right-2 min-w-[calc(18*var(--px))] h-[calc(18*var(--px))] px-1 rounded-full bg-rose-500 text-white text-2xs font-bold leading-[calc(18*var(--px))] text-center tabular-nums">{unseen > 99 ? '99+' : unseen}</span>
           )}
         </span>
         {expanded && <span className="text-sm font-medium">Bildirişnomalar</span>}

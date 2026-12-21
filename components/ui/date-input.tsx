@@ -126,7 +126,7 @@ export function DateInput({
       {open && typeof document !== 'undefined' && createPortal(
         <div ref={popRef} role="dialog" aria-label="Sana tanlaş"
           style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top, bottom: pos?.bottom, visibility: pos ? 'visible' : 'hidden' }}
-          className="z-[130] w-[280px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-slate-900">
+          className="z-[130] w-[calc(280*var(--px))] rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-slate-900">
           {quick && quick.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5">
               {quick.map((q) => {

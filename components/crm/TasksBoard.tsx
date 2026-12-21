@@ -215,7 +215,7 @@ export function TasksBoard() {
                     <Check className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <p className={cn('text-[15px] font-semibold text-slate-900', t.done_at && 'line-through font-normal text-slate-500')}>{t.title}</p>
+                    <p className={cn('text-[length:calc(15*var(--px))] font-semibold text-slate-900', t.done_at && 'line-through font-normal text-slate-500')}>{t.title}</p>
                     <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500">
                       <span className={cn('tabular-nums', g.tone === 'late' && 'text-rose-700 font-medium')}>{dueText(t.due_at, now)}</span>
                       {t.lead && <Link href={`/leads?lead=${t.lead.id}`} className="font-medium text-slate-700 underline-offset-2 hover:underline">{leadName(t.lead)}</Link>}

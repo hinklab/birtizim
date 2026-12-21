@@ -328,12 +328,12 @@ export function ArchiveView({
   return (
     <div className="space-y-4">
       {!hideHeader && (
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 min-h-[40px]">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 min-h-[calc(40*var(--px))]">
           <OrdersTabSwitcher activeTab="archive" onTabChange={onTabChange} />
 
           <div className="flex items-center gap-2 flex-wrap">
             {/* Status filter toggle chips */}
-            <div className="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200/70 shadow-xs h-[38px]">
+            <div className="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200/70 shadow-xs h-[calc(38*var(--px))]">
               <button
                 type="button"
                 onClick={() => setInternalStatusFilter('archived')}
@@ -380,7 +380,7 @@ export function ArchiveView({
                 placeholder="Qidiriş: 8-BUYURTMA, #Asilbek0043, #A..."
                 value={search}
                 onChange={(e) => setInternalSearch(e.target.value)}
-                className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm w-64 lg:w-72 focus:ring-2 focus:ring-blue-500 focus:outline-hidden h-[38px]"
+                className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm w-64 lg:w-72 focus:ring-2 focus:ring-blue-500 focus:outline-hidden h-[calc(38*var(--px))]"
               />
             </div>
           </div>

@@ -284,9 +284,9 @@ export function ActivityClient({ initial, financeOnly = false }: {
       {/* Filtrlar: davr (saytning o'z kalendari — brauzerning standart sana maydoni emas), xodim, harakat, qidiruv */}
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <DateRangePicker from={from} to={to} onChange={(a, b) => { setFrom(a); setTo(b) }} />
-        <SelectMenu value={actor} options={actorOptions} onChange={setActor} ariaLabel="Xodim" className="h-10 min-w-[150px] flex-1 sm:flex-none sm:min-w-[190px]" />
-        {!financeOnly && <SelectMenu value={kind} options={KINDS} onChange={setKind} ariaLabel="Harakat turi" className="h-10 min-w-[150px] flex-1 sm:flex-none sm:min-w-[200px]" />}
-        <label className="relative flex-1 min-w-[220px]">
+        <SelectMenu value={actor} options={actorOptions} onChange={setActor} ariaLabel="Xodim" className="h-10 min-w-[calc(150*var(--px))] flex-1 sm:flex-none sm:min-w-[calc(190*var(--px))]" />
+        {!financeOnly && <SelectMenu value={kind} options={KINDS} onChange={setKind} ariaLabel="Harakat turi" className="h-10 min-w-[calc(150*var(--px))] flex-1 sm:flex-none sm:min-w-[calc(200*var(--px))]" />}
+        <label className="relative flex-1 min-w-[calc(220*var(--px))]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mijoz, buyurtma raqami yoki kitob"
             aria-label="Qidiruv" className="h-10 w-full pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
@@ -343,13 +343,13 @@ function ActivityRow({ row: r, open, fresh, onToggle }: { row: Row; open: boolea
   return (
     <li className={cn('relative transition-colors duration-700', fresh && 'bg-blue-50/70 dark:bg-blue-400/10')}>
       {/* Vaqt chizig'i (soat ustuni va nuqta orasida) */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[96px] sm:left-[104px] w-px bg-slate-200" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[calc(96*var(--px))] sm:left-[calc(104*var(--px))] w-px bg-slate-200" />
       <button type="button" onClick={onToggle} aria-expanded={open}
         className="relative w-full text-left flex items-start gap-3 px-4 sm:px-5 py-2.5 hover:bg-slate-50/80 focus-visible:bg-slate-50 outline-none">
-        <time dateTime={r.created_at} className="w-[64px] shrink-0 pt-px text-sm font-medium text-slate-500 tabular-nums">{timeOf(r.created_at)}</time>
-        <span className="relative w-[9px] shrink-0 self-stretch" aria-hidden="true">
+        <time dateTime={r.created_at} className="w-[calc(64*var(--px))] shrink-0 pt-px text-sm font-medium text-slate-500 tabular-nums">{timeOf(r.created_at)}</time>
+        <span className="relative w-[calc(9*var(--px))] shrink-0 self-stretch" aria-hidden="true">
           {/* Halqa — kartaning fon rangida (chiziqni nuqta atrofida "kesadi"); qorong'ida — to'q fon */}
-          <span className={cn('absolute left-0 top-[7px] w-[9px] h-[9px] rounded-full ring-4 ring-white dark:ring-[#141d33]', a.dot)} />
+          <span className={cn('absolute left-0 top-[calc(7*var(--px))] w-[calc(9*var(--px))] h-[calc(9*var(--px))] rounded-full ring-4 ring-white dark:ring-[#141d33]', a.dot)} />
         </span>
         <span className="min-w-0 flex-1 pl-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
@@ -411,7 +411,7 @@ function ActivityDetails({ row: r }: { row: Row }) {
   ]
 
   return (
-    <div className="px-4 sm:px-5 pb-5 sm:pl-[124px] bg-slate-50/60 border-t border-slate-100">
+    <div className="px-4 sm:px-5 pb-5 sm:pl-[calc(124*var(--px))] bg-slate-50/60 border-t border-slate-100">
       <dl className="pt-4 grid grid-cols-[110px_1fr] gap-x-4 gap-y-1.5 text-sm">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">

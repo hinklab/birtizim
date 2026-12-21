@@ -234,11 +234,11 @@ export function SiteHealth() {
             {[100, 80, 50, 0].map((s) => (
               <g key={s}>
                 <line x1={PAD_L} x2={W - PAD_R} y1={geo.y(s)} y2={geo.y(s)} stroke="#e2e8f0" strokeDasharray={s === 0 || s === 100 ? undefined : '3 4'} />
-                <text x={PAD_L - 6} y={geo.y(s) + 4} textAnchor="end" className="fill-slate-400 text-[10px] tabular-nums">{s}</text>
+                <text x={PAD_L - 6} y={geo.y(s) + 4} textAnchor="end" className="fill-slate-400 text-[length:calc(10*var(--px))] tabular-nums">{s}</text>
               </g>
             ))}
             {geo.ticks.map((t) => (
-              <text key={t.i} x={geo.x(t.i)} y={H - 8} textAnchor="middle" className="fill-slate-400 text-[10px] tabular-nums">{t.label}</text>
+              <text key={t.i} x={geo.x(t.i)} y={H - 8} textAnchor="middle" className="fill-slate-400 text-[length:calc(10*var(--px))] tabular-nums">{t.label}</text>
             ))}
             <path d={geo.area} fill="url(#sh-fill)" />
             <path d={geo.line} fill="none" stroke="url(#sh-tone)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

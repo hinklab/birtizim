@@ -17,7 +17,7 @@ const HEAD = 'px-5 py-3 bg-slate-50/80 border-b border-slate-200'
 const TITLE = 'text-base font-semibold text-slate-900'
 const TH = 'px-3 py-2 text-left text-xs font-semibold text-slate-500 whitespace-nowrap'
 const TD = 'px-3 py-2.5 text-sm text-slate-800 tabular-nums whitespace-nowrap'
-const DATE = 'h-9 w-[168px] px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 tabular-nums'
+const DATE = 'h-9 w-[calc(168*var(--px))] px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 tabular-nums'
 const CHIP = 'h-9 px-3 rounded-lg border text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-300'
 const chip = (on: boolean) => cn(CHIP, on ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50')
 
@@ -188,7 +188,7 @@ export function LeadTimePanel() {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px]">
+              <table className="w-full min-w-[calc(640*var(--px))]">
                 <thead>
                   <tr className="border-b border-slate-200">
                     <th className={cn(TH, 'pl-6')}>{mode === 'week' ? 'Hafta' : 'Yaratilgan kun'}</th>
@@ -231,7 +231,7 @@ export function LeadTimePanel() {
               <p className="mt-0.5 text-sm text-slate-500">Har bosqiçda ketgan iş vaqti: buyurtmalarning yarmi, 4 tadan 3 tasi va 10 tadan 9 tasi şu vaqtgaça ötgan.</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px]">
+              <table className="w-full min-w-[calc(640*var(--px))]">
                 <thead>
                   <tr className="border-b border-slate-200">
                     <th className={cn(TH, 'pl-6')}>Bosqiç</th>
@@ -281,7 +281,7 @@ export function LeadTimePanel() {
               <p className="px-6 py-5 text-sm text-slate-500">Bu oraliqda keçikkan buyurtma yöq.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px]">
+                <table className="w-full min-w-[calc(760*var(--px))]">
                   <thead>
                     <tr className="border-b border-slate-200">
                       <th className={cn(TH, 'pl-6')}>Buyurtma</th>
@@ -298,7 +298,7 @@ export function LeadTimePanel() {
                       <tr key={o.id} className="border-b border-slate-100 last:border-0">
                         <td className={cn(TD, 'pl-6 font-medium')}>{o.orderNumber}</td>
                         <td className={TD}>{o.client}</td>
-                        <td className={cn(TD, 'max-w-[280px]')}>
+                        <td className={cn(TD, 'max-w-[calc(280*var(--px))]')}>
                           <span className="block truncate" title={o.name}>{o.name || '—'}</span>
                           {o.rework && <span className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800">orqaga qaytgan</span>}
                         </td>

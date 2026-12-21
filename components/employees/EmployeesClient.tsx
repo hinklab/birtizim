@@ -32,7 +32,7 @@ export function Avatar({ name, size = 'md', muted, src }: { name: string; size?:
   }
   return (
     <span aria-hidden="true" className={cn('shrink-0 rounded-full flex items-center justify-center font-semibold',
-      size === 'lg' ? 'w-14 h-14 text-lg' : 'w-9 h-9 text-[13px]',
+      size === 'lg' ? 'w-14 h-14 text-lg' : 'w-9 h-9 text-[length:calc(13*var(--px))]',
       muted ? 'bg-slate-100 text-slate-300' : 'bg-slate-100 text-slate-600')}>
       {initialsOf(name)}
     </span>
@@ -212,7 +212,7 @@ export function EmployeesClient({ initialEmployees, initialPositions, canManage,
         // Oq yuza + ingichka ramka: ro'yxat sahifa fonidan aniq ajralib turadi
         <div className="mt-3 rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="hidden sm:flex items-center gap-4 px-5 h-10 bg-slate-50/80 border-b border-slate-200 text-xs font-medium text-slate-500">
-            <span className="flex-1 pl-[52px]">Xodim</span>
+            <span className="flex-1 pl-[calc(52*var(--px))]">Xodim</span>
             <span className="w-52">Lavozim</span>
             <span className="w-48">Telefon</span>
             <span className="w-24 text-right">Brak</span>

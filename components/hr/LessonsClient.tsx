@@ -118,7 +118,7 @@ export function LessonsClient() {
           )}
           {groups.map(([group, items]) => (
             <section key={group} className="py-2 border-b border-slate-100 last:border-0">
-              <h2 className="px-4 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group}</h2>
+              <h2 className="px-4 pt-1 pb-1.5 text-[length:calc(11*var(--px))] font-semibold uppercase tracking-wider text-slate-400">{group}</h2>
               <ul>
                 {items.map((l) => {
                   const on = sel === l.id && !creating

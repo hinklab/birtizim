@@ -591,9 +591,9 @@ function UrgencyMark({ urgency }: { urgency: 'urgent' | 'warning' | null }) {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
       {urgency === 'urgent' ? (
-        <Clock className="absolute -right-3 bottom-12 w-[100px] h-[100px] rotate-[15deg] text-red-500 opacity-[0.14]" strokeWidth={1.25} />
+        <Clock className="absolute -right-3 bottom-12 w-[calc(100*var(--px))] h-[calc(100*var(--px))] rotate-[15deg] text-red-500 opacity-[0.14]" strokeWidth={1.25} />
       ) : (
-        <CircleChevronsRight className="absolute -right-3 bottom-12 w-[100px] h-[100px] rotate-[15deg] text-[#f5b400] opacity-[0.38]" strokeWidth={1.25} />
+        <CircleChevronsRight className="absolute -right-3 bottom-12 w-[calc(100*var(--px))] h-[calc(100*var(--px))] rotate-[15deg] text-[#f5b400] opacity-[0.38]" strokeWidth={1.25} />
       )}
     </span>
   )
@@ -1274,7 +1274,7 @@ const CardView = memo(function CardView({
                   // O'ng tugma: kursor joyida (fixed, portal), ⋮: tugma ostida/ustida
                   style={menuAt ? { position: 'fixed', left: menuAt.x, top: menuAt.y, visibility: 'hidden' } : undefined}
                   // Ochilish animatsiyasi: kelib chiqqan nuqtadan (kursor yoki ⋮ burchagi) yengil kattalashib paydo bo'ladi
-                  className={`${menuAt ? `z-[100] ${menuAt.anchorRight ? (openUpward ? 'origin-bottom-right' : 'origin-top-right') : 'origin-top-left'}` :`absolute right-0 ${openUpward ? 'bottom-full mb-1 origin-bottom-right' : 'top-full mt-1 origin-top-right'} z-50`} card-menu-in bg-white border border-gray-200 rounded-xl shadow-2xl min-w-[190px] py-1 overflow-hidden`}
+                  className={`${menuAt ? `z-[100] ${menuAt.anchorRight ? (openUpward ? 'origin-bottom-right' : 'origin-top-right') : 'origin-top-left'}` :`absolute right-0 ${openUpward ? 'bottom-full mb-1 origin-bottom-right' : 'top-full mt-1 origin-top-right'} z-50`} card-menu-in bg-white border border-gray-200 rounded-xl shadow-2xl min-w-[calc(190*var(--px))] py-1 overflow-hidden`}
                 >
                   <button
                     onPointerDown={e => e.stopPropagation()}
@@ -1580,7 +1580,7 @@ const CardView = memo(function CardView({
                   <span>Muammo{topic ? ` (${topic})` : ''}</span>
                 </>
               )
-              const cls = 'inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md bg-red-100 text-red-700 font-bold border border-red-300 text-xs'
+              const cls = 'inline-flex items-center gap-1 min-h-[calc(32*var(--px))] px-2 rounded-md bg-red-100 text-red-700 font-bold border border-red-300 text-xs'
               // Hal qila oladigan rolga — haqiqiy tugma (klaviatura bilan ham), kamida 32px; boşqalarga — belgi
               return onResolveIssue ? (
                 <button type="button" title={title}
@@ -1639,7 +1639,7 @@ const CardView = memo(function CardView({
         )}
         {/* "Muammo bor" izohi — kim nima noto'g'ri deganini kartaning o'zida ko'rsatamiz */}
         {order.has_issue && issueNoteText(order.issue_log?.[0]?.comment) && (
-          <p className="mt-1.5 rounded-lg bg-red-50 border border-red-100 px-2 py-1.5 text-[12px] leading-snug text-red-800 line-clamp-3"
+          <p className="mt-1.5 rounded-lg bg-red-50 border border-red-100 px-2 py-1.5 text-[length:calc(12*var(--px))] leading-snug text-red-800 line-clamp-3"
             title={issueNoteText(order.issue_log?.[0]?.comment)}>
             {issueNoteText(order.issue_log?.[0]?.comment)}
           </p>
@@ -1702,13 +1702,13 @@ const CardView = memo(function CardView({
                   onClick={e => { e.stopPropagation(); void changeTrack('tashqi', 'done') }}
                   disabled={trackBusy}
                   aria-label={`${formatOrderLabelText(order)}: tashqi sehdan qaytdi`}
-                  className="flex-1 flex items-center justify-center gap-1.5 min-h-[40px] py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="flex-1 flex items-center justify-center gap-1.5 min-h-[calc(40*var(--px))] py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   {trackBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                   <span>Qaytdi</span>
                 </button>
               ) : (
-                <span className="flex-1 flex items-center justify-center min-h-[40px] text-xs font-medium text-slate-600">Tashqi sehda yiğilmoqda</span>
+                <span className="flex-1 flex items-center justify-center min-h-[calc(40*var(--px))] text-xs font-medium text-slate-600">Tashqi sehda yiğilmoqda</span>
               )
             ) : !columnTrackDone ? (
               <button
@@ -1717,7 +1717,7 @@ const CardView = memo(function CardView({
                 onClick={e => { e.stopPropagation(); markTrackDone(column.track!) }}
                 disabled={trackBusy}
                 aria-label={`${formatOrderLabelText(order)}: ${column.title} bajarildi`}
-                className="flex-1 flex items-center justify-center gap-1.5 min-h-[40px] py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+                className="flex-1 flex items-center justify-center gap-1.5 min-h-[calc(40*var(--px))] py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
               >
                 {trackBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                 <span>Bajarildi</span>
@@ -1728,13 +1728,13 @@ const CardView = memo(function CardView({
                 type="button"
                 onPointerDown={e => e.stopPropagation()}
                 onClick={e => { e.stopPropagation(); onAdvance(order) }}
-                className="flex-1 flex items-center justify-center gap-1.5 min-h-[40px] py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-semibold transition-colors"
+                className="flex-1 flex items-center justify-center gap-1.5 min-h-[calc(40*var(--px))] py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-semibold transition-colors"
               >
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Keyingi bosqiçga</span>
               </button>
             ) : (
-              <span className="flex-1 flex items-center justify-center gap-1.5 min-h-[40px] text-xs font-medium text-emerald-700">
+              <span className="flex-1 flex items-center justify-center gap-1.5 min-h-[calc(40*var(--px))] text-xs font-medium text-emerald-700">
                 <Check className="w-3.5 h-3.5" aria-hidden="true" /> Bajarilgan
               </span>
             )}
@@ -1746,7 +1746,7 @@ const CardView = memo(function CardView({
                 disabled={downloading}
                 aria-label={`${formatOrderLabelText(order)} — ${column.track === 'muqova' ? 'muqova CDR' : 'içki blok PDF'} faylini yuklab oliş`}
                 title={column.track === 'muqova' ? 'Muqovaning Corel (.cdr) faylini yuklab oliş' : 'Içki blok PDF faylini yuklab oliş'}
-                className="min-h-[40px] px-2.5 flex items-center gap-1 border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
+                className="min-h-[calc(40*var(--px))] px-2.5 flex items-center gap-1 border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
               >
                 {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Download className="w-3.5 h-3.5" aria-hidden="true" />}
                 <span>{column.track === 'muqova' ? 'CDR' : 'PDF'}</span>
@@ -1764,13 +1764,13 @@ const CardView = memo(function CardView({
                 onPointerDown={e => e.stopPropagation()}
                 onClick={e => { e.stopPropagation(); onAdvance(order) }}
                 aria-label={`${formatOrderLabelText(order)}: UV peçat qilindi`}
-                className="flex-1 flex items-center justify-center gap-1.5 min-h-[40px] py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-colors"
+                className="flex-1 flex items-center justify-center gap-1.5 min-h-[calc(40*var(--px))] py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Peçat qilindi</span>
               </button>
             ) : (
-              <span className="flex-1 flex items-center justify-center min-h-[40px] text-xs font-medium text-slate-600">UV da bosilmoqda</span>
+              <span className="flex-1 flex items-center justify-center min-h-[calc(40*var(--px))] text-xs font-medium text-slate-600">UV da bosilmoqda</span>
             )}
             <button
               type="button"
@@ -1779,7 +1779,7 @@ const CardView = memo(function CardView({
               disabled={downloading}
               aria-label={`${formatOrderLabelText(order)} — UV faylini yuklab oliş`}
               title="Bosiladigan faylni yuklab oliş"
-              className="min-h-[40px] px-2.5 flex items-center gap-1 border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
+              className="min-h-[calc(40*var(--px))] px-2.5 flex items-center gap-1 border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
             >
               {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Download className="w-3.5 h-3.5" aria-hidden="true" />}
               <span>Fayl</span>
@@ -1792,7 +1792,7 @@ const CardView = memo(function CardView({
           <button
             onPointerDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); onArchive(order) }}
-            className="mt-2 w-full min-h-[40px] flex items-center justify-center gap-1.5 py-1.5 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 rounded-lg text-xs font-semibold transition-colors shadow-sm"
+            className="mt-2 w-full min-h-[calc(40*var(--px))] flex items-center justify-center gap-1.5 py-1.5 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 rounded-lg text-xs font-semibold transition-colors shadow-sm"
           >
             <Archive className="w-3.5 h-3.5 text-teal-600" />
             <span>Arxivga yuboriş</span>
@@ -2136,7 +2136,7 @@ const DroppableColumn = memo(function DroppableColumn({
         // Kartalar kengroq — kitob nomi, texnik teglar va muddat qisilib qolmasin.
         // min-h-0: ustun taxta balandligidan oshmaydi — kartalar ustun ICHIDA aylanadi (HOLAT.md I1)
         // Telefonda ustun ekran enida (yonidagisi biroz ko'rinadi) — surilganda ustunma-ustun to'xtaydi
-        "flex-1 min-w-[288px] w-[288px] max-sm:min-w-[calc(100vw-4.5rem)] max-sm:w-[calc(100vw-4.5rem)] min-h-0 flex flex-col snap-start scroll-ml-3",
+        "flex-1 min-w-[calc(288*var(--px))] w-[calc(288*var(--px))] max-sm:min-w-[calc(100vw-4.5rem)] max-sm:w-[calc(100vw-4.5rem)] min-h-0 flex flex-col snap-start scroll-ml-3",
         isSingleColumn && "max-w-md",
         col.color,
         "kanban-glass-col rounded-2xl p-3 pr-1.5 transition-[box-shadow,background-color] duration-200",
@@ -2158,7 +2158,7 @@ const DroppableColumn = memo(function DroppableColumn({
         ref={bodyRef}
         data-stage-scroll={syncScroll ? column.stage : undefined}
         onScroll={onBodyScroll}
-        className="kanban-col-body space-y-2 min-h-[100px] flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain pr-1.5"
+        className="kanban-col-body space-y-2 min-h-[calc(100*var(--px))] flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain pr-1.5"
       >
         {preview && (
           <div className="mb-2">
@@ -2257,9 +2257,9 @@ const DroppableColumn = memo(function DroppableColumn({
                       className="group/stack relative block w-full pb-12 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                     >
                       {block.orders.length > 2 && (
-                        <span aria-hidden="true" className="absolute inset-x-5 top-4 bottom-[32px] rounded-xl bg-white/70 ring-1 ring-slate-300/70 shadow-sm" />
+                        <span aria-hidden="true" className="absolute inset-x-5 top-4 bottom-[calc(32*var(--px))] rounded-xl bg-white/70 ring-1 ring-slate-300/70 shadow-sm" />
                       )}
-                      <span aria-hidden="true" className="absolute inset-x-2.5 top-2 bottom-[40px] rounded-xl bg-white/90 ring-1 ring-slate-300/70 shadow-sm transition-transform duration-200 group-hover/stack:translate-y-0.5" />
+                      <span aria-hidden="true" className="absolute inset-x-2.5 top-2 bottom-[calc(40*var(--px))] rounded-xl bg-white/90 ring-1 ring-slate-300/70 shadow-sm transition-transform duration-200 group-hover/stack:translate-y-0.5" />
                       <div className="relative pointer-events-none select-none transition-transform duration-200 group-hover/stack:-translate-y-0.5" inert>
                         {renderCard(first, true)}
                       </div>
@@ -4260,7 +4260,7 @@ function OrdersPageContent() {
       {/* Noutbukda (lg — 2xl) ham bir qatorda: panel o'rtadagi bo'sh joyga sig'adi va kerak bo'lsa torayadi
           (oldin 2xl dan kichik ekranda panel sarlavha va tugma ostiga, alohida qatorga tushib qolardi) */}
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 lg:grid lg:grid-cols-[max-content_minmax(0,1fr)_max-content] 2xl:grid-cols-[minmax(max-content,1fr)_minmax(0,54rem)_minmax(max-content,1fr)]">
-        <div className="flex items-center gap-3 min-h-[44px] max-lg:pl-14 lg:col-start-1 lg:justify-self-start">
+        <div className="flex items-center gap-3 min-h-[calc(44*var(--px))] max-lg:pl-14 lg:col-start-1 lg:justify-self-start">
           <span className="hidden sm:flex w-9 h-9 rounded-lg bg-slate-900 text-white items-center justify-center" aria-hidden="true">
             {activeTab === 'archive' ? <Archive className="w-4 h-4" /> : <ClipboardList className="w-4 h-4" />}
           </span>
@@ -4282,7 +4282,7 @@ function OrdersPageContent() {
             href={boardLine === 'uv' ? '/orders/new?kind=uv' : '/orders/new'}
             aria-keyshortcuts="+"
             aria-label="Yangi buyurtma"
-            className="lg:col-start-3 lg:justify-self-end h-10 px-3 sm:px-4 rounded-[12px] bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 outline-none"
+            className="lg:col-start-3 lg:justify-self-end h-10 px-3 sm:px-4 rounded-[calc(12*var(--px))] bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 outline-none"
           >
             <Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:hidden">Yangi buyurtma</span>
           </Link>

@@ -693,7 +693,7 @@ export function LeadsBoard() {
             {archived ? 'Arxiv' : 'Lidlar'}
             {me.line === 'uv' && <span className="rounded-md bg-fuchsia-100 px-2 py-0.5 text-sm font-bold text-fuchsia-800">UV</span>}
           </h1>
-          <p className="mt-1 text-[15px] text-slate-600">
+          <p className="mt-1 text-[length:calc(15*var(--px))] text-slate-600">
             {leads === null ? 'Yuklanmoqda…' : archived ? `Arxivda ${filtered.length} ta lid` : (
               <>
                 {waitingNew > 0 ? <span className="font-semibold text-slate-900">{waitingNew} ta lid qönğiroqni kutyapti</span> : 'Hamma yangi lidlar bilan boğlanilgan'}
@@ -725,13 +725,13 @@ export function LeadsBoard() {
           )}
           {isAdminCrm && !archived && (
             <button type="button" onClick={() => setImporting(true)} title="Lidlarni Excel (CSV) fayldan qöşiş"
-              className="max-sm:hidden h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
+              className="max-sm:hidden h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2 transition-colors">
               <Upload className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Import</span>
             </button>
           )}
           {isAdminCrm && (
             <button type="button" onClick={exportLeads} disabled={!filtered.length} title="Körinib turgan lidlarni Excel uçun yuklab oliş"
-              className="max-sm:hidden h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+              className="max-sm:hidden h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border border-slate-200 bg-white text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
               <Download className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Eksport</span>
             </button>
           )}
@@ -740,12 +740,12 @@ export function LeadsBoard() {
           {me.id && !me.all && !me.uv && !isUvUser && <TalkTime />}
           {me.id && !me.all && !me.uv && !isUvUser && <MyPenalties />}
           <button type="button" onClick={() => setArchived((a) => !a)} aria-pressed={archived}
-            title="Arxiv" className={cn('h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border text-[15px] font-semibold inline-flex items-center gap-2 transition-colors',
+            title="Arxiv" className={cn('h-10 sm:h-11 w-10 sm:w-auto sm:px-4 justify-center rounded-lg border text-[length:calc(15*var(--px))] font-semibold inline-flex items-center gap-2 transition-colors',
               archived ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>
             <Archive className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Arxiv</span>
           </button>
           <button type="button" onClick={() => setAdding(true)} title="Lid qöşiş (+)" aria-keyshortcuts="+"
-            className="h-10 sm:h-11 px-3.5 sm:px-5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[15px] font-semibold inline-flex items-center gap-2 transition-colors">
+            className="h-10 sm:h-11 px-3.5 sm:px-5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[length:calc(15*var(--px))] font-semibold inline-flex items-center gap-2 transition-colors">
             <Plus className="w-5 h-5" aria-hidden="true" /> Lid qöşiş
           </button>
         </div>
@@ -768,7 +768,7 @@ export function LeadsBoard() {
           <ul className="mt-3 space-y-2">
             {duplicates.slice(0, 5).map(({ keep, from }) => (
               <li key={`${keep.id}:${from.id}`} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0 text-[15px] text-slate-800">
+                <span className="min-w-0 text-[length:calc(15*var(--px))] text-slate-800">
                   <button type="button" onClick={() => setOpenId(keep.id)} className="font-bold tabular-nums underline-offset-2 hover:underline">{leadTitle(keep)}</button>
                   <span className="text-slate-500"> va </span>
                   <button type="button" onClick={() => setOpenId(from.id)} className="font-bold tabular-nums underline-offset-2 hover:underline">{leadTitle(from)}</button>
@@ -783,7 +783,7 @@ export function LeadsBoard() {
 
       {/* Filtrlar — bitta shisha panel */}
       <div data-open={filtersOpen} className="rounded-xl border border-slate-200 bg-white p-2 flex flex-wrap items-center gap-2 max-sm:[&>*]:!min-w-[9rem] max-sm:[&>*]:flex-1 max-sm:[&:not([data-open=true])>*:not(:first-child):not([data-toggle])]:hidden">
-        <label className="relative flex-1 min-w-[220px]">
+        <label className="relative flex-1 min-w-[calc(220*var(--px))]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Telefon, @username yoki xabar matni"
             aria-label="Qidiriş" className="h-10 w-full pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none" />
@@ -794,14 +794,14 @@ export function LeadsBoard() {
           <SlidersHorizontal className="w-4 h-4" aria-hidden="true" /> Filtrlar{hasFilters && !q ? ' ●' : ''}
         </button>
         {isAdminCrm && (
-          <SelectMenu value={fManager} onChange={setFManager} ariaLabel="Menejer" className="h-10 min-w-[170px]"
+          <SelectMenu value={fManager} onChange={setFManager} ariaLabel="Menejer" className="h-10 min-w-[calc(170*var(--px))]"
             options={[{ value: '', label: 'Menejerlar' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
         )}
-        <SelectMenu value={fSource} onChange={setFSource} ariaLabel="Manba" className="h-10 min-w-[150px]"
+        <SelectMenu value={fSource} onChange={setFSource} ariaLabel="Manba" className="h-10 min-w-[calc(150*var(--px))]"
           options={[{ value: '', label: 'Manbalar' }, ...sources.map((s) => ({ value: s, label: s }))]} />
-        <SelectMenu value={fReason} onChange={setFReason} ariaLabel="Sabab" className="h-10 min-w-[170px]"
+        <SelectMenu value={fReason} onChange={setFReason} ariaLabel="Sabab" className="h-10 min-w-[calc(170*var(--px))]"
           options={[{ value: '', label: 'Sabablar' }, ...reasons.map((r) => ({ value: r.id, label: `${r.kind === 'lost' ? 'Bekor' : 'Öylab'}: ${r.label}` }))]} />
-        <SelectMenu value={period} onChange={setPeriod} ariaLabel="Davr" className="h-10 min-w-[150px]" options={PERIODS} />
+        <SelectMenu value={period} onChange={setPeriod} ariaLabel="Davr" className="h-10 min-w-[calc(150*var(--px))]" options={PERIODS} />
         {period === 'custom' && <DateRangePicker from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />}
         <button type="button" onClick={() => setOnlyOverdue((v) => !v)} aria-pressed={onlyOverdue}
           className={cn('h-10 px-3 rounded-lg border text-sm font-medium inline-flex items-center gap-1.5 transition-colors',
@@ -856,14 +856,14 @@ export function LeadsBoard() {
       {leads === null ? (
         <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label="Yuklanmoqda">
           {orderedStages().map((s) => (
-            <div key={s} className={cn('w-[288px] shrink-0 h-[360px] rounded-2xl kanban-glass-col animate-pulse', COLUMN_STYLE[s].tint)} />
+            <div key={s} className={cn('w-[calc(288*var(--px))] shrink-0 h-[calc(360*var(--px))] rounded-2xl kanban-glass-col animate-pulse', COLUMN_STYLE[s].tint)} />
           ))}
         </div>
       ) : leads.length === 0 && !archived && !hasFilters ? (
         // Hali bitta ham lid yöq (yangi kompaniya) — böş ustunlar örniga birinçi qadam
         <section aria-labelledby="leads-empty" className="rounded-xl border border-slate-200 bg-white px-6 py-12 sm:px-10 sm:py-16">
           <h2 id="leads-empty" className="text-2xl font-bold tracking-tight text-slate-900">Hali lid yöq</h2>
-          <p className="mt-2 max-w-xl text-[15px] text-slate-600">
+          <p className="mt-2 max-w-xl text-[length:calc(15*var(--px))] text-slate-600">
             Birinçi lidni qölda qöşing yoki mavjud röyxatni Excel fayldan yuklang. Qöşilgan lidlar bosqiçlar böyiça şu yerda körinadi.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
@@ -878,7 +878,7 @@ export function LeadsBoard() {
       ) : (
         <DndContext key={stagesKey} sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
           <div ref={setBoardEl} style={boardHeight ? { height: boardHeight } : undefined}
-            className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x min-h-[320px]">
+            className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x min-h-[calc(320*var(--px))]">
             {boardColumns().map((col) => (
               <Column key={col.id} colId={col.id} label={col.label} stage={col.base} leads={byStage[col.id] || []} today={today} now={now} arrived={arrived}
                 showAssignee={me.all} onOpen={setOpenId} onMove={requestMove} readOnly={archived} filtered={hasFilters}
@@ -967,7 +967,7 @@ const Column = memo(function Column({ colId, label, stage, leads, today, now, ar
   }
   return (
     <section ref={setNodeRef} aria-label={label}
-      className={cn('kanban-glass-col flex-1 min-w-[260px] max-w-[360px] min-h-0 snap-start rounded-xl p-2.5 flex flex-col transition-[box-shadow] duration-150', st.tint,
+      className={cn('kanban-glass-col flex-1 min-w-[calc(260*var(--px))] max-w-[calc(360*var(--px))] min-h-0 snap-start rounded-xl p-2.5 flex flex-col transition-[box-shadow] duration-150', st.tint,
         isOver && 'ring-2 ring-slate-900/70 ring-offset-1')}>
       <header className="flex items-center justify-between gap-2 px-1.5 pt-1 pb-3">
         <h2 className={cn('flex items-center gap-2 text-base font-bold tracking-tight', st.head)}>
@@ -1044,12 +1044,12 @@ function LeadGhost({ lead: l, variant }: { lead: Lead; variant: 'held' | 'shadow
     <div aria-hidden="true"
       className={cn('rounded-lg border bg-white pl-4 pr-3 py-3 text-sm select-none',
         variant === 'held' ? 'lead-held border-slate-300 shadow-2xl cursor-grabbing' : 'lead-shadow border-dashed border-slate-400 opacity-45')}>
-      <p className="truncate text-[17px] font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{leadTitle(l)}</p>
+      <p className="truncate text-[length:calc(17*var(--px))] font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{leadTitle(l)}</p>
       <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-2xs text-slate-600">
         {/instagram/i.test(l.source) ? <InstagramLogo className="w-3 h-3" /> : /telegram/i.test(l.source) ? <TelegramLogo className="w-3 h-3" /> : null}{l.source}
       </p>
-      {requestLine(l.request) && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request)}</p>}
-      {l.first_message && <p className="mt-1.5 text-[13px] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
+      {requestLine(l.request) && <p className="mt-2 text-[length:calc(15*var(--px))] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request)}</p>}
+      {l.first_message && <p className="mt-1.5 text-[length:calc(13*var(--px))] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
     </div>
   )
 }
@@ -1146,7 +1146,7 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         onClick={() => onOpen(l.id)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(l.id) }}
         className={cn('outline-none rounded-md focus-visible:ring-2 focus-visible:ring-blue-400', !readOnly && 'cursor-grab')}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <p className="min-w-0 truncate text-[17px] font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{leadTitle(l)}</p>
+          <p className="min-w-0 truncate text-[length:calc(17*var(--px))] font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{leadTitle(l)}</p>
           {!late && <span className="text-2xs text-slate-400 whitespace-nowrap tabular-nums" title={stamp(l.last_inbound_at)}>{ago(l.last_inbound_at, now)}</span>}
         </div>
         {/* Instagram username (egasi: ism örniga) — sarlavha telefon bo'lsa, ostida */}
@@ -1162,8 +1162,8 @@ const LeadCard = memo(function LeadCard({ lead: l, today, now, fresh, showAssign
         {obls.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">{obls.slice(0, 2).map((o) => <ObligationChip key={o.kind} o={o} now={now} />)}</div>
         )}
-        {requestLine(l.request, l.stage === 'won') && <p className="mt-2 text-[15px] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request, l.stage === 'won')}</p>}
-        {l.first_message && <p className="mt-1.5 text-[13px] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
+        {requestLine(l.request, l.stage === 'won') && <p className="mt-2 text-[length:calc(15*var(--px))] font-bold text-slate-900 tabular-nums break-words">{requestLine(l.request, l.stage === 'won')}</p>}
+        {l.first_message && <p className="mt-1.5 text-[length:calc(13*var(--px))] leading-snug text-slate-600 line-clamp-2 break-words">{l.first_message}</p>}
         {l.client_label && <p className="mt-1.5 text-xs text-emerald-700">Mijoz: {l.client_label}{hasFeature('crm_orders') ? `, ${l.client_orders} ta buyurtma` : ''}</p>}
 
         {l.stage === 'no_answer' && (
@@ -1328,7 +1328,7 @@ function DialogShell({ title, subtitle, width = 'max-w-md', onClose, children, f
       <div className={cn('flex justify-between gap-3 px-5 border-b border-slate-100', side ? cn(SPLIT_HEAD_H, 'shrink-0 items-center') : 'items-start pt-5 pb-3')}>
         <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums break-words">{title}</h2>
-          {subtitle && <div className="mt-1 text-[15px] text-slate-600">{subtitle}</div>}
+          {subtitle && <div className="mt-1 text-[length:calc(15*var(--px))] text-slate-600">{subtitle}</div>}
         </div>
         <button type="button" onClick={onClose} aria-label="Yopiş" className="p-1.5 -mr-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-5 h-5" /></button>
       </div>
@@ -1480,9 +1480,9 @@ export function LeadChat({ lead: l, onSent, compact }: { lead: Lead; onSent: () 
       emptyText={(label) => (plain ? 'Bu lid bilan yozişma yöq' : `Bu lid bilan ${label}'da yozişma yöq`)} />
   )
 }
-const btnGhost = 'h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50'
-const btnPrimary = 'h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold disabled:opacity-50 inline-flex items-center gap-2'
-const inputCls = 'mt-1 w-full h-11 rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 outline-none'
+const btnGhost = 'h-11 px-4 rounded-lg border border-slate-200 bg-white text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50'
+const btnPrimary = 'h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[length:calc(15*var(--px))] font-bold disabled:opacity-50 inline-flex items-center gap-2'
+const inputCls = 'mt-1 w-full h-11 rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] text-slate-900 outline-none'
 
 function MoveDialog({ lead, to, label, reasons, onClose, onSubmit }: {
   /** Qo'shimcha bosqich nomi (unga o'tkazilayotganda) */
@@ -1621,7 +1621,7 @@ function MergePicker({ lead, others, onClose, onPick }: { lead: Lead; others: Le
           <li key={o.id}>
             <button type="button" onClick={() => onPick(o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50">
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-bold tabular-nums text-slate-900">{leadTitle(o)}</span>
+                <span className="block truncate text-[length:calc(15*var(--px))] font-bold tabular-nums text-slate-900">{leadTitle(o)}</span>
                 <span className="block truncate text-sm text-slate-600">{[o.instagram && o.phone ? `@${o.instagram}` : '', o.source, o.first_message].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="shrink-0 text-sm font-semibold text-slate-700">{stageLabelOfLead(o)}</span>
@@ -1716,8 +1716,8 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
   )
   const contactRow = (
           // Telefonda uçala tugma bitta qatorda (egasi, 2026-12-12): teng ustunlar, kiçikroq bo'şliq, "Qönğiroq"
-          <div className="flex gap-1.5 sm:flex-wrap sm:gap-2 [&>*]:max-sm:flex-1 [&>*]:max-sm:min-w-0 [&>*]:max-sm:justify-center [&>*]:max-sm:px-1.5 [&>*]:max-sm:gap-1 [&>*]:max-sm:text-[13px]">
-            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-11 px-5 inline-flex items-center gap-2 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold"><Phone className="w-5 h-5" />Qönğiroq<span className="max-sm:hidden">&nbsp;qiliş</span></a>}
+          <div className="flex gap-1.5 sm:flex-wrap sm:gap-2 [&>*]:max-sm:flex-1 [&>*]:max-sm:min-w-0 [&>*]:max-sm:justify-center [&>*]:max-sm:px-1.5 [&>*]:max-sm:gap-1 [&>*]:max-sm:text-[length:calc(13*var(--px))]">
+            {a.tel && <a href={a.tel} onClick={(e) => onContact(l, 'phone', e)} className="h-11 px-5 inline-flex items-center gap-2 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[length:calc(15*var(--px))] font-bold"><Phone className="w-5 h-5" />Qönğiroq<span className="max-sm:hidden">&nbsp;qiliş</span></a>}
             {/* "Nusxalaş" örniga — Instagram (egasi, 2026-11-28). Username yöq bo'lsa — kulrang, Kontakt'da kiritiladi */}
             {a.ig
               ? <a href={a.ig} target="_blank" rel="noreferrer" onClick={() => onContact(l, 'instagram')} className={cn(btnGhost, 'inline-flex items-center gap-1.5 px-3 text-pink-700')}><InstagramLogo className="w-5 h-5" />Instagram</a>
@@ -1741,14 +1741,14 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
           <fieldset className="min-w-0 rounded-lg border border-slate-200 p-4">
             <legend className="px-1.5 text-base font-bold tracking-tight text-slate-900">Kontakt</legend>
             <div className="grid gap-2">
-              <label className="block text-[13px] font-medium text-slate-600">Telefon
+              <label className="block text-[length:calc(13*var(--px))] font-medium text-slate-600">Telefon
                 <PhoneInput value={cnt.phone} onValueChange={(v) => setCnt((c) => ({ ...c, phone: v }))} className={cn(inputCls, 'tabular-nums')} />
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <label className="block text-[13px] font-medium text-slate-600">Instagram username
+                <label className="block text-[length:calc(13*var(--px))] font-medium text-slate-600">Instagram username
                   <input value={cnt.instagram} onChange={(e) => setCnt((c) => ({ ...c, instagram: e.target.value }))} placeholder="username" className={inputCls} />
                 </label>
-                <label className="block text-[13px] font-medium text-slate-600">Telegram
+                <label className="block text-[length:calc(13*var(--px))] font-medium text-slate-600">Telegram
                   <input value={cnt.telegram} onChange={(e) => setCnt((c) => ({ ...c, telegram: e.target.value }))} placeholder="username" className={inputCls} />
                 </label>
               </div>
@@ -1823,7 +1823,7 @@ function LeadDetail({ lead: l, managers, canAssign, onClose, onChanged, onMove, 
                 const v = req[f.key] ?? ''
                 return (
                   // Sana — öz qatorida (kalendar tugmasi bilan yarim kenglikka "kk.oo.yyyy" sığmaydi)
-                  <div key={f.key} className={cn('block text-[13px] font-medium text-slate-600', f.type === 'date' && 'col-span-2')}>
+                  <div key={f.key} className={cn('block text-[length:calc(13*var(--px))] font-medium text-slate-600', f.type === 'date' && 'col-span-2')}>
                     <span id={`lf-${f.key}`}>{f.label}</span>
                     {f.type === 'date'
                       ? <DateInput value={v} onChange={set} aria-label={f.label} className={cn(inputCls, 'max-w-[13rem]')} />

@@ -398,7 +398,7 @@ function ManagerRow({ r, c, penaltiesOn, canEdit, onSave, open, onOpen }: { r: M
             <span className="block">{r.name}</span>
             {(r.note || r.kind === 'test') && (
               <span className="block text-xs font-normal text-slate-500">
-                {r.note}{r.kind === 'test' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[11px] font-semibold text-amber-800">sinov</span>}
+                {r.note}{r.kind === 'test' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[length:calc(11*var(--px))] font-semibold text-amber-800">sinov</span>}
               </span>
             )}
           </span>

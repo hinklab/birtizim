@@ -151,7 +151,7 @@ export function DashboardShell({ user, company = DEFAULT_COMPANY_CONFIG, manycha
         className={cn(
           'app-glass min-h-screen',
           mounted && 'transition-[margin] duration-300 ease-in-out',
-          isOpen ? 'lg:ml-64' : 'lg:ml-[72px]'
+          isOpen ? 'lg:ml-64' : 'lg:ml-[calc(72*var(--px))]'
         )}
       >
         <div className="pf-content pt-16 lg:pt-0">

@@ -18,7 +18,7 @@ type Admin = { id: string; fullName: string | null; login: string | null; active
 type Company = { id: string; slug: string; name: string; status: string }
 
 const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-[#373435] focus-visible:ring-offset-2'
-const input = 'h-11 w-full rounded-lg border border-[#E4E4E2] bg-white px-3 text-[15px] text-[#373435] outline-none focus:border-[#373435]'
+const input = 'h-11 w-full rounded-lg border border-[#E4E4E2] bg-white px-3 text-[length:calc(15*var(--px))] text-[#373435] outline-none focus:border-[#373435]'
 const btn = cn('inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60', focusRing)
 
 export function CompanyManage({ companyId, onClose, onChanged, onConfigure }: {

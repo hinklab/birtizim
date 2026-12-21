@@ -87,14 +87,14 @@ export function ControlReport() {
         <div className="min-w-0">
           <Link href="/leads" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft className="w-4 h-4" aria-hidden="true" />Lidlar</Link>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{all ? 'Nazorat' : 'Mening natijam'}</h1>
-          <p className="mt-1 text-[15px] text-slate-600">
+          <p className="mt-1 text-[length:calc(15*var(--px))] text-slate-600">
             {all ? 'Menejerlar majburiyatlari, eslatmalar, qoidabuzarliklar va jarimalar' : "Majburiyatlarim, eslatmalar va jarimalarim"}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center rounded-xl border border-slate-200 bg-white">
             <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Oldingi oy" className="h-10 w-10 inline-flex items-center justify-center text-slate-600 hover:text-slate-900"><ChevronLeft className="w-4 h-4" /></button>
-            <span className="px-2 text-sm font-medium text-slate-900 tabular-nums min-w-[104px] sm:min-w-[120px] text-center">{monthLabel(month)}</span>
+            <span className="px-2 text-sm font-medium text-slate-900 tabular-nums min-w-[calc(104*var(--px))] sm:min-w-[calc(120*var(--px))] text-center">{monthLabel(month)}</span>
             <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} disabled={current} aria-label="Keyingi oy" className="h-10 w-10 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
           </div>
           <button type="button" onClick={() => void load()} aria-label="Yangilaş" title="Yangilaş" className="h-10 w-10 rounded-xl border border-slate-200 bg-white inline-flex items-center justify-center text-slate-600 hover:text-slate-900">
@@ -270,7 +270,7 @@ export function TelegramCard({ onLinked }: { onLinked?: (s: Set<string>) => void
 function Stat({ label, value, tone }: { label: string; value: string; tone: 'rose' | 'amber' | 'slate' }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-      <p className="text-[13px] font-medium text-slate-600">{label}</p>
+      <p className="text-[length:calc(13*var(--px))] font-medium text-slate-600">{label}</p>
       <p className={cn('mt-1 text-3xl font-bold tracking-tight tabular-nums', tone === 'rose' ? 'text-rose-700' : tone === 'amber' ? 'text-amber-700' : 'text-slate-900')}>{value}</p>
     </div>
   )
@@ -316,7 +316,7 @@ export function PenaltyItem({ p, admin, mine, onChanged }: { p: Penalty; admin: 
       </div>
       {mode && (
         <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void submit(mode === 'cancel' ? { action: 'cancel', reason: text } : { action: 'appeal', text }) }}>
-          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} className={cn(INPUT, 'flex-1 min-w-[220px]')}
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} className={cn(INPUT, 'flex-1 min-w-[calc(220*var(--px))]')}
             placeholder={mode === 'cancel' ? 'Sabab: mijoz özi söradi, texnik nosozlik…' : "Nega jarima notöğri — qisqaça"} aria-label={mode === 'cancel' ? 'Bekor qiliş sababi' : "E'tiroz"} />
           <button type="submit" disabled={!text.trim() || busy} className={cn(BTN_SM, 'h-9 px-3 bg-slate-900 text-white hover:bg-slate-700')}>
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{mode === 'cancel' ? 'Bekor qiliş' : 'Yuboriş'}

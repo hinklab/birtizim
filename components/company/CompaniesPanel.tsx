@@ -20,7 +20,7 @@ import { COMPANY_SLUG_RE } from '@/lib/company/tenant'
 export interface CompanyItem { id: string; slug: string; name: string; status: string; created_at: string; employees: number }
 
 const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-[#373435] focus-visible:ring-offset-2'
-const input = 'mt-1.5 h-12 w-full rounded-lg border border-[#E4E4E2] bg-white px-3.5 text-[16px] text-[#373435] placeholder:text-[#B5B3B1] outline-none focus:border-[#373435]'
+const input = 'mt-1.5 h-12 w-full rounded-lg border border-[#E4E4E2] bg-white px-3.5 text-[length:calc(16*var(--px))] text-[#373435] placeholder:text-[#B5B3B1] outline-none focus:border-[#373435]'
 const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/
 
 type Draft = { name: string; slug: string; fullName: string; login: string; password: string }
@@ -138,10 +138,10 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Tizimdagi kompaniyalar</h2>
-                <p className="mt-2 text-[15px] text-[#6B6968]">Har kompaniya faqat öz maʼlumotini köradi. Xodimlar kirişda kompaniya kodini yozadi.</p>
+                <p className="mt-2 text-[length:calc(15*var(--px))] text-[#6B6968]">Har kompaniya faqat öz maʼlumotini köradi. Xodimlar kirişda kompaniya kodini yozadi.</p>
               </div>
               <button type="button" onClick={() => { setShowErrors(false); setStage('info') }}
-                className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-5 text-[15px] font-bold text-white hover:bg-[#4a4748]', focusRing)}>
+                className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-5 text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748]', focusRing)}>
                 <Plus className="h-4 w-4" aria-hidden="true" />Yangi tizim yaratiş
               </button>
             </div>
@@ -185,7 +185,7 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
         {stage === 'info' && (
           <form className="max-w-2xl" onSubmit={(e) => { e.preventDefault(); setShowErrors(true); if (valid) setStage('setup') }} noValidate>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Yangi tizim</h2>
-            <p className="mt-2 text-[15px] text-[#6B6968]">Kompaniya va uning admini. Keyingi qadamda — qaysi bölimlar kerakligi.</p>
+            <p className="mt-2 text-[length:calc(15*var(--px))] text-[#6B6968]">Kompaniya va uning admini. Keyingi qadamda — qaysi bölimlar kerakligi.</p>
 
             <fieldset className="mt-8 grid gap-5 sm:grid-cols-2">
               <legend className="sr-only">Kompaniya</legend>
@@ -226,10 +226,10 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
             </fieldset>
 
             <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4E2] pt-6">
-              <button type="button" onClick={() => setStage('list')} className={cn('inline-flex h-12 items-center gap-2 rounded-lg border border-[#E4E4E2] px-4 text-[15px] font-semibold hover:bg-[#F5F5F4]', focusRing)}>
+              <button type="button" onClick={() => setStage('list')} className={cn('inline-flex h-12 items-center gap-2 rounded-lg border border-[#E4E4E2] px-4 text-[length:calc(15*var(--px))] font-semibold hover:bg-[#F5F5F4]', focusRing)}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />Bekor qiliş
               </button>
-              <button type="submit" className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[15px] font-bold text-white hover:bg-[#4a4748]', focusRing)}>
+              <button type="submit" className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748]', focusRing)}>
                 Keyingi bosqiç<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -240,12 +240,12 @@ export function CompaniesPanel({ initial }: { initial: CompanyItem[] }) {
           <section className="max-w-2xl" aria-live="polite">
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#373435] text-white"><Check className="h-6 w-6" aria-hidden="true" /></span>
             <h2 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">{created.name} tizimi tayyor</h2>
-            <p className="mt-3 text-[15px] text-[#6B6968]">Admin şu maʼlumot bilan kiradi. Parolni siz kiritdingiz — uni adminga özingiz bering.</p>
-            <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 border-y border-[#E4E4E2] py-5 text-[17px]">
+            <p className="mt-3 text-[length:calc(15*var(--px))] text-[#6B6968]">Admin şu maʼlumot bilan kiradi. Parolni siz kiritdingiz — uni adminga özingiz bering.</p>
+            <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 border-y border-[#E4E4E2] py-5 text-[length:calc(17*var(--px))]">
               <dt className="text-[#8A8887]">Kompaniya kodi</dt><dd className="font-bold">{created.slug}</dd>
               <dt className="text-[#8A8887]">Login</dt><dd className="font-bold">{created.login}</dd>
             </dl>
-            <button type="button" onClick={() => setStage('list')} className={cn('mt-8 inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[15px] font-bold text-white hover:bg-[#4a4748]', focusRing)}>
+            <button type="button" onClick={() => setStage('list')} className={cn('mt-8 inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748]', focusRing)}>
               Kompaniyalar röyxati
             </button>
           </section>

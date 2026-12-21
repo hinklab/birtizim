@@ -115,7 +115,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
           <section aria-labelledby="setup-modules">
             <div className="px-5 pb-6 pt-8 sm:px-8 lg:px-10">
               <h2 id="setup-modules" className="text-3xl font-bold tracking-tight sm:text-4xl">Qaysi bölimlar kerak?</h2>
-              <p className="mt-2 max-w-2xl text-[15px] text-[#6B6968] dark:text-[#94908d]">
+              <p className="mt-2 max-w-2xl text-[length:calc(15*var(--px))] text-[#6B6968] dark:text-[#94908d]">
                 Kerak emasini bosib öçiring. Öçirilgan bölim xodimlarning boş ekranida yopiq turadi, uning sahifalari oçilmaydi.
               </p>
               {hint && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700 dark:text-rose-400">{hint}</p>}
@@ -157,7 +157,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
       {/* Pastki qator: çapda — orqaga, örtada — qadamlar, öngda — keyingi bosqiç */}
       <footer className="fixed inset-x-0 bottom-0 z-10 flex h-20 items-center justify-between gap-3 border-t border-[#E4E4E2] bg-white px-5 dark:border-[#363433] dark:bg-[#1b1a1a] sm:px-8">
         <button type="button" onClick={() => setStep(steps[index - 1])} disabled={index === 0 || busy}
-          className={cn('inline-flex h-12 items-center gap-2 rounded-lg border border-[#E4E4E2] px-4 text-[15px] font-semibold hover:bg-[#F5F5F4] disabled:invisible dark:border-[#454242] dark:hover:bg-white/5', focusRing)}>
+          className={cn('inline-flex h-12 items-center gap-2 rounded-lg border border-[#E4E4E2] px-4 text-[length:calc(15*var(--px))] font-semibold hover:bg-[#F5F5F4] disabled:invisible dark:border-[#454242] dark:hover:bg-white/5', focusRing)}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />Orqaga
         </button>
         <ol className="hidden min-w-0 items-center gap-1 md:flex" aria-label="Qadamlar">
@@ -177,7 +177,7 @@ export function SetupWizard({ initial, onSave, onClose, title = 'Tizimni sozlaş
         <div className="flex items-center gap-3">
           {err && <span role="alert" className="max-w-[16rem] text-right text-sm font-semibold text-rose-700 dark:text-rose-400">{err}</span>}
           <button type="button" disabled={busy} onClick={() => (isLast ? void save() : setStep(steps[index + 1]))}
-            className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-60 dark:bg-[#eceae8] dark:text-[#1b1a1a] dark:hover:bg-white', focusRing)}>
+            className={cn('inline-flex h-12 items-center gap-2 rounded-lg bg-[#373435] px-6 text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748] disabled:opacity-60 dark:bg-[#eceae8] dark:text-[#1b1a1a] dark:hover:bg-white', focusRing)}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {isLast ? saveLabel : 'Keyingi bosqiç'}
             {!isLast && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
@@ -218,7 +218,7 @@ function ModuleStep({ moduleId, navOff, features, mainLineName, onMainLineName, 
                   className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70',
                     on ? 'text-white' : 'text-white/30')}>
                   <i.icon size={20} className="shrink-0" aria-hidden="true" />
-                  <span className={cn('flex-1 truncate text-[15px]', on ? 'font-semibold' : 'font-medium')}>{i.label}</span>
+                  <span className={cn('flex-1 truncate text-[length:calc(15*var(--px))]', on ? 'font-semibold' : 'font-medium')}>{i.label}</span>
                   <Mark on={on} light />
                 </button>
               </li>
@@ -229,7 +229,7 @@ function ModuleStep({ moduleId, navOff, features, mainLineName, onMainLineName, 
 
       <div className="px-5 pb-10 pt-8 sm:px-8 lg:px-12">
         <h2 id="setup-module" className="text-3xl font-bold tracking-tight sm:text-4xl">{mod.name} menyusi</h2>
-        <p className="mt-2 max-w-xl text-[15px] text-[#6B6968] dark:text-[#94908d]">
+        <p className="mt-2 max-w-xl text-[length:calc(15*var(--px))] text-[#6B6968] dark:text-[#94908d]">
           Çapdagi bandlarni bosib yoqing yoki öçiring. Öçirilgan band xodimlar menyusida körinmaydi va sahifasi oçilmaydi.
         </p>
         {mod.empty && <p className="mt-3 max-w-xl text-sm font-medium text-[#8A8887] dark:text-[#94908d]">Bu bölimning sahifalari hali tayyor emas — yoqiq bölsa ham içi böş turadi.</p>}
@@ -248,7 +248,7 @@ function ModuleStep({ moduleId, navOff, features, mainLineName, onMainLineName, 
                       className={cn('flex w-full items-start gap-4 py-4 text-left', focusRing)}>
                       <span className="mt-0.5"><Mark on={on} /></span>
                       <span className="min-w-0">
-                        <span className={cn('block text-[17px] tracking-tight', on ? 'font-bold' : 'font-semibold text-[#6B6968] dark:text-[#94908d]')}>{COMPANY_FEATURES[k].label}</span>
+                        <span className={cn('block text-[length:calc(17*var(--px))] tracking-tight', on ? 'font-bold' : 'font-semibold text-[#6B6968] dark:text-[#94908d]')}>{COMPANY_FEATURES[k].label}</span>
                         <span className="mt-0.5 block text-sm text-[#8A8887] dark:text-[#7a7673]">{COMPANY_FEATURES[k].about}</span>
                       </span>
                     </button>
@@ -258,10 +258,10 @@ function ModuleStep({ moduleId, navOff, features, mainLineName, onMainLineName, 
             </ul>
             {lineFeature && features.has(lineFeature) && (
               <label className="mt-6 block max-w-sm">
-                <span className="block text-[15px] font-semibold">Asosiy yönaliş nomi</span>
+                <span className="block text-[length:calc(15*var(--px))] font-semibold">Asosiy yönaliş nomi</span>
                 <span className="mt-0.5 block text-sm text-[#8A8887] dark:text-[#7a7673]">Almaştirgiçda UV yonida çiqadi. Masalan: Zavod.</span>
                 <input value={mainLineName} onChange={(e) => onMainLineName(e.target.value)} maxLength={24} placeholder={DEFAULT_MAIN_LINE_NAME}
-                  className="mt-2 h-12 w-full rounded-lg border border-[#E4E4E2] bg-white px-3 text-[15px] outline-none focus:border-[#373435] dark:border-[#454242] dark:bg-transparent dark:focus:border-[#eceae8]" />
+                  className="mt-2 h-12 w-full rounded-lg border border-[#E4E4E2] bg-white px-3 text-[length:calc(15*var(--px))] outline-none focus:border-[#373435] dark:border-[#454242] dark:bg-transparent dark:focus:border-[#eceae8]" />
               </label>
             )}
           </div>

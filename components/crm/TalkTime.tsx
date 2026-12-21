@@ -58,7 +58,7 @@ export function TalkTime() {
     <>
       <button type="button" onClick={() => setOpen(true)}
         title={`Bugun gaplaşdim: ${hm(today.min)} · maqsad ${hm(target)}`}
-        className="relative h-10 sm:h-11 px-3.5 sm:px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2.5">
+        className="relative h-10 sm:h-11 px-3.5 sm:px-4 rounded-lg border border-slate-200 bg-white text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2.5">
         <PhoneCall className="w-4 h-4" aria-hidden="true" />
         <span className="tabular-nums">{hm(today.min)}<span className="font-normal text-slate-400"> / {hm(target)}</span></span>
         <span className="hidden sm:block h-1.5 w-12 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">

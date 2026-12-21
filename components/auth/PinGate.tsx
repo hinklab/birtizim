@@ -138,7 +138,7 @@ function PinScreen({ name, avatarUrl, checking, onUnlock }: { name?: string; ava
       {checking ? (
         <Loader2 className="w-6 h-6 text-slate-400 animate-spin" aria-label="Tekshirilmoqda" />
       ) : (
-        <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', visualDuration: 0.3, bounce: 0.1 }} className="w-full max-w-[320px] flex flex-col items-center text-center">
+        <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', visualDuration: 0.3, bounce: 0.1 }} className="w-full max-w-[calc(320*var(--px))] flex flex-col items-center text-center">
           {avatarUrl
             ? <img src={avatarUrl} alt="" className="w-16 h-16 rounded-full object-cover ring-4 ring-white shadow-sm" />
             : <span className="w-16 h-16 rounded-full bg-slate-900 text-white text-lg font-semibold flex items-center justify-center ring-4 ring-white" aria-hidden="true">{initials}</span>}
@@ -150,14 +150,14 @@ function PinScreen({ name, avatarUrl, checking, onUnlock }: { name?: string; ava
               <span key={i} className={cn('w-3.5 h-3.5 rounded-full transition-colors duration-150', i < pin.length ? 'bg-slate-900' : 'bg-slate-300')} />
             ))}
           </div>
-          <p className={cn('mt-4 min-h-[20px] text-sm', error ? 'text-rose-600' : 'text-transparent')} role="alert">{error || '.'}</p>
+          <p className={cn('mt-4 min-h-[calc(20*var(--px))] text-sm', error ? 'text-rose-600' : 'text-transparent')} role="alert">{error || '.'}</p>
 
           <div className="mt-3 grid grid-cols-3 gap-3">
             {keys.map((k) => <Key key={k} onClick={() => press(k)} disabled={busy}>{k}</Key>)}
             <span aria-hidden="true" />
             <Key onClick={() => press('0')} disabled={busy}>0</Key>
             <button type="button" onClick={back} disabled={busy || !pin} aria-label="Öçiriş"
-              className="w-[72px] h-[72px] rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-200/70 disabled:opacity-30 outline-none focus-visible:ring-2 focus-visible:ring-blue-300 transition-colors">
+              className="w-[calc(72*var(--px))] h-[calc(72*var(--px))] rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-200/70 disabled:opacity-30 outline-none focus-visible:ring-2 focus-visible:ring-blue-300 transition-colors">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Delete className="w-6 h-6" />}
             </button>
           </div>
@@ -174,7 +174,7 @@ function PinScreen({ name, avatarUrl, checking, onUnlock }: { name?: string; ava
 function Key({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="w-[72px] h-[72px] rounded-full bg-white text-2xl font-medium text-slate-900 tabular-nums shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200 hover:bg-slate-50 active:scale-95 active:bg-slate-100 disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-[transform,background-color]">
+      className="w-[calc(72*var(--px))] h-[calc(72*var(--px))] rounded-full bg-white text-2xl font-medium text-slate-900 tabular-nums shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200 hover:bg-slate-50 active:scale-95 active:bg-slate-100 disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-[transform,background-color]">
       {children}
     </button>
   )

@@ -63,7 +63,7 @@ export function BoardMenu({ at, heading, items, initialView, onClose }: {
           <label className="block text-xs font-semibold text-slate-500">{open.label}
             <input autoFocus value={text} onChange={(e) => setText(e.target.value)} maxLength={40} placeholder={open.placeholder}
               onFocus={(e) => e.currentTarget.select()}
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] font-medium text-slate-900 outline-none" />
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] font-medium text-slate-900 outline-none" />
           </label>
           <div className="mt-2 flex justify-end gap-1.5">
             <button type="button" onClick={() => (initialView !== undefined ? onClose() : setView(null))} className="h-9 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Bekor</button>

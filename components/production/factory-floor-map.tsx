@@ -381,7 +381,7 @@ export function FactoryFloorMap() {
       {/* ============================================================== */}
       {/* 2D VECTOR BLUEPRINT MAP CONTAINER                             */}
       {/* ============================================================== */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col flex-1 w-full xl:h-[calc(100vh-140px)] xl:max-h-[calc(100vh-140px)] min-h-[460px]">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col flex-1 w-full xl:h-[calc(100vh-140px)] xl:max-h-[calc(100vh-140px)] min-h-[calc(460*var(--px))]">
         {/* Top Control Bar */}
         <div className="shrink-0 p-3 px-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-3">
           {/* Title */}
@@ -602,7 +602,7 @@ export function FactoryFloorMap() {
                     x="19496"
                     y="19280"
                     textAnchor="middle"
-                    className="cad-label-pillar fill-slate-800 font-bold text-[550px] pointer-events-none select-none"
+                    className="cad-label-pillar fill-slate-800 font-bold text-[length:calc(550*var(--px))] pointer-events-none select-none"
                   >
                     USTUN
                   </text>
@@ -670,7 +670,7 @@ export function FactoryFloorMap() {
                 <rect x="22904.57" y="19687.49" width="3999.32" height="1799.69" rx="100" className="fill-amber-50 stroke-amber-300 stroke-[40] transition-colors group-hover:fill-amber-100" />
                 <rect x="22904.57" y="17887.8" width="3999.32" height="1799.69" rx="100" className="fill-amber-50 stroke-amber-300 stroke-[40] transition-colors group-hover:fill-amber-100" />
                 <rect x="22904.57" y="16088.1" width="3999.32" height="1799.69" rx="100" className="fill-amber-50 stroke-amber-300 stroke-[40] transition-colors group-hover:fill-amber-100" />
-                <text x="24904" y="19000" textAnchor="middle" className="cad-label-table fill-amber-800 font-semibold text-[420px] pointer-events-none">
+                <text x="24904" y="19000" textAnchor="middle" className="cad-label-table fill-amber-800 font-semibold text-[length:calc(420*var(--px))] pointer-events-none">
                   Ovqatlaniş Stoli
                 </text>
               </g>
@@ -693,7 +693,7 @@ export function FactoryFloorMap() {
                 <rect transform="matrix(0.386906 -0.654644 0.259892 0.153601 33786.1 2679.66)" width="1840.16" height="3778.88" rx="920.08" ry="920.08" className="fill-slate-200 stroke-slate-400 stroke-[35]" />
                 {/* Armchair Right */}
                 <rect transform="matrix(-0.386906 -0.654644 -0.259892 0.153601 40916.7 2679.66)" width="1840.16" height="3778.88" rx="920.08" ry="920.08" className="fill-slate-200 stroke-slate-400 stroke-[35]" />
-                <text x="37315" y="3000" textAnchor="middle" className="cad-label-table fill-slate-700 font-medium text-[380px] pointer-events-none">
+                <text x="37315" y="3000" textAnchor="middle" className="cad-label-table fill-slate-700 font-medium text-[length:calc(380*var(--px))] pointer-events-none">
                   Mijoz bilan suhbat
                 </text>
               </g>
@@ -722,7 +722,7 @@ export function FactoryFloorMap() {
                     )}
                   />
                   <circle cx="2800" cy="1900" r="140" className="fill-emerald-500 animate-pulse" />
-                  <text x="2800" y="2400" textAnchor="middle" className="cad-label-table fill-slate-800 font-bold text-[380px] pointer-events-none">
+                  <text x="2800" y="2400" textAnchor="middle" className="cad-label-table fill-slate-800 font-bold text-[length:calc(380*var(--px))] pointer-events-none">
                     Riso #1
                   </text>
                 </g>
@@ -747,7 +747,7 @@ export function FactoryFloorMap() {
                     )}
                   />
                   <circle cx="6200" cy="1900" r="140" className="fill-emerald-500 animate-pulse" />
-                  <text x="6200" y="2400" textAnchor="middle" className="cad-label-table fill-slate-800 font-bold text-[380px] pointer-events-none">
+                  <text x="6200" y="2400" textAnchor="middle" className="cad-label-table fill-slate-800 font-bold text-[length:calc(380*var(--px))] pointer-events-none">
                     Riso #2
                   </text>
                 </g>
@@ -801,7 +801,7 @@ export function FactoryFloorMap() {
                   <circle cx="11400" cy="1400" r="140" className="fill-emerald-500 animate-pulse" />
                   <circle cx="15400" cy="1400" r="140" className="fill-emerald-500 animate-pulse" />
                   <circle cx="19400" cy="1400" r="140" className="fill-emerald-500 animate-pulse" />
-                  <text x="16800" y="2100" textAnchor="middle" className="cad-label-table fill-amber-900 font-bold text-[550px] pointer-events-none">
+                  <text x="16800" y="2100" textAnchor="middle" className="cad-label-table fill-amber-900 font-bold text-[length:calc(550*var(--px))] pointer-events-none">
                     5350 PRINTERLAR STELLAJI (KLASTER)
                   </text>
                 </g>
@@ -818,7 +818,7 @@ export function FactoryFloorMap() {
                   <rect transform="matrix(6.16305E-14 -2.17336 0.47625 1.17803E-14 2299.61 13929)" width="1840.16" height="3778.88" rx="60" className="fill-white stroke-slate-300 stroke-[40] group-hover:stroke-amber-400" />
                   <rect transform="matrix(6.16305E-14 -2.17336 0.47625 1.17803E-14 2299.61 17928.3)" width="1840.16" height="3778.88" rx="60" className="fill-white stroke-slate-300 stroke-[40] group-hover:stroke-amber-400" />
                   <rect transform="matrix(6.84783E-14 -2.17336 0.529166 1.17803E-14 499.917 8979.8)" width="1840.16" height="3778.88" rx="60" className="fill-white stroke-slate-300 stroke-[40] group-hover:stroke-amber-400" />
-                  <text x="1800" y="11500" textAnchor="middle" transform="rotate(-90 1800 11500)" className="cad-label-table fill-slate-600 font-semibold text-[400px] pointer-events-none">
+                  <text x="1800" y="11500" textAnchor="middle" transform="rotate(-90 1800 11500)" className="cad-label-table fill-slate-600 font-semibold text-[length:calc(400*var(--px))] pointer-events-none">
                     Yordamçi Peçat
                   </text>
                 </g>
@@ -851,10 +851,10 @@ export function FactoryFloorMap() {
                   {/* Cutting blade accent line */}
                   <line x1="1000" y1="21000" x2="4000" y2="21000" stroke="#6366f1" strokeWidth="60" strokeDasharray="150,100" />
                   <circle cx="1000" cy="19500" r="140" className="fill-emerald-500 animate-pulse" />
-                  <text x="2500" y="20200" textAnchor="middle" className="cad-label-table fill-indigo-900 font-bold text-[480px] pointer-events-none">
+                  <text x="2500" y="20200" textAnchor="middle" className="cad-label-table fill-indigo-900 font-bold text-[length:calc(480*var(--px))] pointer-events-none">
                     QIRQIŞ
                   </text>
-                  <text x="2500" y="22200" textAnchor="middle" className="cad-label-table fill-slate-500 font-medium text-[340px] pointer-events-none">
+                  <text x="2500" y="22200" textAnchor="middle" className="cad-label-table fill-slate-500 font-medium text-[length:calc(340*var(--px))] pointer-events-none">
                     (Gilotina)
                   </text>
                 </g>
@@ -880,7 +880,7 @@ export function FactoryFloorMap() {
                     )}
                   />
                   <circle cx="1000" cy="24500" r="120" className="fill-emerald-500 animate-pulse" />
-                  <text x="2500" y="25100" textAnchor="middle" className="cad-label-table fill-indigo-900 font-bold text-[420px] pointer-events-none">
+                  <text x="2500" y="25100" textAnchor="middle" className="cad-label-table fill-indigo-900 font-bold text-[length:calc(420*var(--px))] pointer-events-none">
                     KLEY (TERMOKLEY)
                   </text>
                 </g>
@@ -908,7 +908,7 @@ export function FactoryFloorMap() {
                   {/* Roll indication lines */}
                   <line x1="1200" y1="27800" x2="7500" y2="27800" stroke="#818cf8" strokeWidth="50" />
                   <circle cx="1200" cy="26800" r="140" className="fill-emerald-500 animate-pulse" />
-                  <text x="4300" y="28200" textAnchor="middle" className="cad-label-table fill-indigo-900 font-bold text-[500px] pointer-events-none">
+                  <text x="4300" y="28200" textAnchor="middle" className="cad-label-table fill-indigo-900 font-bold text-[length:calc(500*var(--px))] pointer-events-none">
                     LAMINATSIYA (RULON)
                   </text>
                 </g>
@@ -935,10 +935,10 @@ export function FactoryFloorMap() {
                   <rect x="11600" y="18500" width="1200" height="900" rx="40" className="fill-amber-200 stroke-amber-500 stroke-[30]" />
 
                   <circle cx="11800" cy="17000" r="140" className="fill-emerald-500 animate-pulse" />
-                  <text x="13250" y="17200" textAnchor="middle" className="cad-label-table fill-indigo-950 font-bold text-[520px] pointer-events-none">
+                  <text x="13250" y="17200" textAnchor="middle" className="cad-label-table fill-indigo-950 font-bold text-[length:calc(520*var(--px))] pointer-events-none">
                     TIKIŞ & MONTAJ
                   </text>
-                  <text x="13250" y="17900" textAnchor="middle" className="cad-label-table fill-slate-500 font-medium text-[340px] pointer-events-none">
+                  <text x="13250" y="17900" textAnchor="middle" className="cad-label-table fill-slate-500 font-medium text-[length:calc(340*var(--px))] pointer-events-none">
                     (Markaziy stollar)
                   </text>
                 </g>
@@ -956,7 +956,7 @@ export function FactoryFloorMap() {
                   <rect transform="matrix(-1.63211E-13 -2.17336 0.529166 -4.46311E-14 18369.5 27595.3)" width="1840.16" height="3778.88" rx="60" className="fill-white stroke-slate-300 stroke-[40] group-hover:stroke-indigo-400" />
                   <rect x="16369.88" y="27595.29" width="3999.32" height="1999.66" rx="60" className="fill-white stroke-slate-300 stroke-[40] group-hover:stroke-indigo-400" />
                   <rect x="20369.2" y="27595.29" width="3999.32" height="1999.66" rx="60" className="fill-white stroke-slate-300 stroke-[40] group-hover:stroke-indigo-400" />
-                  <text x="14500" y="28700" textAnchor="middle" className="cad-label-table fill-slate-700 font-semibold text-[440px] pointer-events-none">
+                  <text x="14500" y="28700" textAnchor="middle" className="cad-label-table fill-slate-700 font-semibold text-[length:calc(440*var(--px))] pointer-events-none">
                     Qöşimça Işlov Beriş Liniyasi
                   </text>
                 </g>
@@ -984,10 +984,10 @@ export function FactoryFloorMap() {
                 <rect x="31400" y="18100" width="800" height="600" rx="30" className="fill-emerald-200 stroke-emerald-600 stroke-[25]" />
 
                 <circle cx="31700" cy="19000" r="140" className="fill-emerald-500 animate-pulse" />
-                <text x="31700" y="24500" textAnchor="middle" className="cad-label fill-emerald-900 font-bold text-[550px] pointer-events-none">
+                <text x="31700" y="24500" textAnchor="middle" className="cad-label fill-emerald-900 font-bold text-[length:calc(550*var(--px))] pointer-events-none">
                   TAYYOR MAHSULOTLAR
                 </text>
-                <text x="31700" y="25200" textAnchor="middle" className="cad-label fill-emerald-700 font-medium text-[360px] pointer-events-none">
+                <text x="31700" y="25200" textAnchor="middle" className="cad-label fill-emerald-700 font-medium text-[length:calc(360*var(--px))] pointer-events-none">
                   (OTK va Qadoqlaş Stoli)
                 </text>
               </g>
@@ -1014,10 +1014,10 @@ export function FactoryFloorMap() {
                 <rect x="37200" y="26000" width="1200" height="200" rx="30" className="fill-purple-600" />
 
                 <circle cx="40000" cy="21000" r="140" className="fill-purple-500 animate-pulse" />
-                <text x="40000" y="21800" textAnchor="middle" className="cad-label fill-purple-950 font-bold text-[540px] pointer-events-none">
+                <text x="40000" y="21800" textAnchor="middle" className="cad-label fill-purple-950 font-bold text-[length:calc(540*var(--px))] pointer-events-none">
                   DIZAYN & MENEJERLAR
                 </text>
-                <text x="40000" y="22500" textAnchor="middle" className="cad-label fill-purple-700 font-medium text-[360px] pointer-events-none">
+                <text x="40000" y="22500" textAnchor="middle" className="cad-label fill-purple-700 font-medium text-[length:calc(360*var(--px))] pointer-events-none">
                   (5 ta kompyuter stoli)
                 </text>
               </g>
@@ -1241,7 +1241,7 @@ export function FactoryFloorMap() {
             </div>
 
             {/* Modal Body: Image Preview */}
-            <div className="relative flex-1 bg-black p-4 flex items-center justify-center min-h-[380px] overflow-auto">
+            <div className="relative flex-1 bg-black p-4 flex items-center justify-center min-h-[calc(380*var(--px))] overflow-auto">
               {cctvModal.cameraId === 'camera_1' && (
                 <div className="relative w-full max-w-3xl aspect-[16/9]">
                   <Image

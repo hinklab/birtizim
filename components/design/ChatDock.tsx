@@ -38,7 +38,7 @@ export function ChatDock({ open, onOpen, children }: {
       {/* O'rovchi — oddiy div (m.div): oq yumaloq kartalarga global CSS position:relative beradi, fixed shu yerda turadi.
           2xl:!mt-0 — ota konteynerning space-y oralig'i fixed panelni pastga surmasin */}
       <m.div
-        className="2xl:fixed 2xl:inset-y-0 2xl:right-0 2xl:z-30 2xl:!mt-0 2xl:w-[460px] 2xl:shadow-[-8px_0_24px_-12px_rgba(15,23,42,0.18)]"
+        className="2xl:fixed 2xl:inset-y-0 2xl:right-0 2xl:z-30 2xl:!mt-0 2xl:w-[calc(460*var(--px))] 2xl:shadow-[-8px_0_24px_-12px_rgba(15,23,42,0.18)]"
         initial={false}
         animate={{ x: hidden ? '100%' : 0 }}
         transition={PANEL_SPRING}

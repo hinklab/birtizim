@@ -213,7 +213,7 @@ function RangePopover({ from, to, anchorRef, popRef, onClose, onPick }: {
     >
       {/* Tez tanlovlar */}
       {/* Telefonda tez tanlovlar kalendar enida suriladi — oyna ekranning chap chetidan chiqib ketardi */}
-      <ul className="flex sm:flex-col gap-1 overflow-x-auto p-2 max-sm:max-w-[292px] sm:w-[150px] border-b sm:border-b-0 sm:border-r border-slate-100 bg-slate-50/70">
+      <ul className="flex sm:flex-col gap-1 overflow-x-auto p-2 max-sm:max-w-[calc(292*var(--px))] sm:w-[calc(150*var(--px))] border-b sm:border-b-0 sm:border-r border-slate-100 bg-slate-50/70">
         {presets().map((p) => (
           <li key={p.label}>
             <button
@@ -231,7 +231,7 @@ function RangePopover({ from, to, anchorRef, popRef, onClose, onPick }: {
         ))}
       </ul>
 
-      <div className="w-[292px] p-3">
+      <div className="w-[calc(292*var(--px))] p-3">
         <div className="flex items-center justify-between mb-2">
           <button type="button" onClick={() => shift(-1)} aria-label="Oldingi oy" className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100">
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />

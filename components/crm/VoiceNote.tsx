@@ -155,7 +155,7 @@ export function VoiceNote({ src, duration, ours = false, tone: look = 'tg', clas
     : { btn: 'bg-sky-500 text-white', on: 'bg-sky-500', off: 'bg-slate-300', meta: 'text-slate-500', speed: 'text-slate-600 hover:bg-slate-100' }
 
   return (
-    <div ref={boxRef} className={cn('flex items-center gap-3 w-[300px] max-w-full py-0.5', className)}>
+    <div ref={boxRef} className={cn('flex items-center gap-3 w-[calc(300*var(--px))] max-w-full py-0.5', className)}>
       <audio ref={audioRef} src={src} preload={lazy ? 'none' : 'metadata'}
         onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setTotal(d) }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}

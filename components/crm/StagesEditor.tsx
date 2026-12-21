@@ -14,7 +14,7 @@ import {
   type CustomStageBase, type LeadStage, type StageConfig,
 } from '@/lib/crm/stages'
 
-const input = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 placeholder:text-slate-400'
+const input = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] text-slate-900 placeholder:text-slate-400'
 const iconBtn = 'h-11 w-10 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-30 transition-colors'
 
 const isBase = (k: string): k is LeadStage => (LEAD_STAGES as readonly string[]).includes(k)
@@ -162,25 +162,25 @@ export function StagesEditor() {
           <form className="mt-4 flex max-w-2xl flex-wrap gap-2 sm:flex-nowrap" onSubmit={(e) => { e.preventDefault(); add() }}>
             <select value={draftBase} onChange={(e) => setDraftBase(e.target.value as CustomStageBase)} disabled={full}
               aria-label="Yangi bosqiç turi" title={CUSTOM_BASE_INFO[draftBase].rule}
-              className="h-11 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900">
+              className="h-11 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] text-slate-900">
               {CUSTOM_STAGE_BASES.map((b) => <option key={b} value={b}>{CUSTOM_BASE_INFO[b].name}</option>)}
             </select>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} disabled={full}
               placeholder={full ? `Köpi bilan ${MAX_CUSTOM_STAGES} ta qöşimça bosqiç` : draftBase === 'thinking' ? 'Masalan: Keyingi oy' : draftBase === 'lost' ? 'Masalan: Raqobatçiga ketdi' : 'Masalan: Taklif yuborildi'}
               aria-label="Yangi bosqiç nomi" className={input} />
             <button type="submit" disabled={!draft.trim() || full}
-              className="h-11 shrink-0 rounded-lg border border-slate-900 px-4 text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-40 transition-colors">
+              className="h-11 shrink-0 rounded-lg border border-slate-900 px-4 text-[length:calc(15*var(--px))] font-semibold text-slate-900 inline-flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-40 transition-colors">
               <Plus className="w-4 h-4" aria-hidden="true" /> Bosqiç qöşiş
             </button>
           </form>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => void post({ labels: cfg.labels, columns: cfg.columns, custom: cfg.custom })} disabled={!dirty || busy}
-              className="h-11 rounded-lg bg-[#373435] px-5 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors">
+              className="h-11 rounded-lg bg-[#373435] px-5 text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors">
               Saqlaş
             </button>
             <button type="button" onClick={() => void post({ reset: true })} disabled={busy || (isDefault && !dirty)}
-              className="h-11 rounded-lg border border-slate-200 px-4 text-[15px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors">
+              className="h-11 rounded-lg border border-slate-200 px-4 text-[length:calc(15*var(--px))] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors">
               Standartga qaytariş
             </button>
             {dirty && !busy && <span className="text-sm text-slate-600">Özgarişlar hali saqlanmagan.</span>}

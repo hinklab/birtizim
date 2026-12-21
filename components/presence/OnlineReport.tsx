@@ -96,7 +96,7 @@ export function OnlineReport() {
 
       {err && <p className="mt-4 rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-3">{err}</p>}
       {r && (mode === 'day' ? <DayView r={r} live={liveOn ? live : null} /> : <WeekView r={r} />)}
-      <p className="mt-4 lg:mt-2 text-xs lg:text-[11px] text-slate-400 shrink-0">
+      <p className="mt-4 lg:mt-2 text-xs lg:text-[length:calc(11*var(--px))] text-slate-400 shrink-0">
         Faol — sayt ochiq, oyna tanlangan va oxirgi 10 daqiqada harakat bor (call center: qöng‘iroq vaqti ham). Harakatsiz — 10 daqiqadan köp harakat yöq.
         Boşqa oynada — boşqa varaq yoki dastur tanlangan. Böş joy — oflayn. Bugungi kun jonli yangilanadi; to'liq tarix brauzerdan 10 daqiqada bir marta saqlanadi.
         Seh xodimlari (stanokdagi iş) saytda körinmaydi.
@@ -150,7 +150,7 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
 
       {/* Xodim juda köp bölsa (ekranga sig'masa) — faqat jadval içi aylanadi */}
       <div className="overflow-x-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
-        <table className="w-full text-sm min-w-[980px] lg:min-w-0 lg:h-full">
+        <table className="w-full text-sm min-w-[calc(980*var(--px))] lg:min-w-0 lg:h-full">
           <thead>
             <tr className="text-left text-xs text-slate-500">
               <th className="py-2 pl-5 pr-3 font-medium w-56 lg:w-44">Xodim</th>
@@ -206,7 +206,7 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
                   </td>
                   <td className="py-2.5 lg:py-1 px-3 text-right tabular-nums">
                     {none ? '—' : dur(d.active)}
-                    {p.callMs > 0 && <span className="flex lg:inline-flex lg:ml-2 text-[11px] text-slate-400 items-center gap-1 justify-end" title="Qöng‘iroqda"><Phone className="w-3 h-3" />{dur(p.callMs)}</span>}
+                    {p.callMs > 0 && <span className="flex lg:inline-flex lg:ml-2 text-[length:calc(11*var(--px))] text-slate-400 items-center gap-1 justify-end" title="Qöng‘iroqda"><Phone className="w-3 h-3" />{dur(p.callMs)}</span>}
                   </td>
                   <td className="py-2.5 lg:py-1 px-3 text-right tabular-nums">{d.workMs && !none ? dur(Math.max(0, d.workMs - d.active)) : '—'}</td>
                   <td className={cn('py-2.5 lg:py-1 px-3 text-right tabular-nums font-medium', none ? '' : pct(d.active, d.workMs) >= 70 ? 'text-emerald-700' : pct(d.active, d.workMs) >= 40 ? 'text-amber-700' : 'text-rose-700')}>
@@ -216,7 +216,7 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
                     {/* Kech kelgan: telefonda pastida yozuv, kompyuterda — qizil vaqt (izohi ustiga olib borilganda) */}
                     <span className={cn(d.lateMin != null && d.lateMin >= 10 && 'lg:text-rose-600')}
                       title={d.lateMin != null && d.lateMin >= 10 ? `${dur(d.lateMin * 60_000)} kech` : undefined}>{hm(d.first)}</span>
-                    {d.lateMin != null && d.lateMin >= 10 && <span className="block text-[11px] text-rose-600 lg:hidden">{dur(d.lateMin * 60_000)} kech</span>}
+                    {d.lateMin != null && d.lateMin >= 10 && <span className="block text-[length:calc(11*var(--px))] text-rose-600 lg:hidden">{dur(d.lateMin * 60_000)} kech</span>}
                   </td>
                 </tr>
               )
@@ -231,7 +231,7 @@ function DayView({ r, live }: { r: Report; live: Record<string, LivePerson> | nu
 function WeekView({ r }: { r: Report }) {
   return (
     <div className="mt-4 lg:mt-3 rounded-xl border border-slate-200 bg-white overflow-x-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
-      <table className="w-full text-sm min-w-[900px] lg:min-w-0 lg:h-full">
+      <table className="w-full text-sm min-w-[calc(900*var(--px))] lg:min-w-0 lg:h-full">
         <thead>
           <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
             <th className="py-2.5 pl-5 pr-3 font-medium w-56 lg:w-40">Xodim</th>
@@ -258,7 +258,7 @@ function WeekView({ r }: { r: Report }) {
                         <span title={`Faol ${dur(d.active)} (${v}%) · kirdi ${hm(d.first)}`}
                           className={cn('inline-block min-w-[3.5rem] lg:min-w-0 rounded-md px-2 lg:px-1.5 py-1 lg:py-0.5 text-xs font-medium whitespace-nowrap', v >= 70 ? 'bg-emerald-50 text-emerald-800' : v >= 40 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700')}>
                           {dur(d.active).replace(' daq', 'd').replace(' s ', 's ')}
-                          <span className="block lg:hidden text-[10px] opacity-70">{v}%</span>
+                          <span className="block lg:hidden text-[length:calc(10*var(--px))] opacity-70">{v}%</span>
                         </span>
                       ) : <span className="text-slate-300">—</span>}
                     </td>

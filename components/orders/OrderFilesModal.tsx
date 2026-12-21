@@ -168,7 +168,7 @@ export function OrderFilesModal({
 
       <div className="px-6 py-4 border-b border-gray-100 shrink-0">
         <div className="flex flex-wrap items-end gap-2">
-          <div className="flex-1 min-w-[180px]">
+          <div className="flex-1 min-w-[calc(180*var(--px))]">
             <span id="file-kind-label" className="block text-xs font-medium text-slate-600 mb-1.5">Fayl turi</span>
             {/* Tanlov tugmalari: hammasi bir qarashda ko'rinadi, tanlangani ko'k (o'q tugmalari bilan ham almashadi) */}
             <div

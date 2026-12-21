@@ -132,13 +132,13 @@ function formatDisplayPhone(phone?: string | null): string {
 
 // ── Mijoz formasi: umumiy uslub va yordamçi komponentlar ─────────────────────
 const clientInputBase =
-  'w-full h-11 px-3.5 rounded-lg border bg-white text-[15px] text-slate-900 placeholder:text-slate-400 outline-none transition-colors'
+  'w-full h-11 px-3.5 rounded-lg border bg-white text-[length:calc(15*var(--px))] text-slate-900 placeholder:text-slate-400 outline-none transition-colors'
 
 function clientInputCls(invalid?: boolean, extra = ''): string {
   return `${clientInputBase} ${invalid ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200'} ${extra}`.trim()
 }
 
-const clientLabelCls = 'block text-[13px] font-medium text-slate-600 mb-1.5'
+const clientLabelCls = 'block text-[length:calc(13*var(--px))] font-medium text-slate-600 mb-1.5'
 
 type ClientFormErrors = {
   name?: string
@@ -933,7 +933,7 @@ export function AddClientModal({ isOpen, onClose, onSuccess, existingClients, re
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="h-11 px-4 rounded-lg text-[15px] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
+              className="h-11 px-4 rounded-lg text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
             >
               Bekor qiliş
             </button>
@@ -1383,7 +1383,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
               </div>
             )}
 
-            <dl className="rounded-lg border border-slate-200 divide-y divide-slate-200 text-[15px]">
+            <dl className="rounded-lg border border-slate-200 divide-y divide-slate-200 text-[length:calc(15*var(--px))]">
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <dt className="font-medium text-slate-600">Mijoz ID</dt>
                 <dd className="font-bold tabular-nums text-slate-900 truncate">{idCode || '—'}</dd>
@@ -1433,17 +1433,17 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
 
             <dl className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
               <div className="px-4 py-3">
-                <dt className="text-[13px] font-medium text-slate-600">Buyurtmalar</dt>
+                <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Buyurtmalar</dt>
                 <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">{shown.total_orders || 0} ta</dd>
               </div>
               <div className="px-4 py-3">
-                <dt className="text-[13px] font-medium text-slate-600">Oxirgi buyurtma</dt>
+                <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Oxirgi buyurtma</dt>
                 <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
                   {shown.last_order_date ? formatDate(shown.last_order_date) : '—'}
                 </dd>
               </div>
               <div className="px-4 py-3 min-w-0">
-                <dt className="text-[13px] font-medium text-slate-600">Jami xarid</dt>
+                <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Jami xarid</dt>
                 <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">
                   {formatCurrency(shown.total_spent || 0)}
                 </dd>
@@ -1461,13 +1461,13 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 {/* Balans: minus — qarz, plyus — oldindan to'lov (qarz va avans bitta raqamda) */}
                 <dl className="grid grid-cols-2 rounded-xl border border-slate-200 divide-x divide-slate-200">
                   <div className="px-4 py-3 min-w-0">
-                    <dt className="text-[13px] font-medium text-slate-600">Balans</dt>
+                    <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Balans</dt>
                     <dd className="mt-1 text-base font-semibold tabular-nums truncate">
                       <BalanceValue debt={fin.summary.debt} credit={fin.summary.credit} zero="0 söm" />
                     </dd>
                   </div>
                   <div className="px-4 py-3 min-w-0">
-                    <dt className="text-[13px] font-medium text-slate-600">Tölangan</dt>
+                    <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Tölangan</dt>
                     <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">{formatCurrency(fin.summary.paid)}</dd>
                   </div>
                 </dl>
@@ -1528,7 +1528,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 type="button"
                 onClick={startEditing}
                 disabled={loading}
-                className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none disabled:opacity-50"
+                className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[length:calc(15*var(--px))] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none disabled:opacity-50"
               >
                 <Pencil className="w-4 h-4" aria-hidden="true" />
                 Tahrirlaş
@@ -1690,7 +1690,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 setFormError(null)
               }}
               disabled={loading}
-              className="h-11 px-4 rounded-lg text-[15px] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
+              className="h-11 px-4 rounded-lg text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
             >
               Bekor qiliş
             </button>
@@ -1753,7 +1753,7 @@ function ClientDetailModal({ client, isOpen, onClose: closeNow, onSuccess, canCh
                 type="button"
                 onClick={onClose}
                 disabled={loading}
-                className="h-11 px-4 rounded-lg text-[15px] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
+                className="h-11 px-4 rounded-lg text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-400 outline-none disabled:opacity-50"
               >
                 Yopiş
               </button>
@@ -2096,7 +2096,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
                             <span className="sr-only">Holat: {st.label}</span>
                           </span>
                           <div className="min-w-0">
-                            <p className="text-[15px] font-bold text-slate-900 truncate max-w-[260px]" title={clientName}>{clientName}</p>
+                            <p className="text-[length:calc(15*var(--px))] font-bold text-slate-900 truncate max-w-[calc(260*var(--px))]" title={clientName}>{clientName}</p>
                             {idCode && idCode !== clientName && <p className="text-xs text-slate-400 truncate">{idCode}</p>}
                           </div>
                         </div>
@@ -2111,12 +2111,12 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
                               : <span className="text-slate-300">—</span>
                         })()}
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap hidden 2xl:table-cell max-w-[160px]" title={tg}>
+                      <td className="px-3 py-3 whitespace-nowrap hidden 2xl:table-cell max-w-[calc(160*var(--px))]" title={tg}>
                         {tg
                           ? <span className="inline-flex items-center gap-2 text-slate-600 truncate max-w-full"><Send className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" /><span className="truncate">{tg}</span></span>
                           : <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="px-3 py-3 hidden xl:table-cell max-w-[200px]" title={client.address || ''}>
+                      <td className="px-3 py-3 hidden xl:table-cell max-w-[calc(200*var(--px))]" title={client.address || ''}>
                         {client.address
                           ? <span className="inline-flex items-center gap-2 text-slate-600 truncate max-w-full"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" /><span className="truncate">{client.address}</span></span>
                           : <span className="text-slate-300">—</span>}
@@ -2133,7 +2133,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
                         <BalanceValue debt={client.debt || 0} credit={client.credit || 0} />
                       </td>
                       {/* Tezkor amallar — qator ustiga kelganda (yoki klaviatura bilan) körinadi */}
-                      <td className="pl-1 pr-3 py-2 w-[84px]">
+                      <td className="pl-1 pr-3 py-2 w-[calc(84*var(--px))]">
                         <div className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                           {tg && (
                             <a href={`https://t.me/${tg.slice(1)}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
@@ -2188,7 +2188,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
               {top && <Crown className="absolute -top-1.5 -right-1 w-3.5 h-3.5 text-amber-500" aria-hidden="true" />}
             </span>
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-slate-900 truncate max-w-[260px]" title={clientName}>{clientName}</p>
+              <p className="text-[length:calc(15*var(--px))] font-bold text-slate-900 truncate max-w-[calc(260*var(--px))]" title={clientName}>{clientName}</p>
               <p className="text-xs text-slate-400 truncate">
                 {hasFeature('clients_retail') ? `${idCode && idCode !== clientName ? `${idCode} · ` : ''}${isRetailClient(client) ? 'donalik' : 'asosiy'}` : (idCode && idCode !== clientName ? idCode : '')}
               </p>
@@ -2252,13 +2252,13 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
           onClick={() => downloadCsv(`mijozlar-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(
             ['Kod', 'Ism', 'Taşkilot', 'Telefon', 'Qöşimça telefon', 'Telegram', 'Manzil', 'Turi', 'Holat', 'Izoh'],
             filteredClients.map((c) => [c.client_code || '', [c.first_name, c.last_name].filter(Boolean).join(' '), c.company_name || '', c.phone_primary || '', c.phone_secondary || '', c.telegram_username || '', c.address || '', c.customer_segment || '', c.status || '', c.notes || ''])))}
-          className="max-sm:hidden h-11 px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
+          className="max-sm:hidden h-11 px-4 rounded-lg border border-slate-200 bg-white text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 inline-flex items-center gap-2 transition-colors">
           <Download className="w-4 h-4" aria-hidden="true" /> Eksport
         </button>
         <button
           onClick={() => setIsAddModalOpen(true)}
           aria-keyshortcuts="+"
-          className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[15px] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none"
+          className="h-11 px-5 rounded-lg bg-[#373435] hover:bg-[#4a4748] text-white text-[length:calc(15*var(--px))] font-bold inline-flex items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 outline-none"
         >
           <Plus className="w-4 h-4" aria-hidden="true" /> {kind === 'retail' ? 'Yangi donalik mijoz' : 'Yangi mijoz'}
         </button>
@@ -2295,7 +2295,7 @@ export function ClientsClient({ initial, canChat = false }: { initial?: ClientsI
             options={statusTabs.map((t) => ({ value: t.key, label: `${t.label} · ${t.count}` }))}
             onChange={setStatusFilter}
             ariaLabel="Mijoz holati"
-            className="min-w-[150px]"
+            className="min-w-[calc(150*var(--px))]"
           />
           </div>
           <label className="relative min-w-0 flex-1 sm:flex-none">

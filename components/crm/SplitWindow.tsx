@@ -18,10 +18,10 @@ export const EXIT_T = { type: 'tween', duration: 0.16, ease: [0.4, 0, 1, 1] } as
 /** Yopilish harakati davomiyligi (ms) — shundan keyin oyna yopiladi */
 export const SPLIT_EXIT_MS = 180
 /** Karta va suhbat sarlavhalari bir xil balandlikda — pastki chiziq bir to'g'rida */
-export const SPLIT_HEAD_H = 'h-[76px]'
+export const SPLIT_HEAD_H = 'h-[calc(76*var(--px))]'
 /** Pastki qism: karta tugmalari va suhbatning yozish maydoni — ustidagi chiziq bir to'g'rida */
-export const SPLIT_FOOT_H = 'h-[92px]'
-export const SPLIT_FOOT_MIN_H = 'min-h-[92px]'
+export const SPLIT_FOOT_H = 'h-[calc(92*var(--px))]'
+export const SPLIT_FOOT_MIN_H = 'min-h-[calc(92*var(--px))]'
 
 /** Keng ekran (≥1024 px) — suhbat o'ng yarmida */
 export function useWide() {
@@ -60,7 +60,7 @@ export function SplitWindow({ left, right, onClose, closing = false, narrowWidth
   const panel = 'bg-white w-full flex flex-col overflow-hidden'
   if (!wide) {
     return (
-      <Modal isOpen onClose={onClose} contentClassName="w-full max-w-[1180px] max-h-[92dvh] flex flex-col gap-3 overflow-y-auto">
+      <Modal isOpen onClose={onClose} contentClassName="w-full max-w-[calc(1180*var(--px))] max-h-[92dvh] flex flex-col gap-3 overflow-y-auto">
         <div className={cn(panel, 'rounded-2xl shadow-2xl max-h-[90dvh] min-w-0 shrink-0', narrowWidth)}>{left}</div>
         {right}
       </Modal>

@@ -21,7 +21,7 @@ export function FileLinkChip({ name, url, contentType }: { name: string; url: st
         <button type="button" onClick={() => setOpen(true)} aria-label={`${name} — köriş`}
           className="flex items-center gap-2 px-3 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm hover:bg-blue-100 transition-colors">
           <FileText className="w-4 h-4 flex-shrink-0" />
-          <span className="truncate max-w-[200px]">{name}</span>
+          <span className="truncate max-w-[calc(200*var(--px))]">{name}</span>
           <Play className="w-3.5 h-3.5 ml-1 flex-shrink-0 opacity-70" fill="currentColor" />
         </button>
         {open && <PdfViewer src={url} title={name} downloadUrl={url} onClose={() => setOpen(false)} />}
@@ -34,7 +34,7 @@ export function FileLinkChip({ name, url, contentType }: { name: string; url: st
       <a href={url} download={name} target="_blank" rel="noopener noreferrer"
         className="flex items-center gap-2 px-3 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm hover:bg-blue-100 transition-colors">
         <FileText className="w-4 h-4 flex-shrink-0" />
-        <span className="truncate max-w-[200px]">{name}</span>
+        <span className="truncate max-w-[calc(200*var(--px))]">{name}</span>
         <Download className="w-4 h-4 ml-1 flex-shrink-0" />
       </a>
     )
@@ -50,7 +50,7 @@ export function FileLinkChip({ name, url, contentType }: { name: string; url: st
           className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-100 transition-colors">
           {open ? <X className="w-4 h-4 flex-shrink-0" /> : <Play className="w-4 h-4 flex-shrink-0" fill="currentColor" />}
           <Icon className="w-4 h-4 flex-shrink-0 opacity-70" />
-          <span className="truncate max-w-[200px]">{name}</span>
+          <span className="truncate max-w-[calc(200*var(--px))]">{name}</span>
         </button>
       </div>
       {open && <MediaPlayer src={url} kind={media} title={name} autoPlay />}

@@ -1012,7 +1012,7 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="px-2 text-sm font-medium text-slate-900 min-w-[110px] text-center select-none tabular-nums">
+                <span className="px-2 text-sm font-medium text-slate-900 min-w-[calc(110*var(--px))] text-center select-none tabular-nums">
                   {MONTH_NAMES_UZ[currentMonth]} {currentYear}
                 </span>
                 <button
@@ -1317,7 +1317,7 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
                 </button>
               </div>
 
-              <div className="overflow-x-auto flex-1 max-h-[560px]">
+              <div className="overflow-x-auto flex-1 max-h-[calc(560*var(--px))]">
                 <table className="w-full text-sm text-left">
                   <thead className={THEAD}>
                     <tr>
@@ -1369,7 +1369,7 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
                 </button>
               </div>
 
-              <div className="overflow-x-auto flex-1 max-h-[560px]">
+              <div className="overflow-x-auto flex-1 max-h-[calc(560*var(--px))]">
                 <table className="w-full text-sm text-left">
                   <thead className={THEAD}>
                     <tr>
@@ -1744,7 +1744,7 @@ export default function FinanceClient({ canSeeTotals, role = '', initial }: { ca
               </div>
               <div className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <dt className="text-slate-500">Tavsif / mijoz</dt>
-                <dd className="font-medium text-slate-900 truncate max-w-[220px]">
+                <dd className="font-medium text-slate-900 truncate max-w-[calc(220*var(--px))]">
                   {deletingItem.description}
                 </dd>
               </div>

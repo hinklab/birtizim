@@ -110,7 +110,7 @@ export function MoizvonkiCheck() {
     <div className="mt-2 mb-4 rounded-lg border border-slate-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[15px] font-bold text-slate-900">Moi zvonki ulanişi</p>
+          <p className="text-[length:calc(15*var(--px))] font-bold text-slate-900">Moi zvonki ulanişi</p>
           <p className="mt-0.5 text-sm text-slate-600">Kalit işlayaptimi, qöng‘iroqlar hozir qaysi tizimga ketyapti va oxirgi 30 kunda nechta yozuv bor.</p>
         </div>
         <button type="button" onClick={() => void run()} disabled={busy}

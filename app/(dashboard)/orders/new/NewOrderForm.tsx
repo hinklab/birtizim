@@ -322,7 +322,7 @@ function Choice<T extends string>({
               onClick={() => onChange(o.value)}
               className={cn(
                 // 32 px (oldin 36): forma bir ekranga sig'sin (HOLAT.md 6.1, Y3)
-                'min-h-[32px] px-3 rounded-lg border text-sm font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap',
+                'min-h-[calc(32*var(--px))] px-3 rounded-lg border text-sm font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap',
                 active
                   ? 'border-slate-900 bg-slate-900 text-white'
                   : error
@@ -584,7 +584,7 @@ function CalendarPopover({
         top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? 'visible' : 'hidden',
         transformOrigin: pos?.up ? '90% 100%' : '90% 0%',
       }}
-      className="fixed z-[9500] w-[300px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
+      className="fixed z-[9500] w-[calc(300*var(--px))] rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
     >
       <div className="flex items-center justify-between mb-2">
         <button type="button" onClick={() => shiftMonth(-1)} disabled={!canPrev} aria-label="Oldingi oy"
@@ -742,7 +742,7 @@ function TimeField({ id, value, onChange, open, setOpen, dateIso, error }: {
         aria-describedby={error ? `${id}-error` : undefined}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'w-[100px] shrink-0 h-10 px-2.5 rounded-lg border bg-white text-sm tabular-nums inline-flex items-center justify-center gap-1.5 outline-none transition-colors',
+          'w-[calc(100*var(--px))] shrink-0 h-10 px-2.5 rounded-lg border bg-white text-sm tabular-nums inline-flex items-center justify-center gap-1.5 outline-none transition-colors',
           error ? 'border-red-300' : open ? 'border-slate-400' : 'border-slate-200 hover:border-slate-300 focus-visible:border-slate-400'
         )}
       >
@@ -820,10 +820,10 @@ function TimePopover({ value, dateIso, anchorRef, popRef, onPick, onClear, onClo
         top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? 'visible' : 'hidden',
         transformOrigin: pos?.up ? '85% 100%' : '85% 0%',
       }}
-      className="fixed z-[9500] w-[248px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
+      className="fixed z-[9500] w-[calc(248*var(--px))] rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
     >
       {/* Katta ko'rinishdagi tanlangan soat — raqam almashganda yuqoriga/pastga varaqlanadi */}
-      <div className="flex items-center justify-center gap-1 pb-2 text-[30px] font-bold leading-none tabular-nums text-slate-900" aria-live="polite">
+      <div className="flex items-center justify-center gap-1 pb-2 text-[length:calc(30*var(--px))] font-bold leading-none tabular-nums text-slate-900" aria-live="polite">
         <FlipNum value={pad2(h)} reduce={reduce} />
         <span className="pb-1 text-slate-400">:</span>
         <FlipNum value={pad2(mm)} reduce={reduce} />
@@ -874,7 +874,7 @@ function TimePopover({ value, dateIso, anchorRef, popRef, onPick, onClear, onClo
 /** Ikki xonali son — almashganda eski raqam yuqoriga ketib, yangisi pastdan chiqadi */
 function FlipNum({ value, reduce }: { value: string; reduce: boolean }) {
   return (
-    <span className="relative inline-flex h-[34px] w-[38px] justify-center overflow-hidden">
+    <span className="relative inline-flex h-[calc(34*var(--px))] w-[calc(38*var(--px))] justify-center overflow-hidden">
       <AnimatePresence initial={false} mode="popLayout">
         <m.span
           key={value}
@@ -1029,7 +1029,7 @@ function Wheel({ label, count, value, onChange, dim, reduce }: {
       }}
       style={{ height: WHEEL_ITEM * WHEEL_ROWS, perspective: 520 }}
       className={cn(
-        'relative z-10 w-[64px] cursor-grab touch-pan-y select-none overflow-y-auto overscroll-contain rounded-lg outline-none',
+        'relative z-10 w-[calc(64*var(--px))] cursor-grab touch-pan-y select-none overflow-y-auto overscroll-contain rounded-lg outline-none',
         'snap-y snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         '[mask-image:linear-gradient(to_bottom,transparent,black_28%,black_72%,transparent)]',
         'focus-visible:ring-2 focus-visible:ring-blue-200 active:cursor-grabbing'
@@ -1452,7 +1452,7 @@ function BriefField({
           placeholder="Masalan: oq fon, markazda kitob nomi katta harflarda, pastda muallif ismi, logo yuqori çap burçakda…"
           aria-invalid={Boolean(shownError)}
           aria-describedby={shownError ? `${id}-error` : `${id}-hint`}
-          className="block w-full px-3 pt-2 pb-10 rounded-lg text-sm bg-transparent text-slate-900 placeholder:text-slate-400 resize-y outline-none [field-sizing:content] min-h-[72px] max-h-64" />
+          className="block w-full px-3 pt-2 pb-10 rounded-lg text-sm bg-transparent text-slate-900 placeholder:text-slate-400 resize-y outline-none [field-sizing:content] min-h-[calc(72*var(--px))] max-h-64" />
         {dragging && (
           <div className="pointer-events-none absolute inset-0 rounded-lg bg-blue-50/90 flex items-center justify-center text-sm font-semibold text-blue-700">
             Audio yoki videoni şu yerga taşlang
@@ -1652,7 +1652,7 @@ function ArchiveDialog({
                     {f.coverPreviewId ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={`/api/files/${f.coverPreviewId}?inline=1`} alt="" loading="lazy"
-                        className="h-12 w-auto max-w-[72px] rounded object-contain bg-slate-100 ring-1 ring-slate-200 shrink-0" />
+                        className="h-12 w-auto max-w-[calc(72*var(--px))] rounded object-contain bg-slate-100 ring-1 ring-slate-200 shrink-0" />
                     ) : (
                       <FileText className="w-5 h-5 text-red-500 shrink-0" aria-hidden="true" />
                     )}
@@ -2725,7 +2725,7 @@ function BookOrderForm() {
   }
 
   return (
-    <div data-order-form className="px-4 sm:px-5 py-4 max-w-6xl 2xl:max-w-[1640px] mx-auto">
+    <div data-order-form className="px-4 sm:px-5 py-4 max-w-6xl 2xl:max-w-[calc(1640*var(--px))] mx-auto">
       {/* Sarlavha — bitta ixcham qator (oldin ikonka + ikki qator, ~100 px; HOLAT.md 6.1, Y1) */}
       <div className="flex items-center gap-2.5 mb-3">
         <Link href={editing ? `/dashboard?highlight=${editing.orderId}` : '/dashboard'} aria-label="Orqaga — buyurtmalar taxtasi" className="-ml-1.5 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
@@ -3016,7 +3016,7 @@ function BookOrderForm() {
                                 {b.archiveFile.coverPreviewId ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img src={`/api/files/${b.archiveFile.coverPreviewId}?inline=1`} alt={`${b.archiveFile.orderNumber} muqovasi`}
-                                    className="h-20 w-auto max-w-[160px] rounded-md object-contain bg-slate-100 ring-1 ring-slate-200 shrink-0" />
+                                    className="h-20 w-auto max-w-[calc(160*var(--px))] rounded-md object-contain bg-slate-100 ring-1 ring-slate-200 shrink-0" />
                                 ) : (
                                   <span className="h-20 w-14 rounded-md bg-slate-100 ring-1 ring-slate-200 shrink-0 flex items-center justify-center text-slate-400" aria-hidden="true">
                                     <ImageIcon className="w-5 h-5" />
@@ -3114,7 +3114,7 @@ function BookOrderForm() {
                         <Field id={id('copies')} label="Kitob soni" required type="number" min={1} inputMode="numeric"
                           value={b.copies} onChange={(v) => updateBook(b.key, { copies: v })} error={e.copies} />
                         {/* Karishok bet sonidan jadval bo'yicha avtomatik (dizayner texnik kartada tuzata oladi) */}
-                        <div className="min-w-[96px]">
+                        <div className="min-w-[calc(96*var(--px))]">
                           <p className="text-sm font-medium text-slate-800 mb-1.5">Karişok</p>
                           <p aria-live="polite"
                             className="h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 flex items-center tabular-nums">
@@ -3203,7 +3203,7 @@ function BookOrderForm() {
                               <input type="checkbox" role="switch" checked={free} aria-checked={free}
                                 onChange={(e) => setSpec(b.key, 'freeSample', e.target.checked)}
                                 className="peer sr-only" />
-                              <span aria-hidden="true" className={cn('w-8 h-[18px] rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300', free ? 'bg-emerald-500' : 'bg-slate-300')} />
+                              <span aria-hidden="true" className={cn('w-8 h-[calc(18*var(--px))] rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300', free ? 'bg-emerald-500' : 'bg-slate-300')} />
                               <span aria-hidden="true" className={cn('absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-transform', free && 'translate-x-3.5')} />
                             </span>
                             <span className="font-medium">Bepul namuna</span>
@@ -3313,7 +3313,7 @@ function BookOrderForm() {
                             return (
                               <button key={op} type="button" aria-pressed={on}
                                 onClick={() => updateBook(b.key, { postpress: on ? ops.filter((x) => x !== op) : [...ops, op] })}
-                                className={cn('min-h-[32px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1',
+                                className={cn('min-h-[calc(32*var(--px))] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1',
                                   on ? 'border-slate-300 bg-slate-100 text-slate-800' : 'border-slate-200 bg-white text-slate-400 line-through')}>
                                 {on && <Check className="w-3 h-3" aria-hidden="true" />}{POSTPRESS_LABELS[op]}
                               </button>

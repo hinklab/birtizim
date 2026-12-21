@@ -179,7 +179,7 @@ export function RequestForm({ onClose, leadId: presetLead, clientId: presetClien
 
         <div>
           <label className={LABEL} htmlFor="dr-brief">Qisqa TZ <span className="font-normal text-slate-400">(ixtiyoriy)</span></label>
-          <textarea autoComplete="off" id="dr-brief" rows={4} className={cn(INPUT, "h-auto py-2.5 resize-y min-h-[96px]")} value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={4000}
+          <textarea autoComplete="off" id="dr-brief" rows={4} className={cn(INPUT, "h-auto py-2.5 resize-y min-h-[calc(96*var(--px))]")} value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={4000}
             placeholder="Mijoz nima istaydi: ranglar, matnlar, namunalar…" />
         </div>
 
@@ -214,7 +214,7 @@ export function RequestForm({ onClose, leadId: presetLead, clientId: presetClien
                   return (
                     <li key={`${f.name}-${i}`} className="inline-flex items-center gap-1.5 max-w-full rounded-lg bg-slate-100 pl-2.5 pr-1 h-8 text-xs text-slate-700">
                       <Icon className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                      <span className="truncate max-w-[220px]" title={f.name}>{f.name}</span>
+                      <span className="truncate max-w-[calc(220*var(--px))]" title={f.name}>{f.name}</span>
                       <span className="text-slate-400 shrink-0">{mb(f.size)}</span>
                       <button type="button" onClick={() => setFiles((p) => p.filter((_, j) => j !== i))} disabled={Boolean(saving)}
                         className="h-6 w-6 rounded-md hover:bg-white inline-flex items-center justify-center text-slate-500" aria-label={`${f.name} — olib taşlaş`}><X className="w-3.5 h-3.5" /></button>

@@ -198,7 +198,7 @@ export function DebtsView({ orders, onPay }: {
                     const d = debtOf(o)
                     return (
                       <tr key={o.id}>
-                        <td className="px-3 py-2 min-w-[180px]">
+                        <td className="px-3 py-2 min-w-[calc(180*var(--px))]">
                           <span className="font-semibold tabular-nums text-slate-900">{orderLabel(o)}</span>
                           {o.order_name && <span className="text-slate-600"> · {o.order_name}</span>}
                         </td>
@@ -367,7 +367,7 @@ export function DailySalesView({ orders }: { orders: MoneyOrder[] }) {
       <div key={d.key}>
         <PeriodHeader level="row" indent={indent} id={d.key} t={d.t} open={isOpen} locked={isToday} onToggle={() => toggle(d.key)}
           title={`${dd}-${MONTHS[mo - 1]}`} sub={wd} badge={isToday ? 'Bugun' : undefined} />
-        {isOpen && <div id={`${d.key}-body`} className={cn('pb-4 pr-5', indent ? 'pl-[60px]' : 'pl-10')}><DayTable orders={d.orders} /></div>}
+        {isOpen && <div id={`${d.key}-body`} className={cn('pb-4 pr-5', indent ? 'pl-[calc(60*var(--px))]' : 'pl-10')}><DayTable orders={d.orders} /></div>}
       </div>
     )
   }
@@ -492,11 +492,11 @@ function DayTable({ orders }: { orders: MoneyOrder[] }) {
             return (
               <tr key={o.id}>
                 {/* Hashtag — eng muhim belgi, oldinda va to'liq; buyurtma raqami — mijoz yonida (egasi, 2026-11-28) */}
-                <td className="px-3 py-2 min-w-[200px]">
+                <td className="px-3 py-2 min-w-[calc(200*var(--px))]">
                   <span className="font-semibold tabular-nums text-slate-900">{code || orderLabel(o)}</span>
                   <span className="text-slate-600"> · {o.order_name || 'Nomsiz buyurtma'}</span>
                 </td>
-                <td className="px-3 py-2 text-slate-600 max-w-[260px] truncate" title={`${o.client ? clientName(o.client) : 'Mijozsiz'} · ${orderLabel(o)}`}>
+                <td className="px-3 py-2 text-slate-600 max-w-[calc(260*var(--px))] truncate" title={`${o.client ? clientName(o.client) : 'Mijozsiz'} · ${orderLabel(o)}`}>
                   {o.client ? clientName(o.client) : 'Mijozsiz'}
                   {code && <span className="text-slate-400 tabular-nums"> · {orderLabel(o)}</span>}
                 </td>

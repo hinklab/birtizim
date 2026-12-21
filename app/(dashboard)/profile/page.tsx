@@ -223,7 +223,7 @@ export default function ProfilePage() {
     <MotionProvider>
       {/* Ekran kengligi bo'yicha (2026-12-02): juda keng ekranda (1700 px+) 3 ustun — hisob (ism, telefon, parol, Saqlash),
           PIN va ko'rinish, orqa fon; noutbuk/o'rtacha ekranda 2 ustun (orqa fon pastda, butun kenglikda); telefonda bitta */}
-      <div className="px-4 sm:px-6 lg:px-8 py-5 max-w-[1800px] mx-auto">
+      <div className="px-4 sm:px-6 lg:px-8 py-5 max-w-[calc(1800*var(--px))] mx-auto">
         {/* Sarlavha */}
         {/* Telefonda menyu tugmasi (fixed, chapda) rasm ustiga tuşmasin: sarlavha öngga suriladi (2026-12-12) */}
         <header className="flex items-center gap-4 max-lg:pl-[3.75rem]">

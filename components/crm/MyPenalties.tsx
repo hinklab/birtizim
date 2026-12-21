@@ -38,7 +38,7 @@ export function MyPenalties() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title="Şu oydagi jarimalarim"
-        className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-lg border border-slate-200 bg-white text-[15px] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
+        className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-lg border border-slate-200 bg-white text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center gap-2">
         <Scale className="w-4 h-4" aria-hidden="true" /><span className="max-sm:sr-only">Jarimalarim</span>
         <span className={active.length ? 'tabular-nums text-rose-700' : 'tabular-nums text-slate-500'}>{active.length}</span>
       </button>

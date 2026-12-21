@@ -141,7 +141,7 @@ export function IntegrationsPanel() {
           <li className="py-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[15px] font-bold text-slate-900">Telegram bot</p>
+                <p className="text-[length:calc(15*var(--px))] font-bold text-slate-900">Telegram bot</p>
                 <p className="mt-0.5 text-sm text-slate-600">Mijozlarga buyurtma holati, xodimlarga CRM xabarlari va Telegram Business yozişmasi. Tokenni @BotFather beradi.</p>
                 {!bot && state.inherited.tg_bot && <p className="mt-1 text-xs text-amber-700">{INHERITED}</p>}
               </div>
@@ -168,7 +168,7 @@ export function IntegrationsPanel() {
               <li key={r.field} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[15px] font-bold text-slate-900">{r.title}</p>
+                    <p className="text-[length:calc(15*var(--px))] font-bold text-slate-900">{r.title}</p>
                     <p className="mt-0.5 text-sm text-slate-600">{r.about}</p>
                     {!cur && state.inherited[r.field] && <p className="mt-1 text-xs text-amber-700">{INHERITED}</p>}
                   </div>
@@ -202,7 +202,7 @@ export function IntegrationsPanel() {
             <li key={r.kind} className="py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[15px] font-bold text-slate-900">{r.title}</p>
+                  <p className="text-[length:calc(15*var(--px))] font-bold text-slate-900">{r.title}</p>
                   <p className="mt-0.5 text-sm text-slate-600">{r.about}</p>
                   <p className="mt-1.5 break-all text-xs text-slate-500">{r.method || 'POST'} {origin}{r.path} · {r.header}</p>
                 </div>

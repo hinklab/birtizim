@@ -34,6 +34,10 @@
     @apply border-border;
   }
   /* Masshtab: 110% → 99% (egasi, 21.12: "100% ni 90% qil") — rem'dagi hamma narsa (matn, tugma, bo'şliq) 90% */
+  /* --px: className'dagi px o'lchamlar ham masshtabga ergaşadi — calc(N*var(--px)). Kompyuterda 0,9 px (90%),
+     telefonda 1 px (o'zgarmaydi) */
+  :root { --px: 0.9px; }
+  @media (max-width: 639px) { :root { --px: 1px; } }
   html {
     font-size: 99%;
     scrollbar-gutter: stable;

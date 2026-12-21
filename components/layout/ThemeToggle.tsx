@@ -130,7 +130,7 @@ export function ThemeToggle({ expanded = true }: { expanded?: boolean }) {
         expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
       )}
     >
-      <Icon ref={iconRef} className={cn('w-[18px] h-[18px] shrink-0', dark ? 'text-white/80' : 'text-amber-300')} aria-hidden="true" />
+      <Icon ref={iconRef} className={cn('w-[calc(18*var(--px))] h-[calc(18*var(--px))] shrink-0', dark ? 'text-white/80' : 'text-amber-300')} aria-hidden="true" />
       {expanded && (
         <>
           <span className="flex-1 text-left text-sm font-medium">Qorongi rejim</span>

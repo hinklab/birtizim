@@ -11,7 +11,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
         <Link href="/" className="text-sm font-semibold text-[#6B6968] hover:text-[#373435]">{APP_NAME}</Link>
         <h1 className="mt-4 text-3xl font-bold tracking-tight">{title}</h1>
         <p className="mt-2 text-sm text-[#6B6968]">Oxirgi özgariş: {LEGAL_UPDATED}</p>
-        <div className="mt-8 space-y-8 text-[15px] leading-relaxed">{children}</div>
+        <div className="mt-8 space-y-8 text-[length:calc(15*var(--px))] leading-relaxed">{children}</div>
         <nav className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 pt-6 text-sm text-[#6B6968]">
           <Link href="/maxfiylik" className="hover:text-[#373435] underline-offset-4 hover:underline">Maxfiylik siyosati</Link>
           <Link href="/hisobni-ochirish" className="hover:text-[#373435] underline-offset-4 hover:underline">Hisobni öçiriş</Link>

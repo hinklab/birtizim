@@ -294,7 +294,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
         )}
       </div>
 
-      <div ref={listRef} className="flex-1 min-h-[240px] overflow-y-auto px-4 py-3 space-y-3 bg-slate-50/50">
+      <div ref={listRef} className="flex-1 min-h-[calc(240*var(--px))] overflow-y-auto px-4 py-3 space-y-3 bg-slate-50/50">
         {err ? <p className="text-sm text-rose-600">{err}</p>
           : !msgs ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…</p>
           : msgs.length === 0 ? <p className="text-sm text-slate-500 text-center py-8">Hali xabar yöq. Texnik topşiriqni yozing, fayl yoki ovozli xabar yuboring.</p>
@@ -310,7 +310,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
                     </p>
                   )}
                   {m.forwardedFrom && (
-                    <p className={cn('text-[11px] mb-1', ours ? 'text-white/70' : 'text-sky-700')}>
+                    <p className={cn('text-[length:calc(11*var(--px))] mb-1', ours ? 'text-white/70' : 'text-sky-700')}>
                       ↪ {fromClient ? 'Mijozdan' : 'CRM chatidan'}{m.forwardedAt ? ` · ${time(m.forwardedAt)}` : ''}
                     </p>
                   )}
@@ -326,7 +326,7 @@ export function DesignChat({ orderId, requestId, orderItemId, className, onColla
                     <p className={cn('mt-1 text-xs rounded-lg px-2 py-1', ours ? 'bg-white/10' : 'bg-amber-50 text-amber-900')}>Tuzatiş: {m.reviewNote}{m.reviewedBy ? ` — ${m.reviewedBy}` : ''}</p>
                   )}
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+                <div className="mt-1 flex items-center gap-2 text-[length:calc(11*var(--px))] text-slate-400">
                   <span>{time(m.createdAt)}</span>
                   {m.version && me?.canReview && !ours && (
                     <>

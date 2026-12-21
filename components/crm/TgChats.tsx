@@ -59,7 +59,7 @@ export function TgRow({ item: i, active, showOwner, now, onOpen }: { item: TgIte
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 truncate">
-              <span className={cn('text-[15px] text-slate-900', i.waiting ? 'font-bold' : 'font-semibold')}>{i.title}</span>
+              <span className={cn('text-[length:calc(15*var(--px))] text-slate-900', i.waiting ? 'font-bold' : 'font-semibold')}>{i.title}</span>
               {i.client?.code && <span className="ml-1.5 text-xs tabular-nums text-slate-500">{i.client.code}</span>}
             </span>
             <span className="shrink-0 text-xs tabular-nums text-slate-500">{i.last?.at ? ago(i.last.at, now) : ''}</span>
@@ -254,7 +254,7 @@ function LinkClientDialog({ item, onClose, onLinked }: { item: TgItem; onClose: 
         <h2 className="text-lg font-semibold tracking-tight text-slate-900">Mijozga boğlaş</h2>
         <p className="mt-1 text-sm text-slate-600">{item.title}{item.handle ? ` (@${item.handle})` : ''} — bazadagi qaysi mijoz? Mijoz kartasiga şu Telegram yoziladi, suhbat «Mijozlar» bölimiga ötadi.</p>
         <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Ism, ID, telefon yoki Telegram" aria-label="Mijozni qidiriş"
-          className="mt-4 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none" />
+          className="mt-4 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] text-slate-900 placeholder:text-slate-400 outline-none" />
         {err && <p role="alert" className="mt-2 text-sm text-rose-700">{err}</p>}
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto border-t border-slate-100">
@@ -263,7 +263,7 @@ function LinkClientDialog({ item, onClose, onLinked }: { item: TgItem; onClose: 
             <button type="button" disabled={busy !== null} onClick={() => void link(c)}
               className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-6 py-3 text-left hover:bg-slate-50 disabled:opacity-50">
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold text-slate-900">{hitName(c)}</span>
+                <span className="block truncate text-[length:calc(15*var(--px))] font-semibold text-slate-900">{hitName(c)}</span>
                 <span className="block truncate text-xs tabular-nums text-slate-500">{[c.client_code, c.phone_primary, c.telegram_username ? `@${String(c.telegram_username).replace(/^@/, '')}` : null].filter(Boolean).join(' · ')}</span>
               </span>
               {busy === c.id && <Loader2 className="w-4 h-4 shrink-0 animate-spin text-slate-400" aria-hidden="true" />}

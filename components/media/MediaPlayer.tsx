@@ -172,7 +172,7 @@ export function MediaPlayer({
             <div className={cn('absolute inset-y-0 left-0', kind === 'video' ? 'bg-white' : 'bg-blue-600')} style={{ width: `${pct}%` }} />
           </div>
           <div
-            className={cn('absolute w-3.5 h-3.5 -ml-[7px] rounded-full shadow transition-transform scale-0 group-hover:scale-100',
+            className={cn('absolute w-3.5 h-3.5 -ml-[calc(7*var(--px))] rounded-full shadow transition-transform scale-0 group-hover:scale-100',
               seeking && 'scale-100', kind === 'video' ? 'bg-white' : 'bg-blue-600 ring-2 ring-white')}
             style={{ left: `${pct}%` }}
           />
@@ -194,7 +194,7 @@ export function MediaPlayer({
           if (el()) el()!.playbackRate = next
         }}
         aria-label={`Tezlik: ${speed}x`}
-        className={cn('h-7 min-w-[38px] px-1.5 rounded-md text-xs font-semibold tabular-nums shrink-0',
+        className={cn('h-7 min-w-[calc(38*var(--px))] px-1.5 rounded-md text-xs font-semibold tabular-nums shrink-0',
           kind === 'video' ? 'text-white hover:bg-white/15' : 'text-slate-600 hover:bg-slate-100')}
       >
         {speed}x

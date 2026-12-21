@@ -168,7 +168,7 @@ export function IgReport() {
               {data!.noContact.length === 0 ? (
                 <p className="px-5 py-8 text-center text-sm text-slate-400">Kontaktsiz suhbat yöq</p>
               ) : (
-                <ul className="divide-y divide-slate-100 max-h-[560px] overflow-y-auto">
+                <ul className="divide-y divide-slate-100 max-h-[calc(560*var(--px))] overflow-y-auto">
                   {data!.noContact.map((n) => (
                     <li key={n.contactId} className="px-5 py-3 flex items-start gap-3">
                       <div className="min-w-0 flex-1">

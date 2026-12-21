@@ -108,7 +108,7 @@ export function LeadImport({ onClose, onDone }: { onClose: () => void; onDone: (
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">Lidlarni import qiliş</h2>
-            <p className="mt-1 text-[15px] text-slate-600">Excel’da faylni “CSV” qilib saqlang va şu yerga yuklang.</p>
+            <p className="mt-1 text-[length:calc(15*var(--px))] text-slate-600">Excel’da faylni “CSV” qilib saqlang va şu yerga yuklang.</p>
           </div>
           <button type="button" onClick={onClose} disabled={running} aria-label="Yopiş" className="h-10 w-10 shrink-0 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 disabled:opacity-40">
             <X className="w-5 h-5" aria-hidden="true" />
@@ -122,7 +122,7 @@ export function LeadImport({ onClose, onDone }: { onClose: () => void; onDone: (
               className="mt-5 flex w-full items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-5 text-left hover:bg-slate-50 transition-colors">
               <FileUp className="w-6 h-6 shrink-0 text-slate-500" aria-hidden="true" />
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-bold text-slate-900">{name || 'Fayl tanlaş'}</span>
+                <span className="block truncate text-[length:calc(15*var(--px))] font-bold text-slate-900">{name || 'Fayl tanlaş'}</span>
                 <span className="block text-sm text-slate-600">Birinçi qator — ustun nomlari. Telefon, Instagram yoki Telegram’dan kamida bittasi kerak.</span>
               </span>
             </button>
@@ -162,11 +162,11 @@ export function LeadImport({ onClose, onDone }: { onClose: () => void; onDone: (
 
         <div className="mt-6 flex justify-end gap-2">
           {running
-            ? <button type="button" onClick={() => { stop.current = true }} className="h-11 px-4 rounded-lg border border-slate-200 text-[15px] font-semibold text-slate-800 hover:bg-slate-50">Töxtatiş</button>
-            : <button type="button" onClick={onClose} className="h-11 px-4 rounded-lg border border-slate-200 text-[15px] font-semibold text-slate-800 hover:bg-slate-50">{finished ? 'Yopiş' : 'Bekor qiliş'}</button>}
+            ? <button type="button" onClick={() => { stop.current = true }} className="h-11 px-4 rounded-lg border border-slate-200 text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50">Töxtatiş</button>
+            : <button type="button" onClick={onClose} className="h-11 px-4 rounded-lg border border-slate-200 text-[length:calc(15*var(--px))] font-semibold text-slate-800 hover:bg-slate-50">{finished ? 'Yopiş' : 'Bekor qiliş'}</button>}
           {!progress && (
             <button type="button" onClick={() => void run()} disabled={!parsed}
-              className="h-11 px-5 rounded-lg bg-[#373435] text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors">
+              className="h-11 px-5 rounded-lg bg-[#373435] text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors">
               Import qiliş
             </button>
           )}

@@ -85,7 +85,7 @@ export default function DesignRequestPage() {
   const phone = req.client?.phone || req.contactPhone
 
   return (
-    <div className={`px-4 sm:px-8 py-5 space-y-4 max-w-[1400px] mx-auto 2xl:max-w-none 2xl:mx-0 2xl:transition-[margin] 2xl:duration-300 2xl:ease-out ${chatOpen ? '2xl:mr-[460px]' : '2xl:mr-12'}`}>
+    <div className={`px-4 sm:px-8 py-5 space-y-4 max-w-[calc(1400*var(--px))] mx-auto 2xl:max-w-none 2xl:mx-0 2xl:transition-[margin] 2xl:duration-300 2xl:ease-out ${chatOpen ? '2xl:mr-[calc(460*var(--px))]' : '2xl:mr-12'}`}>
       <Link href="/design" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900"><ArrowLeft className="w-4 h-4" /> Dizayn navbati</Link>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -112,7 +112,7 @@ export default function DesignRequestPage() {
         </dl>
         <div>
           <p className="text-sm text-slate-500 mb-1.5">Qisqa TZ</p>
-          <p className="text-sm text-slate-800 whitespace-pre-wrap rounded-xl bg-violet-50/60 border border-violet-100 px-4 py-3 min-h-[80px]">{req.brief || <span className="text-slate-400">Yozilmagan — batafsili chatda</span>}</p>
+          <p className="text-sm text-slate-800 whitespace-pre-wrap rounded-xl bg-violet-50/60 border border-violet-100 px-4 py-3 min-h-[calc(80*var(--px))]">{req.brief || <span className="text-slate-400">Yozilmagan — batafsili chatda</span>}</p>
         </div>
       </section>
 
@@ -145,7 +145,7 @@ export default function DesignRequestPage() {
 
       <ChatDock open={chatOpen} onOpen={() => setChatOpen(true)}>
         <DesignChat requestId={req.id} onCollapse={() => setChatOpen(false)} subtitle="TZ, savollar va variantlar — şu dizayn sörovi uçun"
-          className="h-[600px] 2xl:h-full 2xl:rounded-none 2xl:border-y-0 2xl:border-r-0" />
+          className="h-[calc(600*var(--px))] 2xl:h-full 2xl:rounded-none 2xl:border-y-0 2xl:border-r-0" />
       </ChatDock>
     </div>
   )

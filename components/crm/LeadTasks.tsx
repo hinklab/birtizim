@@ -109,7 +109,7 @@ export function LeadTasks({ leadId, onChanged }: { leadId: string; onChanged: ()
                   {busy === t.id ? <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
                 </button>
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold text-slate-900 break-words">{t.title}</span>
+                  <span className="block text-[length:calc(15*var(--px))] font-semibold text-slate-900 break-words">{t.title}</span>
                   <span className={cn('block text-xs tabular-nums', late ? 'font-semibold text-rose-700' : 'text-slate-500')}>{dueText(t.due_at, now)}{late ? ' — muddati ötdi' : ''}</span>
                 </span>
               </li>
@@ -121,7 +121,7 @@ export function LeadTasks({ leadId, onChanged }: { leadId: string; onChanged: ()
         <div className="flex gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Yangi vazifa"
             placeholder="Masalan: narxni yuborib, qayta qönğiroq qiliş"
-            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none" />
+            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] text-slate-900 placeholder:text-slate-400 outline-none" />
           <button type="submit" disabled={!title.trim() || busy === 'new'}
             className="h-10 shrink-0 rounded-lg bg-[#373435] px-3.5 text-sm font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 inline-flex items-center gap-1.5 transition-colors">
             {busy === 'new' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}Qöşiş

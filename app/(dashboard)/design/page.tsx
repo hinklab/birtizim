@@ -128,7 +128,7 @@ export default function DesignQueuePage() {
   }, [data, isDesigner, isUv, creating])
 
   return (
-    <div className="px-4 sm:px-8 py-6 max-w-[1700px] mx-auto space-y-5">
+    <div className="px-4 sm:px-8 py-6 max-w-[calc(1700*var(--px))] mx-auto space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
           <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true"><Palette className="w-5 h-5" /></span>
@@ -163,7 +163,7 @@ export default function DesignQueuePage() {
             {COLS.map((c) => {
               const list = data.requests.filter((r) => r.status === c.key)
               return (
-                <section key={c.key} className="rounded-xl border border-slate-200 bg-white/90 flex flex-col min-h-[160px]">
+                <section key={c.key} className="rounded-xl border border-slate-200 bg-white/90 flex flex-col min-h-[calc(160*var(--px))]">
                   <h2 className={cn('px-4 py-3 text-sm font-semibold border-b border-slate-100 flex items-center justify-between', c.tone)}>
                     {c.label} <span className="text-slate-400 font-medium">{list.length}</span>
                   </h2>
@@ -201,7 +201,7 @@ export default function DesignQueuePage() {
                         {o.line === 'uv' && !isUv && <span className="mr-1.5 inline-flex rounded bg-fuchsia-100 px-1.5 text-2xs font-bold leading-4 text-fuchsia-800">UV</span>}
                         {o.name || '—'}
                       </span>
-                      <span className="hidden sm:block text-slate-500 truncate max-w-[200px]">{o.client || ''}</span>
+                      <span className="hidden sm:block text-slate-500 truncate max-w-[calc(200*var(--px))]">{o.client || ''}</span>
                       <span className="text-xs text-slate-500 shrink-0 w-24">{STAGE[o.stage] || o.stage}</span>
                       {o.deadline && <span className="text-xs text-slate-500 shrink-0 inline-flex items-center gap-1"><CalendarClock className="w-3.5 h-3.5" />{dmy(o.deadline)}</span>}
                     </Link>
@@ -222,10 +222,10 @@ export default function DesignQueuePage() {
                   <Link href={`/design/${r.id}`} {...menuTriggers((x, y) => reqMenu(r, x, y))} className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-sm">
                     <span className="font-semibold text-slate-500 tabular-nums w-16 shrink-0">{r.code}</span>
                     <span className="min-w-0 flex-1 truncate text-slate-900">{r.title}</span>
-                    <span className="hidden sm:block text-slate-500 truncate max-w-[200px]">{who(r)}</span>
+                    <span className="hidden sm:block text-slate-500 truncate max-w-[calc(200*var(--px))]">{who(r)}</span>
                     {r.status === 'converted'
                       ? <span className="text-xs font-medium text-emerald-700 shrink-0">Buyurtma {r.order?.order_number || ''}</span>
-                      : <span className="text-xs font-medium text-rose-700 shrink-0 truncate max-w-[260px]" title={r.lostReason || ''}>Ketdi: {r.lostReason || '—'}</span>}
+                      : <span className="text-xs font-medium text-rose-700 shrink-0 truncate max-w-[calc(260*var(--px))]" title={r.lostReason || ''}>Ketdi: {r.lostReason || '—'}</span>}
                     <span className="text-xs text-slate-400 shrink-0 w-12 text-right">{dmy(r.closedAt)}</span>
                   </Link>
                 </li>

@@ -374,16 +374,16 @@ export function OrdersTicker({ orders }: { orders: TickerOrder[] }) {
       {current && (
       <div
         // Shisha chekkasi: 1px yorug'lik gradienti (yuqori-chapdan tushgandek)
-        className="tk-frame min-w-0 flex-1 rounded-[12px] p-px"
+        className="tk-frame min-w-0 flex-1 rounded-[calc(12*var(--px))] p-px"
       >
-        <div data-tone={tone} className="ticker-glass tk-glass relative h-[38px] overflow-hidden rounded-[11px] backdrop-blur-xl backdrop-saturate-150">
+        <div data-tone={tone} className="ticker-glass tk-glass relative h-[calc(38*var(--px))] overflow-hidden rounded-[calc(11*var(--px))] backdrop-blur-xl backdrop-saturate-150">
           {/* Xabar rangidagi nur — rang almashganda ohista o'tadi */}
           <AnimatePresence initial={false}>
             <m.span
               key={tone}
               data-tone={tone}
               aria-hidden="true"
-              className="tk-aura pointer-events-none absolute -left-20 -top-[66px] h-[184px] w-[460px]"
+              className="tk-aura pointer-events-none absolute -left-20 -top-[calc(66*var(--px))] h-[calc(184*var(--px))] w-[calc(460*var(--px))]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { duration: 0.7 } }}
               exit={{ opacity: 0, transition: { duration: 0.7 } }}
@@ -415,7 +415,7 @@ export function OrdersTicker({ orders }: { orders: TickerOrder[] }) {
             {/* Son joyi — kafellar soniga qarab kengayadi/torayadi (layout — transform orqali, sakramaydi) */}
             {/* Son joyi. Kafellar faqat CSS animatsiyasi bilan varaqlanadi (Motion'ning chiqish animatsiyasi emas):
                 oldin u ba'zan yarim yo'lda to'xtab, kafelda ikki raqam qiyshiq ustma-ust qotib qolardi */}
-            <span className="relative flex h-[30px] shrink-0 items-center" aria-hidden="true">
+            <span className="relative flex h-[calc(30*var(--px))] shrink-0 items-center" aria-hidden="true">
               {current.count === null && liveTo == null
                 ? <IconTile key="icon" icon={current.icon} itemKey={current.key} />
                 : <Flap key="flap" value={liveTo != null ? fmtCountdown(leftMs) : current.count!} itemKey={current.key} live={liveTo != null} />}
@@ -431,7 +431,7 @@ export function OrdersTicker({ orders }: { orders: TickerOrder[] }) {
                   animate="show"
                   exit="exit"
                   // Tor ekranda sig'magan oxiri keskin kesilmaydi — ohista so'nadi (qisqa xabarga ta'sir qilmaydi)
-                  className="tk-text absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-[14px] sm:text-[15px] 2xl:text-[16px] font-semibold tracking-[-0.01em] [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]"
+                  className="tk-text absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-[length:calc(14*var(--px))] sm:text-[length:calc(15*var(--px))] 2xl:text-[length:calc(16*var(--px))] font-semibold tracking-[-0.01em] [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]"
                 >
                   {shownText.split(' ').map((w, i) => {
                     const { orderId, orderNumber } = current
@@ -470,7 +470,7 @@ export function OrdersTicker({ orders }: { orders: TickerOrder[] }) {
             aria-expanded={formOpen}
             aria-label="Xabar qöşiş"
             title="Xabar qöşiş"
-            className="tk-btn grid h-10 w-10 place-items-center rounded-[12px] outline-none"
+            className="tk-btn grid h-10 w-10 place-items-center rounded-[calc(12*var(--px))] outline-none"
           >
             <Plus className="h-5 w-5" strokeWidth={2.3} aria-hidden="true" />
           </button>
@@ -481,7 +481,7 @@ export function OrdersTicker({ orders }: { orders: TickerOrder[] }) {
             aria-disabled={!canRemove}
             aria-label={canRemove ? 'Ekrandagi xabarni öçiriş' : 'Avtomatik xabar — öçirilmaydi'}
             title={canRemove ? 'Ekrandagi xabarni öçiriş' : 'Avtomatik xabar — öçirilmaydi'}
-            className="tk-btn grid h-10 w-10 place-items-center rounded-[12px] outline-none"
+            className="tk-btn grid h-10 w-10 place-items-center rounded-[calc(12*var(--px))] outline-none"
           >
             <Trash2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
           </button>
@@ -537,7 +537,7 @@ function AddForm({ onClose, onSubmit }: { onClose: () => void; onSubmit: (count:
       ref={boxRef}
       onSubmit={submit}
       aria-label="Panelga xabar qöşiş"
-      className="tk-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[340px] rounded-2xl p-3.5 max-sm:fixed max-sm:inset-x-3 max-sm:top-20 max-sm:w-auto"
+      className="tk-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[calc(340*var(--px))] rounded-2xl p-3.5 max-sm:fixed max-sm:inset-x-3 max-sm:top-20 max-sm:w-auto"
     >
       <div className="flex gap-2">
         <label className="w-24 shrink-0">
@@ -629,7 +629,7 @@ function FlipFace({ faceKey, children, delayMs = 0, className, suppress }: {
 function IconTile({ icon: Icon, itemKey }: { icon: LucideIcon; itemKey: string }) {
   return (
     <span className="tk-fade-in flex shrink-0">
-      <span className="tk-tile relative h-[30px] w-[30px] overflow-hidden rounded-[7px]">
+      <span className="tk-tile relative h-[calc(30*var(--px))] w-[calc(30*var(--px))] overflow-hidden rounded-[calc(7*var(--px))]">
         <FlipFace faceKey={itemKey} delayMs={50} className="tk-num absolute inset-0 grid place-items-center">
           <Icon className="h-4 w-4" strokeWidth={2.3} />
         </FlipFace>
@@ -664,17 +664,17 @@ function Flap({ value, itemKey, live = false }: {
         // Yangi kafel kichikdan kattalashib chiqadi (CSS); ortiqchasi darhol olib tashlanadi
         const slot = digits.length - 1 - i
         if (d === ':') {
-          return <span key={`c${slot}`} className="tk-num grid h-[30px] w-[6px] place-items-center text-[20px] font-bold leading-none">:</span>
+          return <span key={`c${slot}`} className="tk-num grid h-[calc(30*var(--px))] w-[calc(6*var(--px))] place-items-center text-[length:calc(20*var(--px))] font-bold leading-none">:</span>
         }
         return (
           // Kafel panel chetidan har tomondan 4px ichkarida, burchagi 11 − 4 = 7px — panel burchagi bilan bir markazli
-          <span key={slot} className="tk-tile tk-tile-in relative h-[30px] w-[22px] 2xl:w-[25px] overflow-hidden rounded-[7px]">
+          <span key={slot} className="tk-tile tk-tile-in relative h-[calc(30*var(--px))] w-[calc(22*var(--px))] 2xl:w-[calc(25*var(--px))] overflow-hidden rounded-[calc(7*var(--px))]">
             <FlipFace
               faceKey={flipKey(slot, d)}
               delayMs={live ? 0 : 50 + i * 80}
               // Jonli sanoqda server va brauzer soniyasi farq qiladi — keyingi tikda o'zi to'g'rilanadi
               suppress={live}
-              className="tk-num absolute inset-0 grid place-items-center text-[18px] 2xl:text-[20px] font-bold leading-none tabular-nums"
+              className="tk-num absolute inset-0 grid place-items-center text-[length:calc(18*var(--px))] 2xl:text-[length:calc(20*var(--px))] font-bold leading-none tabular-nums"
             >
               {d}
             </FlipFace>

@@ -283,7 +283,7 @@ export function CrmControlPanel() {
           <div className="flex flex-wrap items-end gap-2">
             <div>
               <span className="block text-xs text-slate-500 mb-1">Xodim</span>
-              <SelectMenu value={off.employeeId} onChange={(v) => setOff((o) => ({ ...o, employeeId: v }))} ariaLabel="Xodim" className="h-9 min-w-[200px]"
+              <SelectMenu value={off.employeeId} onChange={(v) => setOff((o) => ({ ...o, employeeId: v }))} ariaLabel="Xodim" className="h-9 min-w-[calc(200*var(--px))]"
                 options={[{ value: '', label: 'Tanlang' }, ...managers.map((m) => ({ value: m.id, label: m.full_name }))]} />
             </div>
             <div>
@@ -294,7 +294,7 @@ export function CrmControlPanel() {
               <span className="block text-xs text-slate-500 mb-1">Gaça</span>
               <DateInput value={off.to} min={off.from} onChange={(v) => setOff((o) => ({ ...o, to: v }))} aria-label="Tugaş sanasi" className={cn(INPUT, 'w-40')} />
             </div>
-            <label className="flex-1 min-w-[160px]">
+            <label className="flex-1 min-w-[calc(160*var(--px))]">
               <span className="block text-xs text-slate-500 mb-1">Izoh</span>
               <input value={off.note} onChange={(e) => setOff((o) => ({ ...o, note: e.target.value }))} placeholder="Ta'til, kasal…" className={cn(INPUT, 'w-full')} />
             </label>

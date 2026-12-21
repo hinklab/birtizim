@@ -163,7 +163,7 @@ export function BillingCalendarView({ incomes, currentYear, currentMonth }: {
               {selectedItems.map((it, idx) => (
                 <tr key={it.id}>
                   <td className="py-2.5 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
-                  <td className="py-2.5 px-3 font-medium text-slate-900 max-w-[260px] truncate">{it.description}</td>
+                  <td className="py-2.5 px-3 font-medium text-slate-900 max-w-[calc(260*var(--px))] truncate">{it.description}</td>
                   <td className="py-2.5 px-3 text-slate-600">
                     <span className="inline-flex items-center gap-1.5">
                       {it.payment_method === 'cash'

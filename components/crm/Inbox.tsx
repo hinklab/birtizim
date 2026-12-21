@@ -157,7 +157,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
   return (
     <div className={cn('flex min-h-0', dock ? 'relative h-full w-full overflow-hidden' : 'h-[calc(100dvh-4rem)] lg:h-dvh')}>
       {/* Suhbatlar röyxati */}
-      <section aria-label="Suhbatlar" className={cn('flex min-h-0 w-full flex-col bg-white', dock ? '' : 'border-r border-slate-200 lg:w-[380px] lg:shrink-0', !dock && open && 'max-lg:hidden')}>
+      <section aria-label="Suhbatlar" className={cn('flex min-h-0 w-full flex-col bg-white', dock ? '' : 'border-r border-slate-200 lg:w-[calc(380*var(--px))] lg:shrink-0', !dock && open && 'max-lg:hidden')}>
         <div className={cn('px-5 pb-3', dock ? 'pt-5' : 'pt-6')}>
           <div className="flex items-center justify-between gap-4">
             <h1 className={cn('font-bold tracking-tight text-slate-900', dock ? 'text-xl' : 'text-3xl')}>Yozişmalar</h1>
@@ -168,7 +168,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
               </button>
             )}
           </div>
-          <p className="mt-1 text-[15px] text-slate-600">
+          <p className="mt-1 text-[length:calc(15*var(--px))] text-slate-600">
             {(inLeads ? leads === null : tg.items === null) ? 'Yuklanmoqda…' : listWaiting > 0
               ? <span className="font-semibold text-slate-900">{listWaiting} ta suhbat javob kutyapti{inLeads ? '' : ' (sönggi 7 kun)'}</span>
               : listCount ? 'Hamma suhbatlarga javob berilgan' : 'Hali suhbat yöq'}
@@ -192,7 +192,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
           <label className="relative mt-4 block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, telefon, username yoki xabar" aria-label="Suhbatni qidiriş"
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none" />
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[length:calc(15*var(--px))] text-slate-900 placeholder:text-slate-400 outline-none" />
           </label>
           <div role="tablist" aria-label="Suhbatlar filtri" className="mt-3 inline-flex rounded-lg border border-slate-200 p-0.5">
             {[{ v: false, label: `Hammasi ${listCount}` }, { v: true, label: `Javob kutmoqda ${listWaiting}` }].map((o) => (
@@ -228,7 +228,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
           <ul className="min-h-0 flex-1 overflow-y-auto border-t border-slate-200">
             {tgShown.map((i) => <TgRow key={i.chat_id} item={i} active={tgId === i.chat_id} showOwner={Boolean(me?.all)} now={now} onOpen={() => setTgId(i.chat_id)} />)}
             {tg.items !== null && tgShown.length === 0 && (
-              <li className="px-5 py-10 text-[15px] text-slate-600">
+              <li className="px-5 py-10 text-[length:calc(15*var(--px))] text-slate-600">
                 {tgScoped.length === 0
                   ? section === 'clients'
                     ? `${me?.all ? 'Bazadagi mijozlar' : 'Sizga körinadigan mijozlar'} bilan Telegram suhbati yöq. Suhbat mijozga Telegram username yoki kontakt nomidagi mijoz ID'si orqali boğlanadi.`
@@ -252,7 +252,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="min-w-0 truncate">
-                        <span className={cn('text-[15px] tabular-nums text-slate-900', w ? 'font-bold' : 'font-semibold')}>{leadName(l) || leadTitle(l)}</span>
+                        <span className={cn('text-[length:calc(15*var(--px))] tabular-nums text-slate-900', w ? 'font-bold' : 'font-semibold')}>{leadName(l) || leadTitle(l)}</span>
                         {leadName(l) && <span className="ml-1.5 text-xs tabular-nums text-slate-500">{leadTitle(l)}</span>}
                       </span>
                       <span className="shrink-0 text-xs tabular-nums text-slate-500">{m.at ? ago(m.at, now) : ''}</span>
@@ -277,7 +277,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
             )
           })}
           {leads !== null && shown.length === 0 && (
-            <li className="px-5 py-10 text-[15px] text-slate-600">
+            <li className="px-5 py-10 text-[length:calc(15*var(--px))] text-slate-600">
               {chats.length === 0
                 ? 'Mijoz yozganda yoki lid xabar bilan qöşilganda suhbat şu yerda paydo böladi.'
                 : onlyWaiting && !q ? 'Javob kutayotgan suhbat yöq.' : 'Mos suhbat topilmadi.'}
@@ -307,7 +307,7 @@ export function Inbox({ dock = false, onClose }: { dock?: boolean; onClose?: () 
           {open ? <ChatView lead={open} onBack={() => setOpenId(null)} onSent={() => void load()} /> : (
             <div className="m-auto max-w-sm px-6 text-center">
               <p className="text-lg font-bold tracking-tight text-slate-900">Suhbatni tanlang</p>
-              <p className="mt-1 text-[15px] text-slate-600">Çapdagi röyxatdan lidni tanlasangiz, yozişma şu yerda oçiladi.</p>
+              <p className="mt-1 text-[length:calc(15*var(--px))] text-slate-600">Çapdagi röyxatdan lidni tanlasangiz, yozişma şu yerda oçiladi.</p>
             </div>
           )}
         </section>

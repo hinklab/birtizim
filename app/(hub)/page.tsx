@@ -70,7 +70,7 @@ export default async function HubPage({ searchParams: spP }: { searchParams: Pro
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/birtizim-logo.svg" alt="1tizim" className="hub-logo h-6 sm:h-7 w-auto flex-shrink-0" />
           {/* Kompaniya nomi — birtizim'ning o'zida ko'rsatilmaydi. Telefonda ikki qatorga tuşa oladi (kesilmasin) */}
-          {org && org.slug !== 'birtizim' && <span className="min-w-0 border-l border-[#E4E4E2] pl-2.5 sm:pl-3 text-[15px] font-bold leading-tight line-clamp-2 sm:truncate">{org.name}</span>}
+          {org && org.slug !== 'birtizim' && <span className="min-w-0 border-l border-[#E4E4E2] pl-2.5 sm:pl-3 text-[length:calc(15*var(--px))] font-bold leading-tight line-clamp-2 sm:truncate">{org.name}</span>}
         </div>
         <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
           {platformAdmin && (

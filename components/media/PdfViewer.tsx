@@ -134,7 +134,7 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
             <Minus className="w-4 h-4" />
           </button>
           <button type="button" onClick={fitWidth} title="Kenglikka moslaş"
-            className="h-9 px-2 rounded-lg text-sm tabular-nums hover:bg-white/10 min-w-[56px]">{Math.round(zoom * 100)}%</button>
+            className="h-9 px-2 rounded-lg text-sm tabular-nums hover:bg-white/10 min-w-[calc(56*var(--px))]">{Math.round(zoom * 100)}%</button>
           <button type="button" onClick={() => setZoomIdx((i) => Math.min(ZOOMS.length - 1, i + 1))} disabled={zoomIdx === ZOOMS.length - 1}
             aria-label="Kattalaştiriş" className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-white/10 disabled:opacity-40">
             <Plus className="w-4 h-4" />

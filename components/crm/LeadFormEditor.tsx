@@ -13,11 +13,11 @@ import {
   type LeadField, type LeadFieldType, type LeadFormConfig,
 } from '@/lib/crm/fields'
 
-const input = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] text-slate-900 placeholder:text-slate-400'
+const input = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[length:calc(15*var(--px))] text-slate-900 placeholder:text-slate-400'
 const iconBtn = 'h-11 w-10 shrink-0 rounded-lg border border-slate-200 inline-flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-30 transition-colors'
-const addBtn = 'h-11 shrink-0 rounded-lg border border-slate-900 px-4 text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-40 transition-colors'
-const saveBtn = 'h-11 rounded-lg bg-[#373435] px-5 text-[15px] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors'
-const ghostBtn = 'h-11 rounded-lg border border-slate-200 px-4 text-[15px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors'
+const addBtn = 'h-11 shrink-0 rounded-lg border border-slate-900 px-4 text-[length:calc(15*var(--px))] font-semibold text-slate-900 inline-flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-40 transition-colors'
+const saveBtn = 'h-11 rounded-lg bg-[#373435] px-5 text-[length:calc(15*var(--px))] font-bold text-white hover:bg-[#4a4748] disabled:opacity-40 transition-colors'
+const ghostBtn = 'h-11 rounded-lg border border-slate-200 px-4 text-[length:calc(15*var(--px))] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors'
 
 const isBase = (k: string) => Object.prototype.hasOwnProperty.call(BASE_FIELD_TYPES, k)
 const newKey = () => 'f_' + Math.random().toString(36).slice(2, 10).padEnd(6, '0')
@@ -158,7 +158,7 @@ export function LeadFormEditor() {
                     <div className="w-48 shrink-0">
                       {isBase(f.key)
                         ? <span className="block text-xs text-slate-500" title="Bu maydonga bot va Instagram ham yozadi — turi özgarmaydi">{LEAD_FIELD_TYPE_LABELS[f.type]}{f.key === REQUIRED_FIELD ? ' · hisobotda işlatiladi' : ''}</span>
-                        : <SelectMenu value={f.type} options={typeOptions} ariaLabel={`${f.label}: turi`} className="h-11 w-full text-[15px]"
+                        : <SelectMenu value={f.type} options={typeOptions} ariaLabel={`${f.label}: turi`} className="h-11 w-full text-[length:calc(15*var(--px))]"
                             onChange={(t) => {
                               patchField(f.key, { type: t, options: t === 'select' ? splitOptions(optText[f.key] || '').filter(Boolean) : undefined })
                               if (t === 'select') setOptText((o) => ({ ...o, [f.key]: o[f.key] || '' }))
@@ -174,7 +174,7 @@ export function LeadFormEditor() {
                       )}
                   </div>
                   {f.type === 'select' && (
-                    <label className="block pl-[5.75rem] max-w-[calc(5.75rem+16rem+12rem+1.5rem)] text-[13px] font-medium text-slate-600">
+                    <label className="block pl-[5.75rem] max-w-[calc(5.75rem+16rem+12rem+1.5rem)] text-[length:calc(13*var(--px))] font-medium text-slate-600">
                       Variantlar, vergul bilan
                       <input value={optText[f.key] ?? (f.options || []).join(', ')} maxLength={1200}
                         onChange={(e) => { setOptText((o) => ({ ...o, [f.key]: e.target.value })); patchField(f.key, { options: splitOptions(e.target.value).filter(Boolean) }) }}
@@ -205,7 +205,7 @@ export function LeadFormEditor() {
               <input value={newField.label} onChange={(e) => setNewField((n) => ({ ...n, label: e.target.value }))} maxLength={40} disabled={fieldsFull}
                 placeholder={fieldsFull ? `Köpi bilan ${MAX_LEAD_FIELDS} ta maydon` : 'Yangi maydon nomi, masalan: Yetkazib beriş manzili'}
                 aria-label="Yangi maydon nomi" className={`${input} min-w-0 flex-1 basis-64`} />
-              <SelectMenu value={newField.type} options={typeOptions} ariaLabel="Yangi maydon turi" className="h-11 w-44 text-[15px]"
+              <SelectMenu value={newField.type} options={typeOptions} ariaLabel="Yangi maydon turi" className="h-11 w-44 text-[length:calc(15*var(--px))]"
                 onChange={(t) => setNewField((n) => ({ ...n, type: t }))} />
               <button type="submit" disabled={!newField.label.trim() || fieldsFull} className={addBtn}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> Maydon qöşiş
@@ -259,7 +259,7 @@ export function LeadFormEditor() {
           <div className="mt-5 max-w-xl text-sm text-slate-700">
             <p className="font-medium text-slate-900">Instagram'dan kelgan lidlar manbasi</p>
             <p className="text-slate-500">Instagram ko'prigi manba yubormasa, lidga şu yoziladi; «Instagram natijasi» hisoboti şu manbani sanaydi.</p>
-            <SelectMenu value={cfg.igSource} ariaLabel="Instagram'dan kelgan lidlar manbasi" className="mt-2 h-11 w-full text-[15px]"
+            <SelectMenu value={cfg.igSource} ariaLabel="Instagram'dan kelgan lidlar manbasi" className="mt-2 h-11 w-full text-[length:calc(15*var(--px))]"
               options={Array.from(new Set([cfg.igSource, ...cfg.sources.filter((s) => s.trim())])).map((s) => ({ value: s, label: s }))}
               onChange={(v) => { setCfg((c) => (c ? { ...c, igSource: v } : c)); setMsg((m) => ({ ...m, sources: null })) }} />
           </div>

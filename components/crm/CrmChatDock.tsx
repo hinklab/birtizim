@@ -102,7 +102,7 @@ export function CrmChatDock() {
         className="crm-chat-dock fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 h-14 w-14 rounded-2xl bg-[#373435] text-white shadow-lg shadow-black/20 inline-flex items-center justify-center transition-transform duration-200 hover:scale-105 hover:bg-[#2b2829] active:scale-95 print:hidden">
         <MessagesSquare className="w-6 h-6" aria-hidden="true" />
         {waiting ? (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-600 text-xs font-bold tabular-nums inline-flex items-center justify-center ring-2 ring-white">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[calc(22*var(--px))] h-[calc(22*var(--px))] px-1.5 rounded-full bg-rose-600 text-xs font-bold tabular-nums inline-flex items-center justify-center ring-2 ring-white">
             {waiting > 99 ? '99+' : waiting}
           </span>
         ) : null}

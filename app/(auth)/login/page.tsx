@@ -106,11 +106,11 @@ export default function LoginPage() {
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />Bölimlar
             </Link>
           </div>
-          <p className="mt-6 text-[26px] font-semibold leading-[1.1] tracking-tight">Butun biznes<br />bitta tizimda.</p>
+          <p className="mt-6 text-[length:calc(26*var(--px))] font-semibold leading-[1.1] tracking-tight">Butun biznes<br />bitta tizimda.</p>
         </header>
         <aside className="hidden lg:flex flex-col justify-between bg-[#373435] text-white px-14 py-12" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/birtizim-logo-white.svg" alt="" className="w-[200px] h-auto" />
+          <img src="/brand/birtizim-logo-white.svg" alt="" className="w-[calc(200*var(--px))] h-auto" />
           <div className="max-w-md">
             <p className="text-4xl font-semibold leading-[1.1] tracking-tight">Butun biznes bitta tizimda.</p>
             <p className="mt-4 text-sm text-white/65">Işlab çiqariş, sotuv, savdo, ombor, xodimlar va marketing.</p>
@@ -201,7 +201,7 @@ export default function LoginPage() {
                     title={showPassword ? 'Parolni yaşiriş' : 'Parolni körsatiş'}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                   >
-                    {showPassword ? <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" /> : <Eye className="w-[18px] h-[18px]" aria-hidden="true" />}
+                    {showPassword ? <EyeOff className="w-[calc(18*var(--px))] h-[calc(18*var(--px))]" aria-hidden="true" /> : <Eye className="w-[calc(18*var(--px))] h-[calc(18*var(--px))]" aria-hidden="true" />}
                   </button>
                 </div>
               </div>

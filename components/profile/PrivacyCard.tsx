@@ -13,7 +13,7 @@ export function PrivacyCard() {
   return (
     <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
       <div className="px-6 py-5 flex items-start gap-3 border-b border-slate-100">
-        <span className="w-9 h-9 shrink-0 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center" aria-hidden="true"><ShieldCheck className="w-[18px] h-[18px]" /></span>
+        <span className="w-9 h-9 shrink-0 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center" aria-hidden="true"><ShieldCheck className="w-[calc(18*var(--px))] h-[calc(18*var(--px))]" /></span>
         <div>
           <h2 className="text-base font-semibold text-slate-900">Maxfiylik va hisob</h2>
           <p className="mt-0.5 text-sm text-slate-500">Ma'lumotlaringiz qanday saqlanişi va hisobni öçiriş tartibi.</p>

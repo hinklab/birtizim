@@ -255,7 +255,7 @@ export function ChatPanel({ messages, channels, onSend, onSendFile, onSent, load
 
   return (
     <aside aria-label={spec.plain ? 'Xabarlar' : `${LABEL[ch]} suhbati`}
-      className="lead-chat-in bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden w-full shrink-0 min-h-[320px]">
+      className="lead-chat-in bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden w-full shrink-0 min-h-[calc(320*var(--px))]">
       <header className={cn(compact ? 'h-12' : SPLIT_HEAD_H, 'shrink-0 px-3 border-b border-slate-100 flex items-center gap-2')}>
         {/* Kanal tanlovi: bitta bo'lsa — oddiy sarlavha, ikkita bo'lsa — tab */}
         <div role={channels.length > 1 ? 'tablist' : undefined} aria-label="Suhbat kanali" className="flex items-center gap-1 min-w-0 flex-1">
@@ -297,9 +297,9 @@ export function ChatPanel({ messages, channels, onSend, onSendFile, onSent, load
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2 bg-slate-50/70">
         {loading ? (
-          <p className="h-full min-h-[200px] flex items-center justify-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin" aria-label="Yuklanmoqda" /></p>
+          <p className="h-full min-h-[calc(200*var(--px))] flex items-center justify-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin" aria-label="Yuklanmoqda" /></p>
         ) : msgs.length === 0 ? (
-          <p className="h-full min-h-[200px] flex items-center justify-center text-center text-sm text-slate-400 px-6">
+          <p className="h-full min-h-[calc(200*var(--px))] flex items-center justify-center text-center text-sm text-slate-400 px-6">
             {emptyText ? emptyText(LABEL[ch]) : `${LABEL[ch]}'da yozişma yöq`}
           </p>
         ) : msgs.map((m, i) => {

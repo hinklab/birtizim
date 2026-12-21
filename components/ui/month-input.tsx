@@ -82,7 +82,7 @@ export function MonthInput({
       {open && typeof document !== 'undefined' && createPortal(
         <div ref={popRef} role="dialog" aria-label="Oy tanlaş"
           style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top, bottom: pos?.bottom, visibility: pos ? 'visible' : 'hidden' }}
-          className="z-[130] w-[260px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-slate-900">
+          className="z-[130] w-[calc(260*var(--px))] rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-slate-900">
           <div className="flex items-center justify-between mb-2">
             <button type="button" onClick={() => setYear((y) => y - 1)} disabled={Boolean(min) && year <= +min!.slice(0, 4)} aria-label="Oldingi yil"
               className="h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronLeft className="w-4 h-4" /></button>

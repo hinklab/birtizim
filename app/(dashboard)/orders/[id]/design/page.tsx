@@ -876,13 +876,13 @@ export default function DesignCardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id])
 
-  const shellClass = `px-4 sm:px-8 py-5 space-y-4 max-w-[1760px] mx-auto 2xl:max-w-none 2xl:mx-0 2xl:transition-[margin] 2xl:duration-300 2xl:ease-out ${chatOpen ? '2xl:mr-[460px]' : '2xl:mr-12'}`
+  const shellClass = `px-4 sm:px-8 py-5 space-y-4 max-w-[calc(1760*var(--px))] mx-auto 2xl:max-w-none 2xl:mx-0 2xl:transition-[margin] 2xl:duration-300 2xl:ease-out ${chatOpen ? '2xl:mr-[calc(460*var(--px))]' : '2xl:mr-12'}`
   // Dizayn chati buyurtma/fayllarni KUTMAYDI: id URL'da bor — chat sahifa bilan bir vaqtda yuklanadi (2026-12-02).
   // key — yuklanish tugagach ham panel qayta yaratilmaydi (xabarlar qayta so'ralmaydi)
   const chatDock = (
     <ChatDock key="design-chat-dock" open={chatOpen} onOpen={() => setChatOpen(true)}>
       <DesignChat orderId={params.id} orderItemId={(order?.order_items || []).find((i) => i.spec)?.id ?? null} onCollapse={() => setChatOpen(false)}
-        className="h-[600px] 2xl:h-full 2xl:rounded-none 2xl:border-y-0 2xl:border-r-0" />
+        className="h-[calc(600*var(--px))] 2xl:h-full 2xl:rounded-none 2xl:border-y-0 2xl:border-r-0" />
     </ChatDock>
   )
 
@@ -1066,7 +1066,7 @@ export default function DesignCardPage() {
                 {sendError && <p role="alert" className="mt-1 text-sm font-medium text-rose-700">{sendError}</p>}
               </div>
               <button type="button" onClick={onReadyClick} disabled={!canSend || sendState === 'sending'} aria-describedby="ready-hint"
-                className="h-14 min-w-[220px] px-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors disabled:opacity-70 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed">
+                className="h-14 min-w-[calc(220*var(--px))] px-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors disabled:opacity-70 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed">
                 {sendState === 'sending'
                   ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                   : <CheckCircle2 className="w-5 h-5" aria-hidden="true" />}

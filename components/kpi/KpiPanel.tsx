@@ -130,7 +130,7 @@ export function KpiPanel() {
                         <p className="text-2xs text-slate-500 mb-1">
                           Kimlar: {r.workers?.length ? `${r.workers.length} kişi` : 'hamma'}
                         </p>
-                        <div className="flex flex-wrap gap-1 max-w-[340px]">
+                        <div className="flex flex-wrap gap-1 max-w-[calc(340*var(--px))]">
                           {staff.map((s) => {
                             const on = Boolean(r.workers?.includes(s.id))
                             return (
@@ -155,7 +155,7 @@ export function KpiPanel() {
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <SelectMenu ariaLabel={`${r.label}: hisob usuli`} value={r.mode} className="min-w-[150px]"
+                      <SelectMenu ariaLabel={`${r.label}: hisob usuli`} value={r.mode} className="min-w-[calc(150*var(--px))]"
                         options={(Object.keys(MODE_LABEL) as Rate['mode'][]).map((k) => ({ value: k, label: MODE_LABEL[k] }))}
                         onChange={(mode) => edit(r.track, { mode, tiers: mode === 'tiers' && !r.tiers?.length ? [{ upto: 250, rate: r.per_copy }, { upto: null, rate: r.per_copy }] : r.tiers })} />
                       {r.mode !== 'tiers' && (

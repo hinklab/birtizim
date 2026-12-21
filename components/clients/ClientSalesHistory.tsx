@@ -78,15 +78,15 @@ export function ClientSalesHistory({ clientId }: { clientId: string }) {
 
       <dl className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
         <div className="px-4 py-3">
-          <dt className="text-[13px] font-medium text-slate-600">Murojaatlar</dt>
+          <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Murojaatlar</dt>
           <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">{data.leads.length}</dd>
         </div>
         <div className="px-4 py-3">
-          <dt className="text-[13px] font-medium text-slate-600">Sotuvlar</dt>
+          <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Sotuvlar</dt>
           <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums">{salesCount}</dd>
         </div>
         <div className="px-4 py-3 min-w-0">
-          <dt className="text-[13px] font-medium text-slate-600">Sotuv summasi</dt>
+          <dt className="text-[length:calc(13*var(--px))] font-medium text-slate-600">Sotuv summasi</dt>
           <dd className="mt-1 text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">{wonSum ? som(wonSum) : '—'}</dd>
         </div>
       </dl>

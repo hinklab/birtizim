@@ -36,7 +36,7 @@ export function MobileLeadShell({ title, subtitle, top, sections, onClose }: {
       <Modal isOpen onClose={onClose}
         contentClassName="fixed inset-0 w-full max-w-none max-h-none h-[100dvh] rounded-none shadow-none bg-white overflow-hidden !animate-none">
         <div className="h-full flex flex-col bg-white">
-          <header className="shrink-0 flex items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 min-h-[64px] border-b border-slate-100">
+          <header className="shrink-0 flex items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 min-h-[calc(64*var(--px))] border-b border-slate-100">
             <button type="button" onClick={cur ? () => setOpenId(null) : onClose} aria-label={cur ? 'Bölimlarga qaytiş' : 'Yopiş'}
               className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:bg-slate-200">
               {cur ? <ArrowLeft className="w-5 h-5" aria-hidden="true" /> : <X className="w-5 h-5" aria-hidden="true" />}
@@ -55,7 +55,7 @@ export function MobileLeadShell({ title, subtitle, top, sections, onClose }: {
                 <nav aria-label="Lid bölimlari" className="space-y-3">
                   {sections.map((s) => (
                     <button key={s.id} type="button" onClick={() => setOpenId(s.id)}
-                      className="w-full min-h-[84px] flex items-center gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left active:bg-slate-50">
+                      className="w-full min-h-[calc(84*var(--px))] flex items-center gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left active:bg-slate-50">
                       <span className="h-12 w-12 shrink-0 inline-flex items-center justify-center rounded-xl bg-slate-100 text-[#373435]">
                         <s.icon className="w-6 h-6" aria-hidden="true" />
                       </span>

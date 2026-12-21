@@ -218,7 +218,7 @@ function Toast({ note, onOpen, onClose }: { note: Note; onOpen: () => void; onCl
       onMouseEnter={stop}
       onMouseLeave={start}
       role="status"
-      className={cn('pointer-events-auto w-full max-w-[420px] rounded-2xl shadow-xl ring-1 overflow-hidden', tone.box)}
+      className={cn('pointer-events-auto w-full max-w-[calc(420*var(--px))] rounded-2xl shadow-xl ring-1 overflow-hidden', tone.box)}
     >
       <div className="flex items-start gap-3 p-4">
         <span className={cn('w-10 h-10 shrink-0 rounded-xl flex items-center justify-center', tone.icon)} aria-hidden="true">

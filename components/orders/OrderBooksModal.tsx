@@ -59,7 +59,7 @@ export function OrderBooksModal({ isOpen, onClose, order }: OrderBooksModalProps
       </div>
 
       {/* Book list */}
-      <div className="p-6 flex-1 min-h-[420px] max-h-[72dvh] overflow-y-auto space-y-3">
+      <div className="p-6 flex-1 min-h-[calc(420*var(--px))] max-h-[72dvh] overflow-y-auto space-y-3">
         {items.length === 0 ? (
           <div className="text-center py-8 text-gray-400 text-sm">
             Kitoblar röyxati topilmadi
