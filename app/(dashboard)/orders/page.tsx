@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { useDashboardUser } from '@/components/layout/dashboard-shell'
 import { DeliveryPicker, type DeliveryChoice } from '@/components/orders/DeliveryPicker'
+import { attachStageScroll, syncStageScroll } from '@/components/orders/stageScroll'
 import { CorelWarningBanner, type CorelWarnTone } from '@/components/orders/CorelWarningBanner'
 import { fadeOutCard, playBoardFlip, snapshotBoard, type BoardSnapshot } from '@/components/orders/boardFlip'
 import { OrdersTicker } from '@/components/orders/OrdersTicker'
@@ -2096,6 +2097,13 @@ const DroppableColumn = memo(function DroppableColumn({
   // Faqat Bosma (PDF | Muqova) birga aylanadi; bosmadan keyingi ishlar ustunlari — har biri o'zicha (egasi so'radi)
   const syncScroll = column.multi && column.stage === 'print'
   const onBodyScroll = syncScroll ? (e: React.UIEvent<HTMLDivElement>) => syncStageScroll(column.stage, e.currentTarget) : undefined
+  // G'ildirak va g'ildirakni bosib surish — ikkala ustun bitta kadrda birga (components/orders/stageScroll.ts)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = bodyRef.current
+    if (!syncScroll || !el) return
+    return attachStageScroll(el, column.stage)
+  }, [syncScroll, column.stage, collapsed])
 
   // Bo'sh ustun — tor chiziq: taxta eni behuda band bo'lmaydi. Karta shu chiziqqa tashlansa ham qabul qilinadi
   if (collapsed) {
@@ -2147,6 +2155,7 @@ const DroppableColumn = memo(function DroppableColumn({
         </span>
       </div>
       <div
+        ref={bodyRef}
         data-stage-scroll={syncScroll ? column.stage : undefined}
         onScroll={onBodyScroll}
         className="kanban-col-body space-y-2 min-h-[100px] flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain pr-1.5"
@@ -2316,28 +2325,6 @@ const DroppableColumn = memo(function DroppableColumn({
     </div>
   )
 })
-
-/**
- * Juft ustunlarni (bir bosqich) bir xil balandlikka aylantiradi.
- * Qo'shni ustunga biz qo'ygan scrollTop undan bir kadr KEYIN "scroll" hodisasini beradi — bu aks-sado. Oldin uni
- * foydalanuvchi aylantirishi deb olib, aylantirilayotgan ustunni eski joyga qaytarardi: aylantirishning yarmi
- * yo'qolardi, g'ildirak "og'ir" edi (2026-11-28 o'lchandi: 400 px o'rniga 200 px). Endi har ustun biz qo'ygan joyni
- * eslaydi va o'sha joydan kelgan hodisa o'tkazib yuboriladi.
- */
-const stageScrollPending = new WeakMap<HTMLElement, number>()
-function syncStageScroll(stage: string, source: HTMLElement) {
-  const want = stageScrollPending.get(source)
-  if (want !== undefined) {
-    stageScrollPending.delete(source)
-    if (Math.abs(source.scrollTop - want) <= 1) return // aks-sado — o'zimiz surgan joy
-  }
-  document.querySelectorAll<HTMLElement>(`[data-stage-scroll="${stage}"]`).forEach((el) => {
-    if (el === source) return
-    // Qo'shni ustun pastroq bo'lsa — uning oxirigacha (aks holda brauzer qisqartirib, aks-sado tanilmay qolardi)
-    const top = Math.max(0, Math.min(source.scrollTop, el.scrollHeight - el.clientHeight))
-    if (Math.abs(el.scrollTop - top) > 1) { stageScrollPending.set(el, top); el.scrollTop = top }
-  })
-}
 
 // ── Reordering helper ────────────────────────────────────────────────────────
 function reorderOrdersList(
