@@ -394,6 +394,8 @@ const MOUSE_SENSOR = { activationConstraint: { distance: 8 } }
 const TOUCH_SENSOR = { activationConstraint: { delay: 200, tolerance: 6 } }
 const COLUMN_BY_KEY = new Map(ALL_BOARD_COLUMNS.map(c => [c.key, c]))
 const MULTI_STAGES = new Set<OrderStage>(['print', 'cutting'])
+/** Shundan köp buyurtmali taxtada boşqa xodimning özgarişi FLIP animatsiyasisiz (ölçaş og'ir) */
+const FLIP_REMOTE_MAX_ORDERS = 40
 /** Ko'p ustunli bosqichda kartaning sortable id'si: "<orderId>::<ustun>" */
 /**
  * Kartaga chap tugma bilan bosilganda nima ochiladi — xodim roli bo'yicha.
@@ -2745,15 +2747,22 @@ function OrdersPageContent() {
   const flipOrdersRef = useRef(orders)
   const flipSnapRef = useRef<BoardSnapshot | null>(null)
   const flipLayoutSigRef = useRef<string | null>(null)
+  // Boşqa xodimning özgarişi (Realtime, qayta yuklaş) — katta taxtada FLIP yöq (Tizim 11, 21.12 diagnostika):
+  // har köçirişda hamma kartalarni ölçaş + animatsiya admin kompyuterida 200–320 ms qotişga (60–110 ms majburiy
+  // ölçaş) olib kelardi. Karta yangi joyida darhol turadi; öz harakatingiz (sudraş, tugmalar) avvalgidek uçadi.
+  const remoteChangeRef = useRef(false)
   if (flipOrdersRef.current !== orders) {
     flipOrdersRef.current = orders
+    const remote = remoteChangeRef.current
+    remoteChangeRef.current = false
     // Hamma kartalarni ölçaş (getBoundingClientRect) brauzerni joylaşuvni hisoblaşga majbur qiladi — og'ir.
     // Faqat kartalar joyi özgarganda kerak: buyurtma qöşilgan/ketgan, boşqa ustunga ötgan yoki mijoz guruhi özgargan.
     // Realtime'dagi oddiy yangilanişlar (izoh, summa, vaqt) joyni özgartirmaydi — ölçanmaydi.
     const sig = boardLayoutSignature(orders)
     const moved = sig !== flipLayoutSigRef.current
     flipLayoutSigRef.current = sig
-    flipSnapRef.current = moved && typeof document !== 'undefined' && !flipBlockRef.current ? snapshotBoard() : null
+    flipSnapRef.current = moved && typeof document !== 'undefined' && !flipBlockRef.current
+      && !(remote && orders.length > FLIP_REMOTE_MAX_ORDERS) ? snapshotBoard() : null
   }
   const blockFlipForDrag = (on: boolean) => {
     if (flipBlockTimer.current) clearTimeout(flipBlockTimer.current)
@@ -3119,6 +3128,7 @@ function OrdersPageContent() {
         })
 
         // O'zgarmagan buyurtmalar eski obyekt bo'lib qoladi — ularning kartalari qayta chizilmaydi
+        remoteChangeRef.current = true
         bg(() => setOrders([...shareUnchanged(prev, ordersData), ...preservedForExit]))
       }
     } catch (error) {
@@ -3236,6 +3246,7 @@ function OrdersPageContent() {
       const freshById = new Map(fresh.map((o) => [o.id, o]))
       // Taxtadan chiqqanlar (arxiv/bekor) — so'rov ularni qaytarmaydi
       const gone = new Set(ids.filter((id) => !freshById.has(id)))
+      remoteChangeRef.current = true
       bg(() => setOrders((prev) => {
         let changed = false
         const prevIds = new Set(prev.map((o) => o.id))
@@ -3374,7 +3385,7 @@ function OrdersPageContent() {
                 })
               : []
 
-            const applyUpdate = () => bg(() => setOrders(prev => {
+            const applyUpdate = () => { remoteChangeRef.current = true; bg(() => setOrders(prev => {
               const exists = prev.some(o => o.id === orderId)
               if (!exists) {
                 pendingEntrancesRef.current.add(orderId)
@@ -3393,7 +3404,7 @@ function OrdersPageContent() {
                 }
                 return o
               })
-            }))
+            })) }
 
             if (goneParts.length > 0) {
               activeAnimationsCountRef.current++
@@ -3419,6 +3430,7 @@ function OrdersPageContent() {
 
           if (eventType === 'INSERT' && newRec?.id) {
             pendingEntrancesRef.current.add(newRec.id)
+            remoteChangeRef.current = true
             bg(() => setOrders(prev => {
               if (prev.some(o => o.id === newRec.id)) return prev
               return [newRec as OrderWithRelations, ...prev]
@@ -3796,6 +3808,7 @@ function OrdersPageContent() {
         }
       }
 
+      remoteChangeRef.current = false
       setOrders(prevOrders => reorderOrdersList(prevOrders, activeOrderId, overId, finalStage, isBelow))
     }
 
@@ -4049,6 +4062,8 @@ function OrdersPageContent() {
       cancelLabel: 'Yöq',
     }))) return
 
+    // Öz harakati — FLIP animatsiyasi bölsin (boşqa xodim özgarişi belgisi qolib ketgan bölsa ham)
+    remoteChangeRef.current = false
     // Optimistic UI update: agar buyurtma delivered (arxiv) bo'lsa, slide exit bilan olib tashlaymiz
     if (newStage === 'delivered' || newStage === 'cancelled') {
       const cardEl = orderCardEls(orderId)[0]
