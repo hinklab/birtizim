@@ -83,6 +83,22 @@ type ArchivePrev = {
   copies: number | null
 }
 
+/** Qayta pechat: oldingi kitobning format, ichki/muqova qog'ozi va laminatsiyasi — faqat ro'yxatda bor qiymatlar */
+function archivePrevSpec(p: ArchivePrev | null | undefined): Partial<BookSpec> {
+  if (!p) return {}
+  const has = (list: readonly { value: string }[], v: string | null) => (v && list.some((o) => o.value === v) ? v : null)
+  const out: Partial<BookSpec> = {}
+  const format = has(FORMATS, p.format)
+  const paper = has(PAPERS, p.paper)
+  const coverPaper = has(COVER_PAPERS, p.coverPaper)
+  const lamination = has(LAMINATIONS, p.lamination)
+  if (format) out.format = format as BookSpec['format']
+  if (paper) out.paper = paper as BookSpec['paper']
+  if (coverPaper) out.coverPaper = coverPaper as BookSpec['coverPaper']
+  if (lamination) out.lamination = lamination as BookSpec['lamination']
+  return out
+}
+
 /** Oldingi buyurtmadagi kitob: laminatsiya, bet, format, 1 dona narxi, muqova va ichki qog'oz */
 function archivePrevItems(p: ArchivePrev | null | undefined): { label: string; value: string }[] {
   if (!p) return []
@@ -2351,11 +2367,17 @@ function BookOrderForm() {
   async function onArchivePick(key: string, f: ArchiveFile) {
     setArchiveFor(null)
     const nameFromFile = f.fileName.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s{2,}/g, ' ').trim()
+    // Qayta pechat (egasi, 2026-12-21): oldingi buyurtmadagi qiymatlar formaga O'ZI yoziladi — format, ichki va muqova
+    // qog'ozi, laminatsiya, bet soni va o'sha buyurtmada qo'lda hisoblangan 1 dona narxi. Boshqa maydonlarga tegilmaydi
+    const prev = f.prev
+    const prevSpec = archivePrevSpec(prev)
+    const prevPages = prev?.pages && prev.pages > 0 ? prev.pages : null
     updateBook(key, (b) => ({
       archiveFile: f,
       pagesStatus: 'detecting',
       titleFromFile: Boolean(nameFromFile),
-      spec: { ...b.spec, title: nameFromFile || b.spec.title },
+      spec: { ...b.spec, ...prevSpec, title: nameFromFile || b.spec.title, ...(prevPages ? { pages: prevPages } : {}) },
+      ...(prev?.unitPrice ? { unitPrice: String(prev.unitPrice) } : {}),
     }))
     let pages: number | null = null
     try {
@@ -2364,7 +2386,10 @@ function BookOrderForm() {
       if (r.ok && j.url) pages = await countPagesAtUrl(j.url)
     } catch { /* sahifani qo'lda kiritadi */ }
     // Arxivdagi tayyor fayl allaqaçon booklet — betlar bölinmaydi
-    updateBook(key, (b) => (b.archiveFile?.id !== f.id ? {} : pages
+    // Oldingi buyurtmada bet soni bor bo'lsa — o'sha qoladi (aynan shu bilan bosilgan); yo'q bo'lsa PDF dan
+    updateBook(key, (b) => (b.archiveFile?.id !== f.id ? {} : prevPages
+      ? { pagesGuessed: true, pdfPages: pages, pagesStatus: 'idle', spec: { ...b.spec, pages: prevPages } }
+      : pages
       ? { pagesGuessed: true, pdfPages: pages, pagesStatus: 'idle', spec: { ...b.spec, pages: printPagesFromPdf(pages, b.spec, true) } }
       : { pagesGuessed: false, pagesStatus: 'failed' }))
   }
@@ -3030,7 +3055,7 @@ function BookOrderForm() {
                             {/* Qayta pechat: shu kitob oldin qanday bosilgani — menejer ko'rib, quyidagilarni shunga qarab to'ldiradi */}
                             {archivePrevItems(b.archiveFile.prev).length > 0 && (
                               <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                                <p className="text-xs font-semibold text-slate-500">Oldin qanday bosilgan — {b.archiveFile.orderNumber}</p>
+                                <p className="text-xs font-semibold text-slate-500">{b.archiveFile.orderNumber} dagidek to'ldirildi — kerak bo'lsa quyida özgartiring</p>
                                 <dl className="mt-1 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">
                                   {archivePrevItems(b.archiveFile.prev).map((x) => (
                                     <div key={x.label} className="min-w-0">
