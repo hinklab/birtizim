@@ -9,7 +9,7 @@ import { loadPdfJs } from '@/lib/pdf/loadPdfJs'
  *
  * Endi pdf.js'ga o'z "uzatgichimiz" beriladi: u faqat so'ragan bo'laklarni (boshi, oxiridagi xref jadvali,
  * kerakli bet obyektlari) `file.slice()` bilan oladi — odatda bir necha MB.
- * Qaytgan hujjatni ishlatib bo'lgach `doc.destroy()` chaqirilishi kerak.
+ * Qaytgan hujjatni ishlatib bo'lgach `closePdf(doc)` bilan yopish kerak (pdf.js 6 da `doc.destroy()` yo'q).
  */
 export async function openLocalPdf(file: File): Promise<any> {
   const pdfjs = await loadPdfJs()

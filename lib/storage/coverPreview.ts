@@ -1,6 +1,7 @@
 'use client'
 
 import { openLocalPdf } from '@/lib/pdf/openLocalPdf'
+import { closePdf } from '@/lib/pdf/closePdf'
 
 // Muqova faylidan Kanban kartasi uchun kichik rasm (preview) yasaydi — faqat brauzerda.
 //  • .cdr (CorelDRAW X4+): fayl aslida ZIP; ichidagi previews/*.png (Corel saqlaganda yozadigan thumbnail)
@@ -172,7 +173,7 @@ async function renderPdfFirstPage(file: File, width: number): Promise<Blob | nul
       await page.render({ canvasContext: ctx, viewport }).promise
       return await canvasToJpeg(canvas)
     } finally {
-      await doc.destroy()
+      await closePdf(doc)
     }
   } catch {
     return null
@@ -220,7 +221,7 @@ export async function makeRemotePdfPagePreview(url: string, size: number): Promi
       await page.render({ canvasContext: ctx, viewport }).promise
       return await canvasToJpeg(canvas)
     } finally {
-      await doc.destroy()
+      await closePdf(doc)
     }
   } catch {
     return null

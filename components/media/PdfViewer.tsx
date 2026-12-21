@@ -5,6 +5,7 @@
  * shu sahifaning o'zida ochiladi. Sahifalar faqat ko'rinishga kelganda chiziladi (katta PDF ham tez ochiladi).
  * Kompyuterdan tanlangan (hali yuklanmagan) fayl uchun ham ishlaydi: `src` — blob: yoki /api/files/... havola.
  */
+import { closePdf } from '@/lib/pdf/closePdf'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, FileText, Loader2, Minus, Plus, X } from 'lucide-react'
@@ -42,7 +43,7 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
     let localDoc: any = null
     const opening: Promise<any> = file
       // blob: havolada pdf.js butun faylni xotiraga o'qiydi — 200+ MB kitob PDF'ida brauzer qotib, ko'ruvchi ochilmasdi
-      ? openLocalPdf(file).then((d) => { localDoc = d; if (cancelled) { d.destroy(); return null } return d })
+      ? openLocalPdf(file).then((d) => { localDoc = d; if (cancelled) { void closePdf(d); return null } return d })
       : loadPdfJs().then((pdfjs) => {
         if (cancelled || !src) return null
         task = pdfjs.getDocument({ url: src, isEvalSupported: false, disableRange: true, disableStream: true })
@@ -68,7 +69,7 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
     const slow = setTimeout(() => {
       if (!cancelled) setError((prev) => prev || 'fayl juda uzoq ochilmoqda — buzilgan bölişi mumkin, yuklab olib tekşiring')
     }, 25_000)
-    return () => { cancelled = true; clearTimeout(slow); task?.destroy?.(); localDoc?.destroy?.() }
+    return () => { cancelled = true; clearTimeout(slow); task?.destroy?.(); if (localDoc) void closePdf(localDoc) }
   }, [src, file])
 
   // Esc — yopish; sahifa orqasi aylanmasin
