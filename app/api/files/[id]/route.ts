@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 /**
  * GET /api/files/:id            → R2 dagi faylga 302 (5 daqiqalik imzolangan havola, yuklab olish)
  * GET /api/files/:id?inline=1   → brauzerda ochish (PDF/rasm ko'rish)
- * GET /api/files/:id?json=1     → { url } (fetch orqali olish uchun)
+ * GET /api/files/:id?json=1     → { url, size } (fetch orqali olish uchun; size — baytlarda)
  */
 export async function GET(req: NextRequest, { params: paramsP }: { params: Promise<{ id: string }> }) {
   const params = await paramsP // Next 15: params — Promise (Tizim 9)
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params: paramsP }: { params: Promi
 
   const { data: file } = await serviceClient()
     .from('order_files')
-    .select('r2_key, file_name')
+    .select('r2_key, file_name, size_bytes')
     .eq('id', params.id)
     .eq('status', 'uploaded')
     .is('deleted_at', null)
@@ -41,7 +41,8 @@ export async function GET(req: NextRequest, { params: paramsP }: { params: Promi
     return NextResponse.json({ error: `R2 xatosi: ${e?.message ?? e}` }, { status: 502 })
   }
 
-  if (asJson) return NextResponse.json({ url })
+  // size — PDF ko'ruvchi faylni bo'laklab (Range) o'qishi uchun: R2 Content-Range sarlavhasini ko'rsatmaydi
+  if (asJson) return NextResponse.json({ url, size: Number(file.size_bytes) || 0 })
   // Fayl id'si har yuklaşda yangi, şuning uçun eski rasm körinib qolmaydi. Yuklab oliş — keşlanmaydi.
   return NextResponse.redirect(url, {
     status: 302,

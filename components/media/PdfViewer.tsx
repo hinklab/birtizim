@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 import { Download, FileText, Loader2, Minus, Plus, X } from 'lucide-react'
 import { loadPdfJs } from '@/lib/pdf/loadPdfJs'
 import { openLocalPdf } from '@/lib/pdf/openLocalPdf'
+import { openRemotePdf, siteFileId } from '@/lib/pdf/openRemotePdf'
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
 
@@ -26,6 +27,10 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
 }) {
   const [doc, setDoc] = useState<any>(null)
   const [error, setError] = useState('')
+  // Uzoq ochilayotganda — xato emas, faqat yumşoq izoh (yuklanish davom etadi)
+  const [slow, setSlow] = useState(false)
+  // 1-bet çizilmaguncha qolgan betlar navbatda turadi — birinçi bet tezroq çiqadi
+  const [firstShown, setFirstShown] = useState(false)
   const [pages, setPages] = useState(0)
   const [current, setCurrent] = useState(1)
   const [zoomIdx, setZoomIdx] = useState(2) // 100%
@@ -38,12 +43,18 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
     let cancelled = false
     let task: any = null
     setError('')
+    setSlow(false)
+    setFirstShown(false)
     setDoc(null)
     // Har ochilish — o'z yuklash vazifasi; yopilganda (yoki dev'da effekt qayta ishlaganda) aynan o'sha to'xtatiladi
     let localDoc: any = null
+    const remoteId = !file && src ? siteFileId(src) : null
     const opening: Promise<any> = file
       // blob: havolada pdf.js butun faylni xotiraga o'qiydi — 200+ MB kitob PDF'ida brauzer qotib, ko'ruvchi ochilmasdi
       ? openLocalPdf(file).then((d) => { localDoc = d; if (cancelled) { void closePdf(d); return null } return d })
+      // Saytdagi fayl: butun faylni kutmasdan, faqat kerakli bo'laklar (Range) — 1-bet darhol çiqadi
+      : remoteId
+      ? openRemotePdf(remoteId, () => cancelled).then((d) => { localDoc = d; if (cancelled && d) { void closePdf(d); return null } return d })
       : loadPdfJs().then((pdfjs) => {
         if (cancelled || !src) return null
         task = pdfjs.getDocument({ url: src, isEvalSupported: false, disableRange: true, disableStream: true })
@@ -58,6 +69,7 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
         setBaseSize({ w: vp.width, h: vp.height })
         setPages(d.numPages)
         setError('')
+        setSlow(false)
         setDoc(d)
       })
       .catch((e: any) => {
@@ -65,11 +77,11 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
         const msg = String(e?.name || '') === 'InvalidPDFException' ? 'fayl buzilgan yoki PDF emas' : (e?.message || 'nomaʼlum xato')
         setError(msg)
       })
-    // Buzilgan fayl: pdf.js uni "tiklashga" urinib uzoq qotishi mumkin — 25 soniyadan keyin xabar beramiz
-    const slow = setTimeout(() => {
-      if (!cancelled) setError((prev) => prev || 'fayl juda uzoq ochilmoqda — buzilgan bölişi mumkin, yuklab olib tekşiring')
-    }, 25_000)
-    return () => { cancelled = true; clearTimeout(slow); task?.destroy?.(); if (localDoc) void closePdf(localDoc) }
+    // Uzoq ochilsa — xato EMAS (oldin 25 soniyada "buzilgan bölişi mumkin" deb, hatto ochilib bölgan PDF'ni ham
+    // yopib qöyardi). Endi faqat yumşoq izoh, yuklanish davom etadi; haqiqiy xato bölsa yuqoridagi catch körsatadi
+    const slowTimer = setTimeout(() => { if (!cancelled) setSlow(true) }, 15_000)
+    opening.finally(() => clearTimeout(slowTimer)).catch(() => {})
+    return () => { cancelled = true; clearTimeout(slowTimer); task?.destroy?.(); if (localDoc) void closePdf(localDoc) }
   }, [src, file])
 
   // Esc — yopish; sahifa orqasi aylanmasin
@@ -111,6 +123,7 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
   }, [])
 
   const onVisible = useCallback((n: number) => setCurrent(n), [])
+  const markFirst = useCallback(() => setFirstShown(true), [])
 
   const fitWidth = () => {
     const el = scrollRef.current
@@ -160,11 +173,13 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
           <div className="mt-20 flex flex-col items-center gap-3 text-slate-300">
             <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
             <p className="text-sm">PDF yuklanmoqda...</p>
+            {slow && <p className="text-xs text-slate-400 max-w-xs text-center">Fayl katta yoki internet sekin — kutib turing, yuklanish davom etmoqda</p>}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
             {Array.from({ length: pages }, (_, i) => (
-              <PdfPage key={i + 1} doc={doc} n={i + 1} zoom={zoom} base={baseSize} root={scrollRef} onVisible={onVisible} />
+              <PdfPage key={i + 1} doc={doc} n={i + 1} zoom={zoom} base={baseSize} root={scrollRef} onVisible={onVisible}
+                ready={i === 0 || firstShown} onRendered={i === 0 ? markFirst : undefined} />
             ))}
           </div>
         )}
@@ -175,18 +190,22 @@ export function PdfViewer({ src, file, title, downloadUrl, onClose }: {
 }
 
 /** Bitta sahifa: ko'rinishga yaqinlashganda chiziladi, zoom o'zgarsa qayta chiziladi */
-function PdfPage({ doc, n, zoom, base, root, onVisible }: {
+function PdfPage({ doc, n, zoom, base, root, onVisible, ready, onRendered }: {
   doc: any
   n: number
   zoom: number
   base: { w: number; h: number }
   root: React.RefObject<HTMLDivElement>
   onVisible: (n: number) => void
+  /** false — 1-bet hali çizilmagan, bu bet navbatda kutadi */
+  ready: boolean
+  onRendered?: () => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [near, setNear] = useState(n <= 2)
+  const [near, setNear] = useState(n === 1)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const el = boxRef.current
@@ -202,7 +221,7 @@ function PdfPage({ doc, n, zoom, base, root, onVisible }: {
   }, [n, root, onVisible])
 
   useEffect(() => {
-    if (!near) return
+    if (!near || !ready) return
     let task: any = null
     let cancelled = false
     doc.getPage(n).then((page: any) => {
@@ -217,16 +236,19 @@ function PdfPage({ doc, n, zoom, base, root, onVisible }: {
       const ctx = canvas.getContext('2d')
       if (!ctx) return
       task = page.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined })
-      task.promise.catch(() => {})
-    })
+      // Çizilmasa ham navbat oçiladi — 1-bet xatosi qolgan betlarni tösib qolmasin
+      task.promise.then(() => { if (!cancelled) onRendered?.() }, (e: any) => { if (!cancelled && e?.name !== 'RenderingCancelledException') onRendered?.() })
+    }).catch(() => { if (!cancelled) { setFailed(true); onRendered?.() } })
     return () => { cancelled = true; task?.cancel?.() }
-  }, [near, doc, n, zoom])
+  }, [near, ready, doc, n, zoom, onRendered])
 
   const w = size?.w ?? base.w * zoom
   const h = size?.h ?? base.h * zoom
   return (
     <div ref={boxRef} className="bg-white shadow-lg shrink-0" style={{ width: w, height: h }} aria-label={`${n}-sahifa`}>
-      {near && <canvas ref={canvasRef} style={{ width: w, height: h, display: 'block' }} />}
+      {failed
+        ? <p className="p-6 text-center text-sm text-slate-500">Bu bet yuklanmadi — internetni tekşirib, oynani qayta oçing</p>
+        : near && <canvas ref={canvasRef} style={{ width: w, height: h, display: 'block' }} />}
     </div>
   )
 }
