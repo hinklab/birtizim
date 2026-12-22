@@ -4,34 +4,15 @@
 // material kartasi (tarix, sanash, tahrir). Qoldiq qo'lda yozilmaydi — har harakat alohida yozuv (lib/wms).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Loader2, Pencil, Plus, Search, Trash2, Undo2, Warehouse, X } from 'lucide-react'
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Loader2, Pencil, Plus, Search, ShoppingCart, Trash2, Undo2, Warehouse } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Modal } from '@/components/ui/modal'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { DateInput } from '@/components/ui/date-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { hasFeature } from '@/lib/company/features'
-import { fmtQty, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem, type WmsMove } from '@/lib/wms/shared'
-
-const INPUT = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-400 placeholder:text-slate-400'
-const BTN = 'h-10 px-4 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50'
-const BTN_DARK = cn(BTN, 'bg-[#373435] hover:bg-[#4a4748] text-white')
-const BTN_LIGHT = cn(BTN, 'bg-white ring-1 ring-slate-200 hover:bg-slate-50 text-slate-800')
-const LABEL = 'block text-xs font-medium text-slate-600 mb-1'
-
-const todayIso = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10) // Toşkent vaqti
-const fmtDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
-const fmtSum = (n: number) => `${fmtQty(Math.round(n))} söm`
-
-async function api<T = any>(url: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-  try {
-    const res = await fetch(url, { cache: 'no-store', ...init, headers: init?.body ? { 'Content-Type': 'application/json' } : undefined })
-    const j = await res.json().catch(() => ({}))
-    return res.ok ? { ok: true, data: j } : { ok: false, error: j?.error || `Xato (${res.status})` }
-  } catch {
-    return { ok: false, error: 'Internet yöq yoki server javob bermadi' }
-  }
-}
+import { fmtQty, fmtSum, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem, type WmsMove } from '@/lib/wms/shared'
+import { api, BTN_DARK, BTN_LIGHT, Chip, fmtDate, INPUT, LABEL, ModalShell, todayIso } from '@/components/wms/ui'
+import { PurchaseModal, PurchasesTab, SuppliersTab } from '@/components/wms/WmsPurchases'
 
 type MoveKind = 'in' | 'out'
 
@@ -46,6 +27,10 @@ export function WmsClient() {
   const [editing, setEditing] = useState<WmsItem | 'new' | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [seeding, setSeeding] = useState(false)
+  const [tab, setTab] = useState<'stock' | 'purchases' | 'suppliers'>('stock')
+  const [buying, setBuying] = useState(false)
+  // Xarid yoki yetkazib beruvçi özgarganda — ikkala röyxat qayta öqiladi
+  const [purchaseRev, setPurchaseRev] = useState(0)
 
   const load = useCallback(async () => {
     const r = await api<{ items: WmsItem[] }>('/api/wms')
@@ -99,8 +84,11 @@ export function WmsClient() {
           <button type="button" className={cn(BTN_LIGHT, 'max-sm:flex-1')} disabled={!active.length} onClick={() => setMoveKind('out')}>
             <ArrowUpFromLine className="w-4 h-4" aria-hidden="true" /> Çiqim
           </button>
-          <button type="button" className={cn(BTN_DARK, 'max-sm:flex-1')} disabled={!active.length} onClick={() => setMoveKind('in')}>
+          <button type="button" className={cn(BTN_LIGHT, 'max-sm:flex-1')} disabled={!active.length} onClick={() => setMoveKind('in')}>
             <ArrowDownToLine className="w-4 h-4" aria-hidden="true" /> Kirim
+          </button>
+          <button type="button" className={cn(BTN_DARK, 'max-sm:flex-1')} disabled={!active.length} onClick={() => setBuying(true)}>
+            <ShoppingCart className="w-4 h-4" aria-hidden="true" /> Xarid
           </button>
         </div>
       </header>
@@ -112,6 +100,20 @@ export function WmsClient() {
         </p>
       )}
 
+      <div role="tablist" aria-label="Ombor bölimlari" className="mt-4 flex gap-1 border-b border-slate-200">
+        {([['stock', 'Qoldiq'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar']] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={cn('h-10 px-3 -mb-px text-sm font-medium border-b-2 transition-colors outline-none focus-visible:bg-slate-100 rounded-t-lg',
+              tab === k ? 'border-[#373435] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'purchases' && <PurchasesTab rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
+      {tab === 'suppliers' && <SuppliersTab rev={purchaseRev} onChanged={() => setPurchaseRev((v) => v + 1)} />}
+
+      {tab === 'stock' && (<>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <label className="relative flex-1 min-w-[calc(200*var(--px))] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
@@ -188,6 +190,12 @@ export function WmsClient() {
         )}
       </div>
 
+      </>)}
+
+      {buying && (
+        <PurchaseModal items={active} onClose={() => setBuying(false)}
+          onSaved={() => { setBuying(false); setPurchaseRev((v) => v + 1); setTab('purchases'); void load() }} />
+      )}
       {moveKind && (
         <MoveModal kind={moveKind} items={active} onClose={() => setMoveKind(null)} onSaved={() => { setMoveKind(null); void load() }} />
       )}
@@ -199,31 +207,6 @@ export function WmsClient() {
         <ItemCard item={opened} onClose={() => setOpenId(null)} onChanged={load} onEdit={() => setEditing(opened)} />
       )}
     </div>
-  )
-}
-
-function Chip({ on, tone, onClick, children }: { on: boolean; tone?: 'amber'; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick}
-      className={cn('h-8 px-3 rounded-full text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 tabular-nums',
-        on ? (tone === 'amber' ? 'bg-amber-600 text-white' : 'bg-[#373435] text-white')
-          : tone === 'amber' ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50')}>
-      {children}
-    </button>
-  )
-}
-
-function ModalShell({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  return (
-    <Modal isOpen onClose={onClose} contentClassName={cn('bg-white rounded-2xl w-full p-0', wide ? 'max-w-3xl' : 'max-w-lg')}>
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
-        <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Yopiş" className="w-9 h-9 -mr-2 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
-          <X className="w-4 h-4" aria-hidden="true" />
-        </button>
-      </div>
-      {children}
-    </Modal>
   )
 }
 

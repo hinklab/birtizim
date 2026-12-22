@@ -63,3 +63,37 @@ export const parseNum = (v: unknown): number | null => {
   const n = Number(s)
   return Number.isFinite(n) ? n : null
 }
+
+// ── 2-bosqich: yetkazib beruvchilar va xarid
+
+export type WmsSupplier = {
+  id: string
+  name: string
+  phone: string
+  note: string
+  archived: boolean
+  /** Bekor qilinmagan xaridlar soni va jami summasi */
+  purchases: number
+  total: number
+  /** Qarzimiz qoldig'i (Moliya → Qarzlarimiz bo'yicha) */
+  debt: number
+  last_on: string | null
+}
+
+export type WmsPurchase = {
+  id: string
+  supplier_id: string
+  supplier: string
+  happened_on: string
+  total: number
+  paid: number
+  method: 'cash' | 'card' | null
+  /** Qarzga qolgan qismdan hali to'lanmagani */
+  debt: number
+  note: string
+  employee_name: string
+  cancelled: boolean
+  lines: { item: string; unit: string; qty: number; unit_price: number | null }[]
+}
+
+export const fmtSum = (n: number) => `${fmtQty(Math.round(n))} söm`

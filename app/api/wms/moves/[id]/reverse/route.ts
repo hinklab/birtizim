@@ -15,11 +15,16 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   const id = Number((await ctx.params).id)
   if (!Number.isSafeInteger(id) || id <= 0) return bad('Yozuv topilmadi', 404)
   const db = serviceClient()
-  const { data: m, error } = await db.from('wms_moves').select('id, item_id, kind, qty, reverses').eq('id', id).maybeSingle()
+  const { data: m, error } = await db.from('wms_moves').select('id, item_id, kind, qty, reverses, doc_id').eq('id', id).maybeSingle()
   if (error) return dbError(error.message)
   if (!m) return bad('Yozuv topilmadi', 404)
-  const move = m as { id: number; item_id: string; kind: string; qty: number; reverses: number | null }
+  const move = m as { id: number; item_id: string; kind: string; qty: number; reverses: number | null; doc_id: string }
   if (move.reverses) return bad('Bekor qiliş yozuvini bekor qilib bölmaydi')
+  // Xaridga tegishli kirim alohida bekor qilinmaydi — pul yozuvlari bilan birga, butun xarid bekor qilinadi
+  if (move.kind === 'in') {
+    const { data: pur } = await db.from('wms_purchases').select('id').eq('doc_id', move.doc_id).is('cancelled_at', null).limit(1)
+    if ((pur || []).length) return bad('Bu kirim xaridga tegişli — «Xaridlar» bölimida butun xaridni bekor qiling', 409)
+  }
   const qty = -Number(move.qty)
   if (qty < 0) {
     // Kirim bekor qilinsa qoldiq kamayadi — ombordagidan ko'pini qaytarib bo'lmaydi
