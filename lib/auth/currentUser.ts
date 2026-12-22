@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { peekJwt } from '@/lib/storage/access'
 import { isDemo, DEMO_USER } from '@/lib/dev/demo'
 import { isOperatorPosition, isSupervisorId, OPERATOR_ROLE, SUPERVISOR_ROLE } from '@/lib/crm/team'
+import { isWarehousePosition, WAREHOUSE_ROLE } from '@/lib/wms/role'
 
 /**
  * Joriy foydalanuvchi va uning xodim yozuvi — BITTA so'rov davomida bir marta olinadi (React cache).
@@ -55,5 +56,7 @@ export const getCurrentUser = cache(async () => {
   const supervisor = role === 'manager' ? await isSupervisorId(employee.id).catch(() => false) : false
   // Call center operatori (lavozimi «Call center», bazada 'manager') — menyu faqat CRM, Darsliklar va Reyting (2026-12-15)
   const operator = !supervisor && role === 'manager' && isOperatorPosition(positionName)
-  return { user, employee, role, positionName, isDirector, supervisor, navRole: supervisor ? SUPERVISOR_ROLE : operator ? OPERATOR_ROLE : role }
+  // Omborchi (lavozimi «Ombor…» bilan boshlanadi; admin bundan mustasno) — menyuda faqat Ombor va Darsliklar (lib/wms/role.ts)
+  const warehouse = !supervisor && !operator && role !== 'admin' && isWarehousePosition(positionName)
+  return { user, employee, role, positionName, isDirector, supervisor, navRole: supervisor ? SUPERVISOR_ROLE : operator ? OPERATOR_ROLE : warehouse ? WAREHOUSE_ROLE : role }
 })

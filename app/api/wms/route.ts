@@ -12,5 +12,5 @@ export async function GET() {
   if ('error' in res) return dbError(res.error)
   // Band hisobi ishlamasa (masalan, baza hali yangilanmagan) — ro'yxat baribir ochiladi, band 0
   if (!('error' in needs)) for (const i of res.items) i.reserved = needs.reserved.get(i.id) || 0
-  return NextResponse.json({ items: res.items, needsError: 'error' in needs ? needs.error : null })
+  return NextResponse.json({ items: res.items, canBuy: r.actor.canBuy, needsError: 'error' in needs ? needs.error : null })
 }

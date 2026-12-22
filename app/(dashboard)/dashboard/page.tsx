@@ -12,7 +12,10 @@ export const dynamic = 'force-dynamic'
  */
 export default async function DashboardPage() {
   // Hisobçi Kanbanda ishlamaydi — kirganda (login ham /dashboard ga olib keladi) Moliya oçiladi
-  if (((await getCurrentUser())?.role || '').toLowerCase() === 'accountant') redirect('/finance')
+  const me = await getCurrentUser()
+  if ((me?.role || '').toLowerCase() === 'accountant') redirect('/finance')
+  // Omborchi Kanbanda ishlamaydi — kirganda Ombor ochiladi
+  if ((me as { navRole?: string } | null)?.navRole === 'warehouse') redirect('/wms')
   let initialBoard: { orders: any[]; generatedAt: number } | null = null
   {
     const { data, error } = await boardOrdersQuery((await createClient()))

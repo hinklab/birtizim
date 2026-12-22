@@ -71,13 +71,13 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   // ── MES ──
   // /orders/new, /orders/[id]/design, /orders/[id]/tech-card — Kanban ichidagi ish, menyuda shu band belgilanadi
-  { module: 'mes', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, hiddenFor: ['accountant', 'cc_supervisor', 'cc_operator'], hotkey: 'D', match: ['/orders'] },
+  { module: 'mes', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, hiddenFor: ['accountant', 'cc_supervisor', 'cc_operator', 'warehouse'], hotkey: 'D', match: ['/orders'] },
   // Dizayn — dizayn so'rovlari (buyurtmasiz) va dizayndagi buyurtmalar navbati (2026-12-02)
   { module: 'mes', label: 'Dizayn', href: '/design', icon: Palette, roles: ['admin', 'manager', 'sales', 'designer', 'uv'], hotkey: 'Z' },
   // Ishchilar (dizayner, bosmachi, bosmadan keyingi) — xodimlar paneli emas, faqat o'z braklari
   { module: 'mes', label: 'Braklarim', href: '/employees/me', icon: ShieldAlert, roles: ['designer', 'printer', 'worker'], hotkey: 'B' },
   // Reyting — seh xodimlari ballari; hammaga ochiq
-  { module: 'mes', label: 'Reyting', href: '/rating', icon: Trophy, hiddenFor: ['accountant', 'uv', 'cc_supervisor'], hotkey: 'R' },
+  { module: 'mes', label: 'Reyting', href: '/rating', icon: Trophy, hiddenFor: ['accountant', 'uv', 'cc_supervisor', 'warehouse'], hotkey: 'R' },
   // Tarix — kim, qachon, qaysi buyurtmada nima qildi (Bajarildi va boshqa harakatlar). Faqat admin
   { module: 'mes', label: 'Tarix', href: '/activity', icon: History, roles: ['admin'], hotkey: 'T' },
 
@@ -120,8 +120,9 @@ export const NAV_ITEMS: NavItem[] = [
   { module: 'hr', label: 'Onlayn vaqt', href: '/onlayn', icon: Clock, roles: ['admin', 'cc_supervisor'] },
 
   // ── WMS ──
-  // Ombor — materiallar, qoldiq, kirim va chiqim (2026-12-22, 1-bosqich): admin va menejer
-  { module: 'wms', label: 'Ombor', href: '/wms', icon: Warehouse, roles: ['admin', 'manager'] },
+  // Ombor — materiallar, qoldiq, kirim va chiqim (2026-12-22): admin, menejer va omborchi ('warehouse' — menyu roli,
+  // lavozimi «Ombor…» bilan boshlanadigan xodim: lib/wms/role.ts)
+  { module: 'wms', label: 'Ombor', href: '/wms', icon: Warehouse, roles: ['admin', 'manager', 'warehouse'] },
 
   // ── Hali bo'sh bo'limlar ──
   { module: 'marketing', label: 'Marketing', href: '/marketing', icon: Megaphone, roles: ['admin', 'manager'] },

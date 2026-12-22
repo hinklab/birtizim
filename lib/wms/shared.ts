@@ -143,3 +143,18 @@ export type WmsNeedRow = {
   source: string
   note: string
 }
+
+// ── 6-bosqich: tayyor mahsulot
+
+export type WmsReadyRow = {
+  id: string
+  order_number: string
+  title: string
+  client: string
+  quantity: number
+  /** Qachondan beri tayyor turibdi */
+  ready_at: string
+  deadline: string | null
+  /** Hali to'lanmagan qoldiq (so'm) */
+  unpaid: number
+}

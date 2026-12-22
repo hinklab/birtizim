@@ -3,24 +3,28 @@ import { NextResponse } from 'next/server'
 import { getFileActor, serviceClient, type FileActor } from '@/lib/storage/access'
 import { parseNum, WMS_UNITS, type WmsItem } from '@/lib/wms/shared'
 import { isSpecKey } from '@/lib/wms/bookNeeds'
+import { isWarehousePosition } from '@/lib/wms/role'
 
-// Ombor (WMS) server qismi. 1-bosqichda omborni admin va menejer yuritadi (ko'radi va yozadi).
+// Ombor (WMS) server qismi. Omborni admin, menejer va omborchi yuritadi (ko'radi va yozadi).
 // Qoldiq — wms_stock (jurnal yig'indisi), qo'lda saqlanmaydi (supabase/birtizim/14_wms.sql).
 
-export type WmsActor = FileActor & { name: string }
+export type WmsActor = FileActor & { name: string; /** Xarid (pul) yoza oladi — Moliyaga kirishi bor: admin, menejer */ canBuy: boolean }
 
 export async function wmsActor(): Promise<{ actor: WmsActor } | { error: NextResponse }> {
   const a = await getFileActor()
   if (!a) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
-  if (!['admin', 'manager'].includes((a.role || '').toLowerCase())) {
-    return { error: NextResponse.json({ error: 'Ombor faqat admin va menejer uçun' }, { status: 403 }) }
-  }
-  let name = ''
+  const boss = ['admin', 'manager'].includes((a.role || '').toLowerCase())
+  let name = '', position = ''
   if (a.employeeId) {
-    const { data } = await serviceClient().from('employees').select('full_name').eq('id', a.employeeId).maybeSingle()
+    const { data } = await serviceClient().from('employees').select('full_name, position:employee_positions(name)').eq('id', a.employeeId).maybeSingle()
     name = String((data as { full_name?: string } | null)?.full_name || '')
+    position = String((data as { position?: { name?: string } | null } | null)?.position?.name || '')
   }
-  return { actor: { ...a, name } }
+  // Omborni admin, menejer va omborchi (lavozimi «Ombor…») yuritadi
+  if (!boss && !isWarehousePosition(position)) {
+    return { error: NextResponse.json({ error: 'Ombor faqat admin, menejer va omborçi uçun' }, { status: 403 }) }
+  }
+  return { actor: { ...a, name, canBuy: boss } }
 }
 
 export const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })

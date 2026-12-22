@@ -4,10 +4,11 @@
 // «Xarid kerak» ro'yxati va umumiy jurnal (hamma materiallar harakati).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fmtQty, freeQty, isLow, isWriteoff, moveLabel, packsText, parseNum, type WmsItem, type WmsJournalRow } from '@/lib/wms/shared'
 import { api, BTN_DARK, BTN_LIGHT, Chip, fmtDate, INPUT, LABEL, ModalShell } from '@/components/wms/ui'
+import { exportJournal } from '@/components/wms/WmsExtras'
 
 // ── Inventarizatsiya: hamma material bir oynada sanab kiritiladi; farqlar «Tuzatiş» bo'lib yoziladi
 export function InventoryModal({ items, onClose, onSaved }: { items: WmsItem[]; onClose: () => void; onSaved: () => void }) {
@@ -160,6 +161,7 @@ export function JournalTab({ rev }: { rev: number }) {
       <div className="flex flex-wrap items-center gap-1.5">
         {KINDS.map(([k, label]) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{label}</Chip>)}
         {rows && <span className="ml-auto text-xs text-slate-500 tabular-nums">{rows.length >= 500 ? 'oxirgi 500 ta yozuv' : `${rows.length} ta yozuv`}</span>}
+        {rows && rows.length > 0 && <button type="button" className={BTN_LIGHT} onClick={() => exportJournal(rows)}><Download className="w-4 h-4" aria-hidden="true" /> Excel</button>}
       </div>
       {err && <p role="alert" className="mt-3 rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-3">{err}</p>}
       <div className="mt-3 rounded-xl border border-slate-200 bg-white overflow-x-auto">
