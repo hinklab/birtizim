@@ -15,6 +15,7 @@ import { api, BTN_DARK, BTN_LIGHT, Chip, fmtDate, INPUT, LABEL, ModalShell, toda
 import { PurchaseModal, PurchasesTab, SuppliersTab } from '@/components/wms/WmsPurchases'
 import { NeedsTab } from '@/components/wms/WmsNeeds'
 import { BuyTab, InventoryModal, JournalTab, needsBuying } from '@/components/wms/WmsControl'
+import { ReportTab } from '@/components/wms/WmsReport'
 import { SPEC_KEY_OPTIONS } from '@/lib/wms/bookNeeds'
 
 type MoveKind = 'in' | 'out'
@@ -30,7 +31,7 @@ export function WmsClient() {
   const [editing, setEditing] = useState<WmsItem | 'new' | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [seeding, setSeeding] = useState(false)
-  const [tab, setTab] = useState<'stock' | 'needs' | 'buy' | 'purchases' | 'suppliers' | 'journal'>('stock')
+  const [tab, setTab] = useState<'stock' | 'needs' | 'buy' | 'purchases' | 'suppliers' | 'journal' | 'report'>('stock')
   const [counting, setCounting] = useState(false)
   const [buying, setBuying] = useState(false)
   // Xarid yoki yetkazib beruvçi özgarganda — ikkala röyxat qayta öqiladi
@@ -72,7 +73,7 @@ export function WmsClient() {
   }
 
   return (
-    <div className="px-4 sm:px-6 py-5">
+    <div className="px-4 sm:px-6 pt-5 pb-24">
       <header className="flex items-end justify-between gap-4 max-sm:flex-wrap">
         <div className="flex items-center gap-3.5">
           <span className="max-lg:hidden w-11 h-11 rounded-xl bg-[#373435] text-white flex items-center justify-center" aria-hidden="true">
@@ -109,7 +110,7 @@ export function WmsClient() {
       )}
 
       <div role="tablist" aria-label="Ombor bölimlari" className="mt-4 flex gap-1 border-b border-slate-200 overflow-x-auto overflow-y-hidden">
-        {([['stock', 'Qoldiq'], ['needs', 'Band'], ['buy', buyCount ? `Xarid kerak · ${buyCount}` : 'Xarid kerak'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar'], ['journal', 'Jurnal']] as const).map(([k, label]) => (
+        {([['stock', 'Qoldiq'], ['needs', 'Band'], ['buy', buyCount ? `Xarid kerak · ${buyCount}` : 'Xarid kerak'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar'], ['journal', 'Jurnal'], ['report', 'Hisobot']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={cn('h-10 px-3 -mb-px text-sm font-medium border-b-2 transition-colors outline-none focus-visible:bg-slate-100 rounded-t-lg whitespace-nowrap tabular-nums',
               tab === k ? 'border-[#373435] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800')}>
@@ -121,6 +122,7 @@ export function WmsClient() {
       {tab === 'needs' && <NeedsTab items={active} rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
       {tab === 'buy' && <BuyTab items={active} />}
       {tab === 'journal' && <JournalTab rev={purchaseRev} />}
+      {tab === 'report' && <ReportTab rev={purchaseRev} />}
       {tab === 'purchases' && <PurchasesTab rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
       {tab === 'suppliers' && <SuppliersTab rev={purchaseRev} onChanged={() => setPurchaseRev((v) => v + 1)} />}
 
