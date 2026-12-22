@@ -12,6 +12,7 @@ import { BONUS_TRACK, awardReadyBonus, notifyPoints, trackLabel } from '@/lib/kp
 import { notifyClient } from '@/lib/clientBot/notify'
 import { afterResponse } from '@/lib/server/afterResponse'
 import { syncCompanyFeatures } from '@/lib/company/configServer'
+import { consumeBookTrack, restoreBookTrack } from '@/lib/wms/autoConsume'
 import type { User } from '@supabase/supabase-js'
 import {
   boardPostpress,
@@ -374,6 +375,11 @@ async function handlePOST(req: NextRequest) {
     }
   }
 
+
+  // Ombor (kitob hisoblagichi): bosma «Bajarildi» — qoğoz ombordan çiqadi; qayta oçilsa / muammo — qaytadi.
+  // Fonda va xatosiz: ombor hisobi sex işini hech qaçon töxtatmaydi (lib/wms/autoConsume.ts)
+  if (isPrint && action === 'done') background.push(() => consumeBookTrack(orderId, track, actor))
+  else if (isPrint && alreadyDone && (action === 'reopen' || action === 'issue')) background.push(() => restoreBookTrack(orderId, track, actor))
 
   // Bildirishnoma: bu ish tugagach boshlasa bo'ladigan bo'lgan ishlar (yoki keyingi bosqich), muammo — dizaynerga.
   // Mijozga Telegram xabari: iş bajarildi / keyingi bosqich (holat o'zgarmasa yuborilmaydi). Ikkalasi — fonda

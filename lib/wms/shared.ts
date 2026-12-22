@@ -13,8 +13,12 @@ export type WmsItem = {
   min_qty: number
   note: string
   archived: boolean
+  /** Buyurtma formasidagi qog'oz (kitob hisoblagichi): 'paper:…' / 'cover:…' */
+  spec_key: string | null
   /** Qoldiq (jurnal yig'indisi) */
   qty: number
+  /** Faol buyurtmalarga band (kerak − chiqarilgani) */
+  reserved: number
   /** O'rtacha kirim narxi (bir birlik) */
   avg_price: number | null
   last_move_at: string | null
@@ -36,6 +40,9 @@ export type WmsMove = {
 }
 
 export const MOVE_LABEL: Record<WmsMove['kind'], string> = { in: 'Kirim', out: 'Çiqim', adjust: 'Tuzatiş' }
+
+/** Bo'sh qoldiq: band qilinganidan ortgani (minus — yetmaydi) */
+export const freeQty = (i: Pick<WmsItem, 'qty' | 'reserved'>) => Math.round((i.qty - i.reserved) * 1000) / 1000
 
 /** Kam qoldi: eng kam qoldiq belgilangan va qoldiq undan oşmagan */
 export const isLow = (i: Pick<WmsItem, 'qty' | 'min_qty'>) => i.min_qty > 0 && i.qty <= i.min_qty
@@ -97,3 +104,25 @@ export type WmsPurchase = {
 }
 
 export const fmtSum = (n: number) => `${fmtQty(Math.round(n))} söm`
+
+// ── 3-bosqich: buyurtmaga band
+
+export type WmsNeedRow = {
+  key: string
+  /** Qo'lda yozilgan band yozuvi (o'chirish uchun); faqat hisoblangan bo'lsa — null */
+  need_id: string | null
+  order_id: string
+  order_number: string
+  order_title: string
+  stage: string
+  item_id: string
+  item: string
+  unit: string
+  need: number
+  issued: number
+  /** Hali chiqarilmagan (band) */
+  left: number
+  /** Qayerdan: «Qölda», «Bosma PDF», «Bosma Muqova» */
+  source: string
+  note: string
+}

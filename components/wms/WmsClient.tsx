@@ -10,9 +10,11 @@ import { SelectMenu } from '@/components/ui/select-menu'
 import { DateInput } from '@/components/ui/date-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { hasFeature } from '@/lib/company/features'
-import { fmtQty, fmtSum, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem, type WmsMove } from '@/lib/wms/shared'
+import { fmtQty, fmtSum, freeQty, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem, type WmsMove } from '@/lib/wms/shared'
 import { api, BTN_DARK, BTN_LIGHT, Chip, fmtDate, INPUT, LABEL, ModalShell, todayIso } from '@/components/wms/ui'
 import { PurchaseModal, PurchasesTab, SuppliersTab } from '@/components/wms/WmsPurchases'
+import { NeedsTab } from '@/components/wms/WmsNeeds'
+import { SPEC_KEY_OPTIONS } from '@/lib/wms/bookNeeds'
 
 type MoveKind = 'in' | 'out'
 
@@ -27,7 +29,7 @@ export function WmsClient() {
   const [editing, setEditing] = useState<WmsItem | 'new' | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [seeding, setSeeding] = useState(false)
-  const [tab, setTab] = useState<'stock' | 'purchases' | 'suppliers'>('stock')
+  const [tab, setTab] = useState<'stock' | 'needs' | 'purchases' | 'suppliers'>('stock')
   const [buying, setBuying] = useState(false)
   // Xarid yoki yetkazib beruvçi özgarganda — ikkala röyxat qayta öqiladi
   const [purchaseRev, setPurchaseRev] = useState(0)
@@ -43,6 +45,8 @@ export function WmsClient() {
   const active = useMemo(() => (items || []).filter((i) => !i.archived), [items])
   const categories = useMemo(() => Array.from(new Set(active.map((i) => i.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [active])
   const lowCount = useMemo(() => active.filter(isLow).length, [active])
+  // Yetmaydi: faol buyurtmalarga band qilingani ombordagidan köp (yoki qoldiq minusda)
+  const shortCount = useMemo(() => active.filter((i) => freeQty(i) < 0).length, [active])
   const totalValue = useMemo(() => active.reduce((s, i) => s + (i.avg_price != null && i.qty > 0 ? i.qty * i.avg_price : 0), 0), [active])
   const archivedCount = (items || []).length - active.length
 
@@ -75,6 +79,7 @@ export function WmsClient() {
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Ombor</h1>
             <p className="mt-0.5 text-sm text-slate-500 tabular-nums">
               {items ? `${active.length} ta material` : 'Materiallar va qoldiq'}
+              {shortCount > 0 && <span className="text-rose-700"> · {shortCount} tasi yetmaydi</span>}
               {lowCount > 0 && <span className="text-amber-700"> · {lowCount} tasi kam qoldi</span>}
               {totalValue > 0 && <span> · qoldiq qiymati {fmtSum(totalValue)}</span>}
             </p>
@@ -101,7 +106,7 @@ export function WmsClient() {
       )}
 
       <div role="tablist" aria-label="Ombor bölimlari" className="mt-4 flex gap-1 border-b border-slate-200">
-        {([['stock', 'Qoldiq'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar']] as const).map(([k, label]) => (
+        {([['stock', 'Qoldiq'], ['needs', 'Band'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={cn('h-10 px-3 -mb-px text-sm font-medium border-b-2 transition-colors outline-none focus-visible:bg-slate-100 rounded-t-lg',
               tab === k ? 'border-[#373435] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800')}>
@@ -110,6 +115,7 @@ export function WmsClient() {
         ))}
       </div>
 
+      {tab === 'needs' && <NeedsTab items={active} rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
       {tab === 'purchases' && <PurchasesTab rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
       {tab === 'suppliers' && <SuppliersTab rev={purchaseRev} onChanged={() => setPurchaseRev((v) => v + 1)} />}
 
@@ -173,10 +179,15 @@ export function WmsClient() {
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                       <span className={cn('inline-flex items-center gap-1.5 font-semibold', i.qty <= 0 ? 'text-rose-700' : low ? 'text-amber-700' : 'text-slate-900')}>
-                        {(low || i.qty <= 0) && <AlertTriangle className="w-3.5 h-3.5" aria-label={i.qty <= 0 ? 'Tugagan' : 'Kam qoldi'} />}
+                        {(low || i.qty <= 0) && <AlertTriangle className="w-3.5 h-3.5" aria-label={i.qty < 0 ? 'Minus qoldiq — sanab tuzatiş kerak' : i.qty === 0 ? 'Tugagan' : 'Kam qoldi'} />}
                         {fmtQty(i.qty)} <span className="font-normal text-slate-500">{i.unit}</span>
                       </span>
                       {packs && <span className="block text-xs text-slate-500">{packs}</span>}
+                      {i.reserved > 0 && (
+                        <span className={cn('block text-xs', freeQty(i) < 0 ? 'text-rose-700 font-medium' : 'text-slate-500')}>
+                          band {fmtQty(i.reserved)} · {freeQty(i) < 0 ? `yetmaydi ${fmtQty(-freeQty(i))}` : `böş ${fmtQty(freeQty(i))}`}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-600 max-md:hidden">{i.min_qty > 0 ? fmtQty(i.min_qty) : '—'}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-600 max-lg:hidden">{i.avg_price != null ? fmtQty(Math.round(i.avg_price * 100) / 100) : '—'}</td>
@@ -339,12 +350,13 @@ function ItemModal({ item, categories, onClose, onSaved }: { item: WmsItem | nul
   const [packSize, setPackSize] = useState(item?.pack_size ? String(item.pack_size) : '')
   const [minQty, setMinQty] = useState(item?.min_qty ? String(item.min_qty) : '')
   const [note, setNote] = useState(item?.note || '')
+  const [specKey, setSpecKey] = useState(item?.spec_key || '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   const save = async () => {
     setBusy(true); setErr(null)
-    const body = JSON.stringify({ name, category, unit, pack_name: packName, pack_size: packSize, min_qty: minQty, note })
+    const body = JSON.stringify({ name, category, unit, pack_name: packName, pack_size: packSize, min_qty: minQty, note, spec_key: specKey || null })
     const r = item ? await api(`/api/wms/items/${item.id}`, { method: 'PATCH', body }) : await api('/api/wms/items', { method: 'POST', body })
     setBusy(false)
     if (!r.ok) { setErr(r.error); return }
@@ -380,6 +392,14 @@ function ItemModal({ item, categories, onClose, onSaved }: { item: WmsItem | nul
             <span className={LABEL}>Eng kam qoldiq, {unit}</span>
             <input inputMode="decimal" value={minQty} onChange={(e) => setMinQty(e.target.value)} className={cn(INPUT, 'tabular-nums')} placeholder="Şundan kam qolsa ogohlantiradi" />
           </label>
+          {hasFeature('mes_books') && (
+            <div className="sm:col-span-2">
+              <span className={LABEL}>Buyurtma formasidagi qoğoz (avtomatik sarf uçun)</span>
+              <SelectMenu ariaLabel="Buyurtma formasidagi qoğoz" value={specKey} onChange={setSpecKey} className="w-full"
+                options={[{ value: '', label: 'Boğlanmagan' }, ...SPEC_KEY_OPTIONS]} />
+              <p className="mt-1 text-xs text-slate-500">Boğlansa: şu qoğozli buyurtma bosilganda («Bajarildi») sarf ombordan özi çiqadi.</p>
+            </div>
+          )}
           <label className="sm:col-span-2">
             <span className={LABEL}>Izoh</span>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={INPUT} />
@@ -455,7 +475,7 @@ function ItemCard({ item, onClose, onChanged, onEdit }: { item: WmsItem; onClose
               {fmtQty(item.qty)} <span className="text-base font-normal text-slate-500">{item.unit}</span>
             </p>
             <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-              {[packs, item.min_qty > 0 ? `eng kam ${fmtQty(item.min_qty)} ${item.unit}` : '', item.avg_price != null ? `örtaça narx ${fmtQty(Math.round(item.avg_price * 100) / 100)} söm` : ''].filter(Boolean).join(' · ')}
+              {[packs, item.reserved > 0 ? `band ${fmtQty(item.reserved)} · ${freeQty(item) < 0 ? `yetmaydi ${fmtQty(-freeQty(item))}` : `böş ${fmtQty(freeQty(item))}`}` : '', item.min_qty > 0 ? `eng kam ${fmtQty(item.min_qty)} ${item.unit}` : '', item.avg_price != null ? `örtaça narx ${fmtQty(Math.round(item.avg_price * 100) / 100)} söm` : ''].filter(Boolean).join(' · ')}
             </p>
             {item.note && <p className="mt-1 text-sm text-slate-600">{item.note}</p>}
           </div>
