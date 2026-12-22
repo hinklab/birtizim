@@ -1,5 +1,6 @@
 'use client'
 
+import { renderFirstPageInWorker } from '@/lib/pdf/previewWorker'
 import { openLocalPdf } from '@/lib/pdf/openLocalPdf'
 import { closePdf } from '@/lib/pdf/closePdf'
 
@@ -157,6 +158,9 @@ function loadPdfJs() {
 }
 
 async function renderPdfFirstPage(file: File, width: number): Promise<Blob | null> {
+  // Avval fon oqimida (sahifa qotmaydi); chiqmasa — pastdagi eski usul (lib/pdf/previewWorker.ts)
+  const off = await renderFirstPageInWorker({ file }, width)
+  if (off) return off
   try {
     // Faqat kerakli bo'laklar o'qiladi (butun fayl emas) — katta PDF'da kompyuter qotmaydi
     const doc = await openLocalPdf(file)
@@ -196,6 +200,8 @@ export async function makePdfPagePreview(file: File): Promise<Blob | null> {
  * size — fayl hajmi (bazadan). R2 Content-Range sarlavhasini ko'rsatmagani uchun o'z uzatgichimiz ishlatiladi.
  */
 export async function makeRemotePdfPagePreview(url: string, size: number): Promise<Blob | null> {
+  const off = await renderFirstPageInWorker({ url, size }, PREVIEW_WIDTH)
+  if (off) return off
   try {
     const pdfjs = await loadPdfJs()
     const firstEnd = Math.min(size, 256 * 1024)
