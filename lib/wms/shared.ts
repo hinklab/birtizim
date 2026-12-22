@@ -37,7 +37,24 @@ export type WmsMove = {
   reverses: number | null
   /** Bu yozuv keyin bekor qilingan */
   reversed: boolean
+  /** Belgi: 'writeoff:<sabab>' — hisobdan chiqarish, 'book:<ish>' — avtomatik sarf */
+  tag?: string | null
 }
+
+/** Umumiy jurnal qatori (hamma materiallar) */
+export type WmsJournalRow = WmsMove & { item_id: string; item: string; unit: string }
+
+// Hisobdan chiqarish sabablari (ombordan yo'qotish — ishlab chiqarishga berilgan chiqim emas)
+export const WRITEOFF_CAUSES = [
+  { value: 'damaged', label: 'Buzilgan / yaroqsiz' },
+  { value: 'defect', label: 'Brak (qayta pechat)' },
+  { value: 'lost', label: 'Yöqolgan' },
+  { value: 'other', label: 'Boşqa' },
+] as const
+export type WriteoffCause = (typeof WRITEOFF_CAUSES)[number]['value']
+export const isWriteoff = (m: { tag?: string | null }) => Boolean(m.tag?.startsWith('writeoff:'))
+/** Jurnalda körinadigan tur nomi */
+export const moveLabel = (m: Pick<WmsMove, 'kind' | 'tag'>) => (isWriteoff(m) ? 'Hisobdan çiq.' : m.tag?.startsWith('book:') ? 'Avto sarf' : MOVE_LABEL[m.kind])
 
 export const MOVE_LABEL: Record<WmsMove['kind'], string> = { in: 'Kirim', out: 'Çiqim', adjust: 'Tuzatiş' }
 

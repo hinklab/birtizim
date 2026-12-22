@@ -2,6 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { serviceClient } from '@/lib/storage/access'
 import { hasFeature } from '@/lib/company/features'
+import { notifyLowStock } from '@/lib/wms/lowStock'
 import { autoKey, bookNeeds, BOOK_TRACK_LABEL, type BookTrack } from '@/lib/wms/bookNeeds'
 
 // Kitob hisoblagichi — avtomatik sarf (Ombor 3-bosqich). Bosma PDF / Bosma Muqova «Bajarildi» bo'lganda shu buyurtmaning
@@ -38,8 +39,9 @@ export async function consumeBookTrack(orderId: string, track: string, actor: Ac
     if (!order) return
     const needs = bookNeeds((order as any).order_items, (order as any).quantity).filter((x) => x.track === track)
     if (!needs.length) return
-    const { data: items } = await db.from('wms_items').select('id, spec_key').in('spec_key', needs.map((x) => x.spec_key)).is('archived_at', null)
-    const byKey = new Map(((items || []) as { id: string; spec_key: string }[]).map((i) => [i.spec_key, i.id]))
+    const { data: items } = await db.from('wms_items').select('id, spec_key, name, unit, min_qty').in('spec_key', needs.map((x) => x.spec_key)).is('archived_at', null)
+    const found = (items || []) as { id: string; spec_key: string; name: string; unit: string; min_qty: number }[]
+    const byKey = new Map(found.map((i) => [i.spec_key, i.id]))
     if (!byKey.size) return
     // Ikki marta yozilmasin (qayta bosilgan «Bajarildi», takror so'rov)
     if ((await liveAutoMoves(orderId, track)).length) return
@@ -51,8 +53,16 @@ export async function consumeBookTrack(orderId: string, track: string, actor: Ac
       employee_id: actor.employeeId ?? null, employee_name: name,
     }))
     if (!rows.length) return
+    // Sarfdan oldingi qoldiq — «kam qoldi» chegarasidan o'tganini bilish uchun
+    const { data: stock } = await db.from('wms_stock').select('item_id, qty').in('item_id', rows.map((x) => x.item_id))
+    const before = new Map(((stock || []) as { item_id: string; qty: number }[]).map((x) => [x.item_id, Number(x.qty) || 0]))
     const { error } = await db.from('wms_moves').insert(rows)
-    if (error) console.error('wms auto consume:', error.message)
+    if (error) { console.error('wms auto consume:', error.message); return }
+    await notifyLowStock(rows.map((x) => {
+      const it = found.find((i) => i.id === x.item_id)!
+      const b = before.get(x.item_id) || 0
+      return { id: it.id, name: it.name, unit: it.unit, min_qty: Number(it.min_qty) || 0, before: b, after: b + x.qty }
+    }), actor.employeeId)
   } catch (e: any) {
     console.error('wms auto consume:', e?.message || e)
   }

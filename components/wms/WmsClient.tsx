@@ -4,16 +4,17 @@
 // material kartasi (tarix, sanash, tahrir). Qoldiq qo'lda yozilmaydi — har harakat alohida yozuv (lib/wms).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Loader2, Pencil, Plus, Search, ShoppingCart, Trash2, Undo2, Warehouse } from 'lucide-react'
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Loader2, Pencil, Plus, Search, ShoppingCart, Trash2, Undo2, Warehouse } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { DateInput } from '@/components/ui/date-input'
 import { confirmDialog } from '@/components/ui/app-dialog'
 import { hasFeature } from '@/lib/company/features'
-import { fmtQty, fmtSum, freeQty, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem, type WmsMove } from '@/lib/wms/shared'
+import { fmtQty, fmtSum, freeQty, isLow, isWriteoff, MOVE_LABEL, moveLabel, packsText, parseNum, WMS_UNITS, WRITEOFF_CAUSES, type WmsItem, type WmsMove } from '@/lib/wms/shared'
 import { api, BTN_DARK, BTN_LIGHT, Chip, fmtDate, INPUT, LABEL, ModalShell, todayIso } from '@/components/wms/ui'
 import { PurchaseModal, PurchasesTab, SuppliersTab } from '@/components/wms/WmsPurchases'
 import { NeedsTab } from '@/components/wms/WmsNeeds'
+import { BuyTab, InventoryModal, JournalTab, needsBuying } from '@/components/wms/WmsControl'
 import { SPEC_KEY_OPTIONS } from '@/lib/wms/bookNeeds'
 
 type MoveKind = 'in' | 'out'
@@ -29,7 +30,8 @@ export function WmsClient() {
   const [editing, setEditing] = useState<WmsItem | 'new' | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [seeding, setSeeding] = useState(false)
-  const [tab, setTab] = useState<'stock' | 'needs' | 'purchases' | 'suppliers'>('stock')
+  const [tab, setTab] = useState<'stock' | 'needs' | 'buy' | 'purchases' | 'suppliers' | 'journal'>('stock')
+  const [counting, setCounting] = useState(false)
   const [buying, setBuying] = useState(false)
   // Xarid yoki yetkazib beruvçi özgarganda — ikkala röyxat qayta öqiladi
   const [purchaseRev, setPurchaseRev] = useState(0)
@@ -46,6 +48,7 @@ export function WmsClient() {
   const categories = useMemo(() => Array.from(new Set(active.map((i) => i.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [active])
   const lowCount = useMemo(() => active.filter(isLow).length, [active])
   // Yetmaydi: faol buyurtmalarga band qilingani ombordagidan köp (yoki qoldiq minusda)
+  const buyCount = useMemo(() => active.filter(needsBuying).length, [active])
   const shortCount = useMemo(() => active.filter((i) => freeQty(i) < 0).length, [active])
   const totalValue = useMemo(() => active.reduce((s, i) => s + (i.avg_price != null && i.qty > 0 ? i.qty * i.avg_price : 0), 0), [active])
   const archivedCount = (items || []).length - active.length
@@ -105,10 +108,10 @@ export function WmsClient() {
         </p>
       )}
 
-      <div role="tablist" aria-label="Ombor bölimlari" className="mt-4 flex gap-1 border-b border-slate-200">
-        {([['stock', 'Qoldiq'], ['needs', 'Band'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar']] as const).map(([k, label]) => (
+      <div role="tablist" aria-label="Ombor bölimlari" className="mt-4 flex gap-1 border-b border-slate-200 overflow-x-auto overflow-y-hidden">
+        {([['stock', 'Qoldiq'], ['needs', 'Band'], ['buy', buyCount ? `Xarid kerak · ${buyCount}` : 'Xarid kerak'], ['purchases', 'Xaridlar'], ['suppliers', 'Yetkazib beruvçilar'], ['journal', 'Jurnal']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={cn('h-10 px-3 -mb-px text-sm font-medium border-b-2 transition-colors outline-none focus-visible:bg-slate-100 rounded-t-lg',
+            className={cn('h-10 px-3 -mb-px text-sm font-medium border-b-2 transition-colors outline-none focus-visible:bg-slate-100 rounded-t-lg whitespace-nowrap tabular-nums',
               tab === k ? 'border-[#373435] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800')}>
             {label}
           </button>
@@ -116,6 +119,8 @@ export function WmsClient() {
       </div>
 
       {tab === 'needs' && <NeedsTab items={active} rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
+      {tab === 'buy' && <BuyTab items={active} />}
+      {tab === 'journal' && <JournalTab rev={purchaseRev} />}
       {tab === 'purchases' && <PurchasesTab rev={purchaseRev} onChanged={() => { setPurchaseRev((v) => v + 1); void load() }} />}
       {tab === 'suppliers' && <SuppliersTab rev={purchaseRev} onChanged={() => setPurchaseRev((v) => v + 1)} />}
 
@@ -131,9 +136,14 @@ export function WmsClient() {
           {lowCount > 0 && <Chip on={lowOnly} tone="amber" onClick={() => setLowOnly((v) => !v)}>Kam qolgan · {lowCount}</Chip>}
           {archivedCount > 0 && <Chip on={showArchived} onClick={() => setShowArchived((v) => !v)}>Arxiv · {archivedCount}</Chip>}
         </div>
-        <button type="button" className={cn(BTN_LIGHT, 'ml-auto')} onClick={() => setEditing('new')}>
-          <Plus className="w-4 h-4" aria-hidden="true" /> Material qöşiş
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" className={BTN_LIGHT} disabled={!active.length} onClick={() => setCounting(true)}>
+            <ClipboardCheck className="w-4 h-4" aria-hidden="true" /> Inventarizatsiya
+          </button>
+          <button type="button" className={BTN_LIGHT} onClick={() => setEditing('new')}>
+            <Plus className="w-4 h-4" aria-hidden="true" /> Material qöşiş
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-white overflow-x-auto">
@@ -203,12 +213,13 @@ export function WmsClient() {
 
       </>)}
 
+      {counting && <InventoryModal items={shown.length ? shown.filter((i) => !i.archived) : active} onClose={() => setCounting(false)} onSaved={() => { setCounting(false); setPurchaseRev((v) => v + 1); void load() }} />}
       {buying && (
         <PurchaseModal items={active} onClose={() => setBuying(false)}
           onSaved={() => { setBuying(false); setPurchaseRev((v) => v + 1); setTab('purchases'); void load() }} />
       )}
       {moveKind && (
-        <MoveModal kind={moveKind} items={active} onClose={() => setMoveKind(null)} onSaved={() => { setMoveKind(null); void load() }} />
+        <MoveModal kind={moveKind} items={active} onClose={() => setMoveKind(null)} onSaved={() => { setMoveKind(null); setPurchaseRev((v) => v + 1); void load() }} />
       )}
       {editing && (
         <ItemModal item={editing === 'new' ? null : editing} categories={categories} onClose={() => setEditing(null)}
@@ -231,12 +242,16 @@ function MoveModal({ kind, items, onClose, onSaved }: { kind: MoveKind; items: W
   const [date, setDate] = useState(todayIso)
   const [reason, setReason] = useState('')
   const [orderNumber, setOrderNumber] = useState('')
+  // Çiqim ikki xil: işga berildi (oddiy) yoki hisobdan çiqariş (buzilgan, brak, yöqolgan — sabab majburiy)
+  const [writeoff, setWriteoff] = useState(false)
+  const [cause, setCause] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const patch = (key: number, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)))
 
   const save = async () => {
+    if (writeoff && !cause) { setErr('Hisobdan çiqariş sababini tanlang'); return }
     const out: { item_id: string; qty: number; unit_price?: number }[] = []
     for (const l of lines) {
       if (!l.item_id && !l.qty) continue
@@ -252,7 +267,7 @@ function MoveModal({ kind, items, onClose, onSaved }: { kind: MoveKind; items: W
     }
     if (!out.length) { setErr('Kamida bitta material kiriting'); return }
     setBusy(true); setErr(null)
-    const r = await api('/api/wms/moves', { method: 'POST', body: JSON.stringify({ kind, lines: out, reason, happened_on: date, order_number: orderNumber }) })
+    const r = await api('/api/wms/moves', { method: 'POST', body: JSON.stringify({ kind: writeoff ? 'writeoff' : kind, cause, lines: out, reason, happened_on: date, order_number: orderNumber }) })
     setBusy(false)
     if (!r.ok) { setErr(r.error); return }
     onSaved()
@@ -261,6 +276,28 @@ function MoveModal({ kind, items, onClose, onSaved }: { kind: MoveKind; items: W
   return (
     <ModalShell title={kind === 'in' ? 'Kirim' : 'Çiqim'} onClose={onClose} wide>
       <div className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto">
+        {kind === 'out' && (
+          <div className="grid gap-3 sm:grid-cols-2 items-end">
+            <div>
+              <span className={LABEL}>Çiqim turi</span>
+              <div className="flex h-10 rounded-lg ring-1 ring-slate-200 overflow-hidden text-sm">
+                {[false, true].map((w) => (
+                  <button key={String(w)} type="button" aria-pressed={writeoff === w} onClick={() => setWriteoff(w)}
+                    className={cn('flex-1 px-2 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400', writeoff === w ? 'bg-[#373435] text-white' : 'bg-white text-slate-700 hover:bg-slate-50')}>
+                    {w ? 'Hisobdan çiqariş' : 'Işga berildi'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {writeoff && (
+              <div>
+                <span className={LABEL}>Sababi</span>
+                <SelectMenu ariaLabel="Hisobdan çiqariş sababi" value={cause} onChange={setCause} className="w-full"
+                  options={[...(cause ? [] : [{ value: '', label: 'Tanlang…' }]), ...WRITEOFF_CAUSES.map((c) => ({ value: c.value as string, label: c.label }))]} />
+              </div>
+            )}
+          </div>
+        )}
         {lines.map((l, idx) => {
           const item = byId.get(l.item_id)
           const used = new Set(lines.filter((x) => x.key !== l.key).map((x) => x.item_id))
@@ -334,7 +371,7 @@ function MoveModal({ kind, items, onClose, onSaved }: { kind: MoveKind; items: W
       <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-100">
         <button type="button" className={BTN_LIGHT} onClick={onClose}>Bekor qiliş</button>
         <button type="button" className={BTN_DARK} disabled={busy} onClick={() => void save()}>
-          {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} {kind === 'in' ? 'Kirimni saqlaş' : 'Çiqimni saqlaş'}
+          {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} {kind === 'in' ? 'Kirimni saqlaş' : writeoff ? 'Hisobdan çiqariş' : 'Çiqimni saqlaş'}
         </button>
       </div>
     </ModalShell>
@@ -514,7 +551,7 @@ function ItemCard({ item, onClose, onChanged, onEdit }: { item: WmsItem; onClose
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
             {moves.map((m) => (
               <li key={m.id} className={cn('flex items-center gap-3 px-3 py-2.5 text-sm', (m.reversed || m.reverses) && 'opacity-60')}>
-                <span className={cn('w-[calc(76*var(--px))] shrink-0 text-xs font-semibold', m.kind === 'in' ? 'text-emerald-700' : m.kind === 'out' ? 'text-slate-700' : 'text-amber-700')}>{MOVE_LABEL[m.kind]}</span>
+                <span className={cn('w-[calc(96*var(--px))] shrink-0 text-xs font-semibold', m.kind === 'in' ? 'text-emerald-700' : isWriteoff(m) ? 'text-rose-700' : m.kind === 'out' ? 'text-slate-700' : 'text-amber-700')}>{moveLabel(m)}</span>
                 <span className="min-w-0 flex-1">
                   <span className={cn('font-semibold tabular-nums', m.reversed && 'line-through')}>{m.qty > 0 ? '+' : '−'}{fmtQty(Math.abs(m.qty))} {item.unit}</span>
                   {m.unit_price != null && <span className="text-slate-500 tabular-nums"> · {fmtQty(m.unit_price)} söm</span>}
