@@ -2392,6 +2392,8 @@ function reorderOrdersList(
  * Xodimning öz harakati (sudraş, tugma) — avvalgidek darhol.
  */
 const bg = (fn: () => void) => startTransition(fn)
+/** Serverdan kelgan kiçik sozlama avvalgisi bilan bir xilmi (bir xil bölsa taxta qayta çizilmaydi) */
+const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
 function shareUnchanged(prev: OrderWithRelations[], next: OrderWithRelations[]): OrderWithRelations[] {
   if (prev.length === 0) return next
@@ -2537,12 +2539,12 @@ function OrdersPageContent() {
       })
       if (r.ok) { const j = await r.json(); got = j.urls || {}; freshFor = Number(j.freshFor) || 0; ok = true }
     } catch { /* tarmoq — eski yo'l (/api/files/:id) ishlatiladi */ }
-    setPreviewUrls((prev) => {
+    bg(() => setPreviewUrls((prev) => {
       const next = { ...prev }
       // Javob kelmasa — null (eski yo'l); kelgan bo'lsa, lekin havola yo'q — ham null
       for (const id of ids) next[id] = got[id] ?? (ok || !(id in prev) ? null : prev[id])
       return next
-    })
+    }))
     // Havola oynasi tugashiga 5 daqiqa qolganda — hammasi yangilanadi (eski havola o'rniga yangisi, rasm bir marta qayta yuklanadi)
     if (freshFor > 600) {
       window.clearTimeout(previewRenewTimer.current)
@@ -2790,9 +2792,13 @@ function OrdersPageContent() {
     let alive = true
     fetch('/api/mes/filters', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((j) => {
       if (!alive || !j) return
-      setEnabledFilters(normalizeEnabledFilters(j))
-      setPrinterUsers(normalizePrinterUsers(j))
-      if (Array.isArray(j.printers)) setPrinterStaff(j.printers)
+      // Özgarmagan bölsa — eski massiv qoladi (yangisi butun taxtani qayta filtrlatib, qayta çizdirardi)
+      const filters = normalizeEnabledFilters(j), users = normalizePrinterUsers(j)
+      bg(() => {
+        setEnabledFilters((prev) => (sameJson(prev, filters) ? prev : filters))
+        setPrinterUsers((prev) => (sameJson(prev, users) ? prev : users))
+        if (Array.isArray(j.printers)) setPrinterStaff(j.printers)
+      })
     }).catch(() => { /* tarmoq xatosi — hammasi yoqiq qoladi */ })
     return () => { alive = false }
   }, [needFilterSettings])
@@ -2834,7 +2840,7 @@ function OrdersPageContent() {
   useEffect(() => {
     if (!['admin', 'manager', 'sales', 'designer'].includes(userRole)) return
     let t: ReturnType<typeof setTimeout> | null = null
-    let sig = ''
+    let sig = '{}' // boşlanğiç holat — böş obyekt
     const load = () => {
       fetch('/api/design/unread', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -2843,7 +2849,7 @@ function OrdersPageContent() {
           const next = JSON.stringify(j.byOrder)
           if (next === sig) return
           sig = next
-          setDesignChat(j.byOrder)
+          bg(() => setDesignChat(j.byOrder))
         })
         .catch(() => {})
     }
@@ -2867,7 +2873,7 @@ function OrdersPageContent() {
           if (!Array.isArray(j?.orderIds)) return
           const ids: string[] = j.orderIds
           // Tarkib o'zgarmagan bo'lsa — eski Set qoladi: yangi obyekt butun taxtani (har kartani) qayta chizdirardi
-          setEditAlerts((prev) => (prev.size === ids.length && ids.every((id) => prev.has(id)) ? prev : new Set(ids)))
+          bg(() => setEditAlerts((prev) => (prev.size === ids.length && ids.every((id) => prev.has(id)) ? prev : new Set(ids))))
         })
         .catch(() => {})
     }
@@ -2895,7 +2901,7 @@ function OrdersPageContent() {
     let off = false
     fetch('/api/kpi/rates', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (!off && Array.isArray(j?.rates)) setKpiRates(new Map(j.rates.map((r: KpiRate) => [r.track, r]))) })
+      .then((j) => { if (!off && Array.isArray(j?.rates)) bg(() => setKpiRates(new Map(j.rates.map((r: KpiRate) => [r.track, r])))) })
       .catch(() => {})
     return () => { off = true }
   }, [isAdminUser])
@@ -3011,7 +3017,8 @@ function OrdersPageContent() {
     fetch('/api/mes/board', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
       if (off || !j) return
       const l = normalizeBoardLayout(j.layout)
-      setSavedLayout(l)
+      // Brauzerdagi nusxa bilan bir xil bölsa — taxta qayta yiğilmaydi
+      bg(() => setSavedLayout((prev) => (sameJson(prev, l) ? prev : l)))
       try { if (l) localStorage.setItem('mes.board', JSON.stringify(l)); else localStorage.removeItem('mes.board') } catch { /* jim */ }
     }).catch(() => { /* tarmoq xatosi — standart yoki saqlangan nusxa qoladi */ })
     return () => { off = true }

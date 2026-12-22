@@ -22,7 +22,7 @@ export function PrivacyCard() {
       <ul className="divide-y divide-slate-100">
         {ROWS.map(({ href, icon: Icon, title, text }) => (
           <li key={href}>
-            <Link href={href} className="flex items-center gap-3 px-6 py-3.5 hover:bg-slate-50 outline-none focus-visible:bg-slate-50">
+            <Link href={href} prefetch={false} className="flex items-center gap-3 px-6 py-3.5 hover:bg-slate-50 outline-none focus-visible:bg-slate-50">
               <Icon className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium text-slate-900">{title}</span>
