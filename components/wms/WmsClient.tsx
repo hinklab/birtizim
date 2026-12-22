@@ -15,7 +15,7 @@ import { fmtQty, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem
 
 const INPUT = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-400 placeholder:text-slate-400'
 const BTN = 'h-10 px-4 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50'
-const BTN_DARK = cn(BTN, 'bg-slate-900 hover:bg-slate-700 text-white')
+const BTN_DARK = cn(BTN, 'bg-[#373435] hover:bg-[#4a4748] text-white')
 const BTN_LIGHT = cn(BTN, 'bg-white ring-1 ring-slate-200 hover:bg-slate-50 text-slate-800')
 const LABEL = 'block text-xs font-medium text-slate-600 mb-1'
 
@@ -83,7 +83,7 @@ export function WmsClient() {
     <div className="px-4 sm:px-6 py-5">
       <header className="flex items-end justify-between gap-4 max-sm:flex-wrap">
         <div className="flex items-center gap-3.5">
-          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
+          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-[#373435] text-white flex items-center justify-center" aria-hidden="true">
             <Warehouse className="w-5 h-5" />
           </span>
           <div>
@@ -206,7 +206,7 @@ function Chip({ on, tone, onClick, children }: { on: boolean; tone?: 'amber'; on
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
       className={cn('h-8 px-3 rounded-full text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 tabular-nums',
-        on ? (tone === 'amber' ? 'bg-amber-600 text-white' : 'bg-slate-900 text-white')
+        on ? (tone === 'amber' ? 'bg-amber-600 text-white' : 'bg-[#373435] text-white')
           : tone === 'amber' ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50')}>
       {children}
     </button>
@@ -300,7 +300,7 @@ function MoveModal({ kind, items, onClose, onSaved }: { kind: MoveKind; items: W
                     <div className="flex h-10 rounded-lg ring-1 ring-slate-200 overflow-hidden text-sm">
                       {[true, false].map((p) => (
                         <button key={String(p)} type="button" aria-pressed={l.byPack === p} onClick={() => patch(l.key, { byPack: p })}
-                          className={cn('flex-1 px-2 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400', l.byPack === p ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50')}>
+                          className={cn('flex-1 px-2 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400', l.byPack === p ? 'bg-[#373435] text-white' : 'bg-white text-slate-700 hover:bg-slate-50')}>
                           {p ? item.pack_name || 'öram' : item.unit}
                         </button>
                       ))}
