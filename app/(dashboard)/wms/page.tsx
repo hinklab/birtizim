@@ -1,15 +1,8 @@
-import { ModuleEmpty } from '@/components/layout/ModuleEmpty'
+import { WmsClient } from '@/components/wms/WmsClient'
 
+export const dynamic = 'force-dynamic'
+
+// Ombor (WMS): materiallar, qoldiq, kirim va chiqim (1-bosqich, 2026-12-22). Ruxsat API'da tekshiriladi (lib/wms/server.ts)
 export default function WmsPage() {
-  return (
-    <ModuleEmpty
-      id="wms"
-      planned={[
-        'Xomaşyo va tayyor mahsulot qoldig‘i',
-        'Yetkazib beruvçilar va ularga buyurtma',
-        'Kirim, çiqim va omborlar orasida köçiriş',
-        'Inventarizatsiya va hisobdan çiqariş',
-      ]}
-    />
-  )
+  return <WmsClient />
 }

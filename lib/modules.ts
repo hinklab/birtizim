@@ -44,7 +44,7 @@ export const MODULES: AppModule[] = [
   { id: 'mes', short: 'MES', name: 'Işlab çiqariş', about: 'Buyurtmalar taxtasi, dizayn, bosma va seh işlari' },
   { id: 'crm', short: 'CRM', name: 'Sotuv', about: 'Lidlar, yozişmalar va mijozlar bazasi' },
   { id: 'pos', short: 'POS', name: 'Savdo', about: 'Tölovlar, kirim-çiqim va qarzlar' },
-  { id: 'wms', short: 'WMS', name: 'Ombor', about: 'Xomaşyo, qoldiq va yetkazib beruvçilar', empty: true },
+  { id: 'wms', short: 'WMS', name: 'Ombor', about: 'Materiallar, qoldiq, kirim va çiqim' },
   { id: 'hr', short: 'HR', name: 'Xodimlar', about: 'Xodimlar röyxati, lavozim va davomat' },
   { id: 'marketing', short: 'MKT', name: 'Marketing', about: 'Reklama, aksiyalar va tarqatmalar', empty: true },
 ]
@@ -119,8 +119,11 @@ export const NAV_ITEMS: NavItem[] = [
   // (egasi ruxsat berdi, 14.12 — rahbar faqat operatorlarini ko'radi)
   { module: 'hr', label: 'Onlayn vaqt', href: '/onlayn', icon: Clock, roles: ['admin', 'cc_supervisor'] },
 
-  // ── Hali bo'sh bo'limlar ──
+  // ── WMS ──
+  // Ombor — materiallar, qoldiq, kirim va chiqim (2026-12-22, 1-bosqich): admin va menejer
   { module: 'wms', label: 'Ombor', href: '/wms', icon: Warehouse, roles: ['admin', 'manager'] },
+
+  // ── Hali bo'sh bo'limlar ──
   { module: 'marketing', label: 'Marketing', href: '/marketing', icon: Megaphone, roles: ['admin', 'manager'] },
 
   // ── Hamma bo'limda ──

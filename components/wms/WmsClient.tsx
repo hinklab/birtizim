@@ -1,0 +1,535 @@
+'use client'
+
+// Ombor (WMS) 1-bosqich (2026-12-22, Trello «Ombor 1»): materiallar ro'yxati qoldig'i bilan, kirim / chiqim oynasi,
+// material kartasi (tarix, sanash, tahrir). Qoldiq qo'lda yozilmaydi — har harakat alohida yozuv (lib/wms).
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Loader2, Pencil, Plus, Search, Trash2, Undo2, Warehouse, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Modal } from '@/components/ui/modal'
+import { SelectMenu } from '@/components/ui/select-menu'
+import { DateInput } from '@/components/ui/date-input'
+import { confirmDialog } from '@/components/ui/app-dialog'
+import { hasFeature } from '@/lib/company/features'
+import { fmtQty, isLow, MOVE_LABEL, packsText, parseNum, WMS_UNITS, type WmsItem, type WmsMove } from '@/lib/wms/shared'
+
+const INPUT = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-400 placeholder:text-slate-400'
+const BTN = 'h-10 px-4 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50'
+const BTN_DARK = cn(BTN, 'bg-slate-900 hover:bg-slate-700 text-white')
+const BTN_LIGHT = cn(BTN, 'bg-white ring-1 ring-slate-200 hover:bg-slate-50 text-slate-800')
+const LABEL = 'block text-xs font-medium text-slate-600 mb-1'
+
+const todayIso = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10) // Toşkent vaqti
+const fmtDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
+const fmtSum = (n: number) => `${fmtQty(Math.round(n))} söm`
+
+async function api<T = any>(url: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(url, { cache: 'no-store', ...init, headers: init?.body ? { 'Content-Type': 'application/json' } : undefined })
+    const j = await res.json().catch(() => ({}))
+    return res.ok ? { ok: true, data: j } : { ok: false, error: j?.error || `Xato (${res.status})` }
+  } catch {
+    return { ok: false, error: 'Internet yöq yoki server javob bermadi' }
+  }
+}
+
+type MoveKind = 'in' | 'out'
+
+export function WmsClient() {
+  const [items, setItems] = useState<WmsItem[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<string | null>(null)
+  const [lowOnly, setLowOnly] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
+  const [moveKind, setMoveKind] = useState<MoveKind | null>(null)
+  const [editing, setEditing] = useState<WmsItem | 'new' | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [seeding, setSeeding] = useState(false)
+
+  const load = useCallback(async () => {
+    const r = await api<{ items: WmsItem[] }>('/api/wms')
+    if (!r.ok) { setErr(r.error); return }
+    setErr(null)
+    setItems(r.data.items)
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  const active = useMemo(() => (items || []).filter((i) => !i.archived), [items])
+  const categories = useMemo(() => Array.from(new Set(active.map((i) => i.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [active])
+  const lowCount = useMemo(() => active.filter(isLow).length, [active])
+  const totalValue = useMemo(() => active.reduce((s, i) => s + (i.avg_price != null && i.qty > 0 ? i.qty * i.avg_price : 0), 0), [active])
+  const archivedCount = (items || []).length - active.length
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return (items || []).filter((i) => (showArchived ? i.archived : !i.archived)
+      && (!category || i.category === category)
+      && (!lowOnly || isLow(i))
+      && (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)))
+  }, [items, query, category, lowOnly, showArchived])
+
+  const opened = openId ? (items || []).find((i) => i.id === openId) || null : null
+
+  const seed = async () => {
+    setSeeding(true)
+    const r = await api<{ added: number }>('/api/wms/seed', { method: 'POST' })
+    setSeeding(false)
+    if (!r.ok) { setErr(r.error); return }
+    await load()
+  }
+
+  return (
+    <div className="px-4 sm:px-6 py-5">
+      <header className="flex items-end justify-between gap-4 max-sm:flex-wrap">
+        <div className="flex items-center gap-3.5">
+          <span className="max-lg:hidden w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center" aria-hidden="true">
+            <Warehouse className="w-5 h-5" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Ombor</h1>
+            <p className="mt-0.5 text-sm text-slate-500 tabular-nums">
+              {items ? `${active.length} ta material` : 'Materiallar va qoldiq'}
+              {lowCount > 0 && <span className="text-amber-700"> · {lowCount} tasi kam qoldi</span>}
+              {totalValue > 0 && <span> · qoldiq qiymati {fmtSum(totalValue)}</span>}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 max-sm:w-full">
+          <button type="button" className={cn(BTN_LIGHT, 'max-sm:flex-1')} disabled={!active.length} onClick={() => setMoveKind('out')}>
+            <ArrowUpFromLine className="w-4 h-4" aria-hidden="true" /> Çiqim
+          </button>
+          <button type="button" className={cn(BTN_DARK, 'max-sm:flex-1')} disabled={!active.length} onClick={() => setMoveKind('in')}>
+            <ArrowDownToLine className="w-4 h-4" aria-hidden="true" /> Kirim
+          </button>
+        </div>
+      </header>
+
+      {err && (
+        <p role="alert" className="mt-4 rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-3 flex items-center justify-between gap-3">
+          <span>{err}</span>
+          <button type="button" onClick={() => void load()} className="font-semibold underline underline-offset-2">Qayta uriniş</button>
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <label className="relative flex-1 min-w-[calc(200*var(--px))] max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Material yoki toifa" aria-label="Qidiruv" className={cn(INPUT, 'pl-9')} />
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip on={!category} onClick={() => setCategory(null)}>Hammasi</Chip>
+          {categories.map((c) => <Chip key={c} on={category === c} onClick={() => setCategory(category === c ? null : c)}>{c}</Chip>)}
+          {lowCount > 0 && <Chip on={lowOnly} tone="amber" onClick={() => setLowOnly((v) => !v)}>Kam qolgan · {lowCount}</Chip>}
+          {archivedCount > 0 && <Chip on={showArchived} onClick={() => setShowArchived((v) => !v)}>Arxiv · {archivedCount}</Chip>}
+        </div>
+        <button type="button" className={cn(BTN_LIGHT, 'ml-auto')} onClick={() => setEditing('new')}>
+          <Plus className="w-4 h-4" aria-hidden="true" /> Material qöşiş
+        </button>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-slate-200 bg-white overflow-x-auto">
+        {!items && !err && <p className="p-5 text-sm text-slate-400 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Yuklanmoqda…</p>}
+        {items && !items.length && (
+          <div className="p-8 text-center">
+            <p className="text-base font-semibold text-slate-900">Omborda hali material yöq</p>
+            <p className="mt-1 text-sm text-slate-500">Avval materiallarni qöşing, keyin sanab «Kirim» bilan boşlanğiç qoldiqni kiriting.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" className={BTN_DARK} onClick={() => setEditing('new')}><Plus className="w-4 h-4" aria-hidden="true" /> Material qöşiş</button>
+              {hasFeature('mes_books') && (
+                <button type="button" className={BTN_LIGHT} disabled={seeding} onClick={() => void seed()}>
+                  {seeding && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Buyurtma formasidagi qoğozlarni qöşiş
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {items && items.length > 0 && !shown.length && <p className="p-5 text-sm text-slate-500">Hech narsa topilmadi.</p>}
+        {shown.length > 0 && (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                <th scope="col" className="px-4 py-2.5 font-semibold">Material</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold text-right">Qoldiq</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold text-right max-md:hidden">Eng kam</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold text-right max-lg:hidden">Örtaça narx</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold text-right max-lg:hidden">Qiymati</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold text-right max-md:hidden">Oxirgi harakat</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {shown.map((i) => {
+                const low = isLow(i)
+                const packs = packsText(i)
+                return (
+                  <tr key={i.id} tabIndex={0} role="button" aria-label={`${i.name} — kartani oçiş`}
+                    onClick={() => setOpenId(i.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(i.id) } }}
+                    className="cursor-pointer hover:bg-slate-50 outline-none focus-visible:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <span className="block font-medium text-slate-900">{i.name}</span>
+                      {i.category && <span className="block text-xs text-slate-500">{i.category}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                      <span className={cn('inline-flex items-center gap-1.5 font-semibold', i.qty <= 0 ? 'text-rose-700' : low ? 'text-amber-700' : 'text-slate-900')}>
+                        {(low || i.qty <= 0) && <AlertTriangle className="w-3.5 h-3.5" aria-label={i.qty <= 0 ? 'Tugagan' : 'Kam qoldi'} />}
+                        {fmtQty(i.qty)} <span className="font-normal text-slate-500">{i.unit}</span>
+                      </span>
+                      {packs && <span className="block text-xs text-slate-500">{packs}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-600 max-md:hidden">{i.min_qty > 0 ? fmtQty(i.min_qty) : '—'}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-600 max-lg:hidden">{i.avg_price != null ? fmtQty(Math.round(i.avg_price * 100) / 100) : '—'}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-600 max-lg:hidden">{i.avg_price != null && i.qty > 0 ? fmtSum(i.qty * i.avg_price) : '—'}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-500 max-md:hidden">{i.last_move_at ? fmtDate(i.last_move_at) : '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {moveKind && (
+        <MoveModal kind={moveKind} items={active} onClose={() => setMoveKind(null)} onSaved={() => { setMoveKind(null); void load() }} />
+      )}
+      {editing && (
+        <ItemModal item={editing === 'new' ? null : editing} categories={categories} onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); void load() }} />
+      )}
+      {opened && !editing && (
+        <ItemCard item={opened} onClose={() => setOpenId(null)} onChanged={load} onEdit={() => setEditing(opened)} />
+      )}
+    </div>
+  )
+}
+
+function Chip({ on, tone, onClick, children }: { on: boolean; tone?: 'amber'; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick}
+      className={cn('h-8 px-3 rounded-full text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 tabular-nums',
+        on ? (tone === 'amber' ? 'bg-amber-600 text-white' : 'bg-slate-900 text-white')
+          : tone === 'amber' ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50')}>
+      {children}
+    </button>
+  )
+}
+
+function ModalShell({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <Modal isOpen onClose={onClose} contentClassName={cn('bg-white rounded-2xl w-full p-0', wide ? 'max-w-3xl' : 'max-w-lg')}>
+      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
+        <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+        <button type="button" onClick={onClose} aria-label="Yopiş" className="w-9 h-9 -mr-2 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </Modal>
+  )
+}
+
+// ── Kirim / chiqim: bir nechta material birdan
+type Line = { key: number; item_id: string; qty: string; price: string; byPack: boolean }
+let lineSeq = 0
+const newLine = (): Line => ({ key: ++lineSeq, item_id: '', qty: '', price: '', byPack: false })
+
+function MoveModal({ kind, items, onClose, onSaved }: { kind: MoveKind; items: WmsItem[]; onClose: () => void; onSaved: () => void }) {
+  const [lines, setLines] = useState<Line[]>(() => [newLine()])
+  const [date, setDate] = useState(todayIso)
+  const [reason, setReason] = useState('')
+  const [orderNumber, setOrderNumber] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
+  const patch = (key: number, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)))
+
+  const save = async () => {
+    const out: { item_id: string; qty: number; unit_price?: number }[] = []
+    for (const l of lines) {
+      if (!l.item_id && !l.qty) continue
+      const item = byId.get(l.item_id)
+      if (!item) { setErr('Material tanlang'); return }
+      const n = parseNum(l.qty)
+      if (n == null || n <= 0) { setErr(`«${item.name}»: miqdorni kiriting`); return }
+      const mult = l.byPack && item.pack_size ? item.pack_size : 1
+      const price = kind === 'in' && l.price ? parseNum(l.price) : null
+      if (kind === 'in' && l.price && (price == null || price < 0)) { setErr(`«${item.name}»: narx notöğri`); return }
+      // Narx öram uçun kiritilgan bölsa — bir birlik narxiga ötkaziladi
+      out.push({ item_id: l.item_id, qty: n * mult, ...(price != null ? { unit_price: Math.round((price / mult) * 100) / 100 } : {}) })
+    }
+    if (!out.length) { setErr('Kamida bitta material kiriting'); return }
+    setBusy(true); setErr(null)
+    const r = await api('/api/wms/moves', { method: 'POST', body: JSON.stringify({ kind, lines: out, reason, happened_on: date, order_number: orderNumber }) })
+    setBusy(false)
+    if (!r.ok) { setErr(r.error); return }
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={kind === 'in' ? 'Kirim' : 'Çiqim'} onClose={onClose} wide>
+      <div className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto">
+        {lines.map((l, idx) => {
+          const item = byId.get(l.item_id)
+          const used = new Set(lines.filter((x) => x.key !== l.key).map((x) => x.item_id))
+          const unitLabel = item ? (l.byPack && item.pack_size ? item.pack_name || 'öram' : item.unit) : ''
+          return (
+            <div key={l.key} className="rounded-xl border border-slate-200 p-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] items-end">
+              <div>
+                <span className={LABEL}>Material {lines.length > 1 ? idx + 1 : ''}</span>
+                <SelectMenu ariaLabel="Material" value={l.item_id} onChange={(v) => patch(l.key, { item_id: v, byPack: Boolean(byId.get(v)?.pack_size) })}
+                  options={[{ value: '', label: 'Tanlang…' }, ...items.filter((i) => !used.has(i.id)).map((i) => ({ value: i.id, label: `${i.name} — ${fmtQty(i.qty)} ${i.unit}` }))]}
+                  className="w-full" />
+              </div>
+              <button type="button" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newLine()]))}
+                aria-label="Qatorni olib taşlaş" className="h-10 w-10 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-slate-400 max-sm:hidden">
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <div className="sm:col-span-2 grid gap-2 grid-cols-2 sm:grid-cols-3">
+                <label>
+                  <span className={LABEL}>Miqdor{unitLabel ? `, ${unitLabel}` : ''}</span>
+                  <input inputMode="decimal" value={l.qty} onChange={(e) => patch(l.key, { qty: e.target.value })} className={cn(INPUT, 'tabular-nums')} placeholder="0" />
+                </label>
+                {kind === 'in' && (
+                  <label>
+                    <span className={LABEL}>Narxi, söm{unitLabel ? ` / ${unitLabel}` : ''}</span>
+                    <input inputMode="decimal" value={l.price} onChange={(e) => patch(l.key, { price: e.target.value })} className={cn(INPUT, 'tabular-nums')} placeholder="ixtiyoriy" />
+                  </label>
+                )}
+                {item?.pack_size ? (
+                  <div>
+                    <span className={LABEL}>Qanday kiritiladi</span>
+                    <div className="flex h-10 rounded-lg ring-1 ring-slate-200 overflow-hidden text-sm">
+                      {[true, false].map((p) => (
+                        <button key={String(p)} type="button" aria-pressed={l.byPack === p} onClick={() => patch(l.key, { byPack: p })}
+                          className={cn('flex-1 px-2 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400', l.byPack === p ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50')}>
+                          {p ? item.pack_name || 'öram' : item.unit}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+              {item && l.byPack && item.pack_size && parseNum(l.qty) ? (
+                <p className="sm:col-span-2 text-xs text-slate-500 tabular-nums">= {fmtQty((parseNum(l.qty) || 0) * item.pack_size)} {item.unit}</p>
+              ) : null}
+            </div>
+          )
+        })}
+        {lines.length < items.length && (
+          <button type="button" onClick={() => setLines((ls) => [...ls, newLine()])} className="text-sm font-medium text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5 outline-none focus-visible:underline">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Yana material
+          </button>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2 pt-1">
+          <div>
+            <span className={LABEL}>Sana</span>
+            <DateInput value={date} onChange={setDate} max={todayIso()} aria-label="Sana" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm" />
+          </div>
+          {kind === 'out' && (
+            <label>
+              <span className={LABEL}>Buyurtma raqami (ixtiyoriy)</span>
+              <input value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} className={INPUT} placeholder="ORD-123" />
+            </label>
+          )}
+          <label className={kind === 'in' ? '' : 'sm:col-span-2'}>
+            <span className={LABEL}>Izoh {kind === 'in' ? '(kimdan olindi)' : '(nimaga ketdi)'}</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className={INPUT} />
+          </label>
+        </div>
+        {err && <p role="alert" className="rounded-lg bg-rose-50 text-rose-700 text-sm px-3 py-2">{err}</p>}
+      </div>
+      <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-100">
+        <button type="button" className={BTN_LIGHT} onClick={onClose}>Bekor qiliş</button>
+        <button type="button" className={BTN_DARK} disabled={busy} onClick={() => void save()}>
+          {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} {kind === 'in' ? 'Kirimni saqlaş' : 'Çiqimni saqlaş'}
+        </button>
+      </div>
+    </ModalShell>
+  )
+}
+
+// ── Material qo'shish / tahrirlash
+function ItemModal({ item, categories, onClose, onSaved }: { item: WmsItem | null; categories: string[]; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(item?.name || '')
+  const [category, setCategory] = useState(item?.category || '')
+  const [unit, setUnit] = useState(item?.unit || 'list')
+  const [packName, setPackName] = useState(item?.pack_name || 'paçka')
+  const [packSize, setPackSize] = useState(item?.pack_size ? String(item.pack_size) : '')
+  const [minQty, setMinQty] = useState(item?.min_qty ? String(item.min_qty) : '')
+  const [note, setNote] = useState(item?.note || '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  const save = async () => {
+    setBusy(true); setErr(null)
+    const body = JSON.stringify({ name, category, unit, pack_name: packName, pack_size: packSize, min_qty: minQty, note })
+    const r = item ? await api(`/api/wms/items/${item.id}`, { method: 'PATCH', body }) : await api('/api/wms/items', { method: 'POST', body })
+    setBusy(false)
+    if (!r.ok) { setErr(r.error); return }
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={item ? 'Materialni tahrirlaş' : 'Yangi material'} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <div className="px-5 py-4 grid gap-3 sm:grid-cols-2">
+          <label className="sm:col-span-2">
+            <span className={LABEL}>Nomi</span>
+            <input autoFocus required value={name} onChange={(e) => setName(e.target.value)} maxLength={120} className={INPUT} placeholder="Ilm A4 80 gr" />
+          </label>
+          <label>
+            <span className={LABEL}>Toifa</span>
+            <input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} list="wms-categories" className={INPUT} placeholder="Qoğoz" />
+            <datalist id="wms-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+          </label>
+          <div>
+            <span className={LABEL}>Hisob birligi</span>
+            <SelectMenu ariaLabel="Hisob birligi" value={unit} onChange={setUnit} options={WMS_UNITS.map((u) => ({ value: u as string, label: u }))} className="w-full" />
+          </div>
+          <label>
+            <span className={LABEL}>Öram nomi</span>
+            <input value={packName} onChange={(e) => setPackName(e.target.value)} maxLength={30} className={INPUT} placeholder="paçka" />
+          </label>
+          <label>
+            <span className={LABEL}>Bitta öramda, {unit}</span>
+            <input inputMode="decimal" value={packSize} onChange={(e) => setPackSize(e.target.value)} className={cn(INPUT, 'tabular-nums')} placeholder="500 (ixtiyoriy)" />
+          </label>
+          <label className="sm:col-span-2">
+            <span className={LABEL}>Eng kam qoldiq, {unit}</span>
+            <input inputMode="decimal" value={minQty} onChange={(e) => setMinQty(e.target.value)} className={cn(INPUT, 'tabular-nums')} placeholder="Şundan kam qolsa ogohlantiradi" />
+          </label>
+          <label className="sm:col-span-2">
+            <span className={LABEL}>Izoh</span>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={INPUT} />
+          </label>
+          {err && <p role="alert" className="sm:col-span-2 rounded-lg bg-rose-50 text-rose-700 text-sm px-3 py-2">{err}</p>}
+        </div>
+        <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-100">
+          <button type="button" className={BTN_LIGHT} onClick={onClose}>Bekor qiliş</button>
+          <button type="submit" className={BTN_DARK} disabled={busy}>{busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Saqlaş</button>
+        </div>
+      </form>
+    </ModalShell>
+  )
+}
+
+// ── Material kartasi: qoldiq, sanash, tarix
+function ItemCard({ item, onClose, onChanged, onEdit }: { item: WmsItem; onClose: () => void; onChanged: () => Promise<void>; onEdit: () => void }) {
+  const [moves, setMoves] = useState<WmsMove[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [counting, setCounting] = useState(false)
+  const [counted, setCounted] = useState('')
+  const [countReason, setCountReason] = useState('Sanaş')
+  const [busy, setBusy] = useState(false)
+
+  const loadMoves = useCallback(async () => {
+    const r = await api<{ moves: WmsMove[] }>(`/api/wms/items/${item.id}/moves`)
+    if (!r.ok) { setErr(r.error); return }
+    setMoves(r.data.moves)
+  }, [item.id])
+  useEffect(() => { void loadMoves() }, [loadMoves])
+  const refresh = async () => { await Promise.all([loadMoves(), onChanged()]) }
+
+  const saveCount = async () => {
+    const n = parseNum(counted)
+    if (n == null || n < 0) { setErr('Sanalgan sonni kiriting'); return }
+    setBusy(true); setErr(null)
+    const r = await api('/api/wms/moves', { method: 'POST', body: JSON.stringify({ kind: 'count', lines: [{ item_id: item.id, qty: n }], reason: countReason }) })
+    setBusy(false)
+    if (!r.ok) { setErr(r.error); return }
+    setCounting(false); setCounted('')
+    await refresh()
+  }
+  const reverse = async (m: WmsMove) => {
+    const ok = await confirmDialog({ title: 'Yozuvni bekor qilasizmi?', message: `${MOVE_LABEL[m.kind]} ${fmtQty(Math.abs(m.qty))} ${item.unit} (${fmtDate(m.happened_on)}). Yozuv tarixda qoladi, qoldiq esa qaytadi.`, confirmLabel: 'Bekor qiliş', tone: 'warning' })
+    if (!ok) return
+    const r = await api(`/api/wms/moves/${m.id}/reverse`, { method: 'POST' })
+    if (!r.ok) { setErr(r.error); return }
+    setErr(null)
+    await refresh()
+  }
+  const archive = async () => {
+    if (!item.archived) {
+      const ok = await confirmDialog({ title: 'Arxivga ötkazasizmi?', message: `«${item.name}» röyxatda körinmaydi. Tarixi saqlanadi, keyin qaytarsa böladi.`, confirmLabel: 'Arxivga', tone: 'warning' })
+      if (!ok) return
+    }
+    const r = await api(`/api/wms/items/${item.id}`, { method: 'PATCH', body: JSON.stringify({ archived: !item.archived }) })
+    if (!r.ok) { setErr(r.error); return }
+    await onChanged()
+    if (!item.archived) onClose()
+  }
+
+  const low = isLow(item)
+  const packs = packsText(item)
+  const diff = parseNum(counted) != null ? (parseNum(counted) as number) - item.qty : null
+
+  return (
+    <ModalShell title={item.name} onClose={onClose} wide>
+      <div className="px-5 py-4 max-h-[75vh] overflow-y-auto">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs text-slate-500">{item.category || 'Toifasiz'}{item.archived ? ' · arxivda' : ''}</p>
+            <p className={cn('mt-1 text-3xl font-semibold tabular-nums tracking-tight', item.qty <= 0 ? 'text-rose-700' : low ? 'text-amber-700' : 'text-slate-900')}>
+              {fmtQty(item.qty)} <span className="text-base font-normal text-slate-500">{item.unit}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {[packs, item.min_qty > 0 ? `eng kam ${fmtQty(item.min_qty)} ${item.unit}` : '', item.avg_price != null ? `örtaça narx ${fmtQty(Math.round(item.avg_price * 100) / 100)} söm` : ''].filter(Boolean).join(' · ')}
+            </p>
+            {item.note && <p className="mt-1 text-sm text-slate-600">{item.note}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!item.archived && <button type="button" className={BTN_LIGHT} onClick={() => { setCounting((v) => !v); setCounted(''); setErr(null) }}>Sanaş</button>}
+            <button type="button" className={BTN_LIGHT} onClick={onEdit}><Pencil className="w-4 h-4" aria-hidden="true" /> Tahrirlaş</button>
+            <button type="button" className={BTN_LIGHT} onClick={() => void archive()}>{item.archived ? 'Arxivdan qaytariş' : 'Arxivga'}</button>
+          </div>
+        </div>
+
+        {counting && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] items-end">
+            <label>
+              <span className={LABEL}>Haqiqatda bor, {item.unit}</span>
+              <input autoFocus inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} className={cn(INPUT, 'tabular-nums')} />
+            </label>
+            <label>
+              <span className={LABEL}>Sabab</span>
+              <input value={countReason} onChange={(e) => setCountReason(e.target.value)} maxLength={300} className={INPUT} />
+            </label>
+            <button type="button" className={BTN_DARK} disabled={busy} onClick={() => void saveCount()}>{busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Saqlaş</button>
+            {diff != null && (
+              <p className="sm:col-span-3 text-xs tabular-nums text-slate-600">
+                {diff === 0 ? 'Farq yöq — hech narsa yozilmaydi.' : `Farq: ${diff > 0 ? '+' : '−'}${fmtQty(Math.abs(diff))} ${item.unit} — «Tuzatiş» bölib yoziladi.`}
+              </p>
+            )}
+          </div>
+        )}
+
+        {err && <p role="alert" className="mt-3 rounded-lg bg-rose-50 text-rose-700 text-sm px-3 py-2">{err}</p>}
+
+        <h3 className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Harakatlar tarixi</h3>
+        {!moves && !err && <p className="text-sm text-slate-400 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Yuklanmoqda…</p>}
+        {moves && !moves.length && <p className="text-sm text-slate-500">Hali harakat yöq.</p>}
+        {moves && moves.length > 0 && (
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            {moves.map((m) => (
+              <li key={m.id} className={cn('flex items-center gap-3 px-3 py-2.5 text-sm', (m.reversed || m.reverses) && 'opacity-60')}>
+                <span className={cn('w-[calc(76*var(--px))] shrink-0 text-xs font-semibold', m.kind === 'in' ? 'text-emerald-700' : m.kind === 'out' ? 'text-slate-700' : 'text-amber-700')}>{MOVE_LABEL[m.kind]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn('font-semibold tabular-nums', m.reversed && 'line-through')}>{m.qty > 0 ? '+' : '−'}{fmtQty(Math.abs(m.qty))} {item.unit}</span>
+                  {m.unit_price != null && <span className="text-slate-500 tabular-nums"> · {fmtQty(m.unit_price)} söm</span>}
+                  <span className="block text-xs text-slate-500 truncate">
+                    {[fmtDate(m.happened_on), m.employee_name, m.order_number, m.reason, m.reversed ? 'bekor qilingan' : ''].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                {!m.reversed && !m.reverses && !item.archived && (
+                  <button type="button" onClick={() => void reverse(m)} title="Yozuvni bekor qiliş" aria-label="Yozuvni bekor qiliş"
+                    className="h-9 w-9 shrink-0 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
+                    <Undo2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </ModalShell>
+  )
+}
