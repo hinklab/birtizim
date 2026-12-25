@@ -101,6 +101,7 @@ import {
   useDndContext,
 } from '@dnd-kit/core'
 import { AnimatePresence, m } from 'motion/react'
+import { useWhyRender } from '@/lib/perf/why'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import {
   SortableContext,
@@ -3542,6 +3543,13 @@ function OrdersPageContent() {
   // Bo'lingan buyurtmaning boshqa ustunlardagi qismlari: ushlanganda sudralayotgan karta ustiga "yig'iladi"
   const gatherAnimsRef = useRef<Animation[]>([])
   const [gatheredCount, setGatheredCount] = useState(1)
+  // Diagnostika: doska qayta chizilganda qaysi holat özgargani belgilanadi (qotiş yozuviga «nima: doska[…]» bölib tuşadi)
+  useWhyRender('doska', {
+    orders, previewUrls, designChat, editAlerts, enabledFilters, printerUsers, printerStaff, kpiRates, savedLayout,
+    activeTab, visitedTabs, loading, loadErr, searchQuery, archiveSearch, archiveCounts, highlightedId, activeId,
+    hoverMultiStage, hoverStage, hoverColumn, corelWarn, draggedWidth, pendingAdvance, archiveModalOrders, boardMenu,
+    defectOrder, gatheredCount, searchParams,
+  })
   function gatherSiblings(rawId: string) {
     const orderId = orderIdOf(rawId)
     const activeEl = document.getElementById(rawId.includes(MULTI_ID_SEP) ? `order-card-${orderId}--${rawId.split(MULTI_ID_SEP)[1]}` : `order-card-${orderId}`)

@@ -6,6 +6,8 @@
 // Yuk bölmasligi uçun: o'lçov brauzerning öz kuzatuvçisi (PerformanceObserver) orqali, yuboriş 30 soniyada bir marta
 // to'plam bölib; bir brauzer kuniga ko'pi bilan 60 ta, bir sahifa oçilişida 15 ta yozuv yuboradi.
 
+import { perfMarksBetween } from '@/lib/perf/why'
+
 type Ev = { kind: 'longtask' | 'input' | 'request'; page: string; ms: number; detail?: string }
 
 const LONG_MS = 200, INPUT_MS = 400, REQUEST_MS = 2000
@@ -90,7 +92,9 @@ export function startPerfReport(): () => void {
       const layout = e.styleAndLayoutStart ? Math.round(e.startTime + e.duration - e.styleAndLayoutStart) : 0
       const forced = Math.round(scripts.reduce((s, x) => s + (x.forcedStyleAndLayoutDuration || 0), 0))
       const top = scripts.slice(0, 2).map((x) => `${Math.round(x.duration)} ${(x.invoker || '?').slice(0, 50)} ${x.sourceFunctionName || ''}@${shortSrc(x.sourceURL)}`.trim())
-      push({ kind: 'longtask', page: '', ms: e.duration, detail: `js ${js}, layout ${layout}${forced ? `, forced ${forced}` : ''}${top.length ? ' · ' + top.join(' | ') : ''}` })
+      // Nima boşladi: kadr davomida (va undan sal oldin) sahifaning qaysi holati özgargan — lib/perf/why.ts
+      const why = perfMarksBetween(e.startTime - 30, e.startTime + e.duration)
+      push({ kind: 'longtask', page: '', ms: e.duration, detail: `js ${js}, layout ${layout}${forced ? `, forced ${forced}` : ''}${top.length ? ' · ' + top.join(' | ') : ''}${why ? ' · nima: ' + why : ''}` })
     })
   } else {
     watch('longtask', {}, (e) => {
