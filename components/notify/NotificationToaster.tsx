@@ -26,13 +26,30 @@ const TONE: Record<string, { box: string; sub: string; icon: string }> = {
 
 // ── Ovoz (fayl kerak emas — brauzer o'zi chaladi). Brauzer ovozni faqat sahifada biror marta bosilgandan keyin ruxsat beradi ──
 let audio: AudioContext | null = null
-function unlockAudio() {
+let touched = false
+// Ovoz tizimini ochish (new AudioContext) Windows'da 0,2–0,25 s sahifani qotiradi — oldin bu sahifadagi BIRINCHI bosishda
+// bo'lardi (diagnostika 24.12: Orif 225 ms, Abduvali 248 ms). Chromium'da (Chrome, Yandex, Edge) sahifa bir marta bosilgan
+// bo'lsa, ovozni keyin ham ochsa bo'ladi — shuning uchun birinchi bildirishnoma kelgandagina ochiladi (ko'p ochilishda
+// umuman kerak bo'lmaydi). Safari/iOS bosish ichida ochishni talab qiladi — u yerda avvalgidek.
+const lazyAudio = () => /Chrome\//.test(navigator.userAgent) && !/CriOS|iPhone|iPad/.test(navigator.userAgent)
+function openAudio() {
   try {
     if (!audio) audio = new (window.AudioContext || (window as any).webkitAudioContext)()
     if (audio.state === 'suspended') void audio.resume()
   } catch { /* ovozsiz davom etamiz */ }
 }
+function unlockAudio() {
+  touched = true
+  if (!lazyAudio()) openAudio()
+}
 function chime(urgent: boolean) {
+  if (!audio && touched && lazyAudio()) openAudio()
+  if (!audio) return
+  if (audio.state === 'running') { playChime(urgent); return }
+  // Endi ochilgan bo'lsa — ishga tushishini kutib chalinadi
+  if (lazyAudio()) void audio.resume().then(() => playChime(urgent)).catch(() => {})
+}
+function playChime(urgent: boolean) {
   if (!audio || audio.state !== 'running') return
   const notes = urgent ? [880, 1175, 1568] : [784, 1175]
   const t0 = audio.currentTime

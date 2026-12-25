@@ -2907,14 +2907,17 @@ function OrdersPageContent() {
   }, [isAdminUser])
   // Shift+g'ildirak — doska gorizontal aylanadi. Brauzer buni o'zi ham qiladi, lekin ba'zi sichqoncha
   // drayverlari va kompyuterlarda ishlamaydi — shuning uchun sayt o'zi boshqaradi (har kimda bir xil)
-  const boardScrollRef = useRef<HTMLDivElement>(null)
-  const boardScrollEl = boardScrollRef.current
   // Taxta balandligi = oynaning taxtadan pastdagi qismi (sahifa pastga cho'zilmaydi, ustunlar o'z ichida aylanadi).
-  // Tepadagi bannerlar (xato, Corel ogohlantirishi) chiqsa/yo'qolsa ham qayta hisoblanadi
-  const [boardHeight, setBoardHeight] = useState<number | null>(null)
-  const pageRootRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = boardScrollRef.current
+  // Tepadagi bannerlar (xato, Corel ogohlantirishi) chiqsa/yo'qolsa ham qayta hisoblanadi.
+  // Balandlik React holati EMAS — to'g'ridan-to'g'ri elementga yoziladi (2026-12-25): oldin holat edi va har o'zgarishda
+  // (taxta ochilganda, oyna o'lchami o'zgarganda — har hodisada) butun taxta qayta chizilardi (diagnostika: onresize 265–294 ms).
+  // Element paydo bo'lganda ulanadi (callback ref) — qo'shimcha qayta chizish kerak emas.
+  const boardMeasureRef = useRef<(() => void) | null>(null)
+  const boardCleanupRef = useRef<(() => void) | null>(null)
+  const boardScrollRef = useCallback((el: HTMLDivElement | null) => {
+    boardCleanupRef.current?.()
+    boardCleanupRef.current = null
+    boardMeasureRef.current = null
     if (!el) return
     const measure = () => {
       const r = el.getBoundingClientRect()
@@ -2922,24 +2925,23 @@ function OrdersPageContent() {
       // Taxtadan pastdagi joy = sahifa ildizining pastki chekkasigacha (padding). Oldin hujjat balandligidan
       // olinardi — <main> min-h-screen bo'lgani uchun bo'sh joy ham "pastdagi" deb sanalib, oyna kattalashganda
       // (yoki masshtab kichraytirilganda) taxta hech qachon o'smasdi. Ildiz o'z mazmuni bo'yida — aylana bog'liqlik yo'q
-      const root = pageRootRef.current
+      const root = el.closest('[data-board-root]')
       const below = root ? Math.max(0, root.getBoundingClientRect().bottom - r.bottom) : 16
       // Telefonda taxta ekranning qolgan qismini oladi (pastki chegara kichikroq)
       const minH = window.innerWidth < 640 ? 320 : 420
-      const h = Math.max(minH, Math.floor(window.innerHeight - top - below))
-      setBoardHeight((prev) => (prev === h ? prev : h))
+      const h = `${Math.max(minH, Math.floor(window.innerHeight - top - below))}px`
+      if (el.style.height !== h) el.style.height = h
     }
+    boardMeasureRef.current = measure
     measure()
     const ro = new ResizeObserver(measure)
     // Taxtadan yuqoridagi hamma narsa (sarlavha, tablar, bannerlar) — o'lchami o'zgarsa taxta joyi siljiydi
     const above = el.parentElement?.parentElement
     if (above) ro.observe(above)
     window.addEventListener('resize', measure)
-    return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
-  }, [boardScrollEl, activeTab, loading])
-  useEffect(() => {
-    const el = boardScrollRef.current
-    if (!el) return
+
+    // Shift+g'ildirak — doska gorizontal aylanadi. Brauzer buni o'zi ham qiladi, lekin ba'zi sichqoncha
+    // drayverlari va kompyuterlarda ishlamaydi — shuning uchun sayt o'zi boshqaradi (har kimda bir xil).
     // Silliq aylantirish: g'ildirak bir "qadam"da ~100 px beradi — birdan sakramasdan, har kadrda (60/120/144 Hz)
     // maqsadga yaqinlashib boradi. Ketma-ket aylantirilsa maqsad qo'shilib boradi.
     let target = el.scrollLeft
@@ -2977,15 +2979,18 @@ function OrdersPageContent() {
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
+    boardCleanupRef.current = () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('scroll', onScroll)
       if (raf) cancelAnimationFrame(raf)
       clearTimeout(idle)
       el.classList.remove('board-scrolling')
     }
-    // Doska elementi paydo bo'lganda (yuklanish tugagach) bir marta ulanadi
-  }, [boardScrollEl])
+  }, [])
+  // Tab almashganda yoki yuklanish tugaganda taxtadan yuqoridagi joy o'zgarishi mumkin — qayta o'lchanadi
+  useLayoutEffect(() => { boardMeasureRef.current?.() }, [activeTab, loading])
   // "Yangi buyurtma" — buyurtma qabul qiladiganlar (dizayner, bosmachi, ishchilar uchun emas)
   const canCreateOrders = ['admin', 'manager', 'sales'].includes(userRole)
   // Klaviatura: "+" (asosiy qator yoki raqamlar paneli) — yangi buyurtma. Matn yozilayotganda,
@@ -4260,7 +4265,7 @@ function OrdersPageContent() {
     : null
 
   return (
-    <div ref={pageRootRef} className="px-3 sm:px-6 pt-4 pb-3 sm:py-4 space-y-3 max-lg:-mt-16">
+    <div data-board-root className="px-3 sm:px-6 pt-4 pb-3 sm:py-4 space-y-3 max-lg:-mt-16">
       {/* ── Sarlavha (Xodimlar / Mijozlar bazasi uslubida) ──
           Keng ekranda (2xl) 3 ustunli to'r: sarlavha chapda, xabar paneli aynan markazda, "Yangi buyurtma" o'ngda.
           Tugmasi yo'q profillarda ham (o'ng ustun bo'sh qoladi) panel markazda turadi */}
@@ -4491,8 +4496,7 @@ function OrdersPageContent() {
         >
           {/* items-stretch: barcha guruhlar (va ichidagi ustunlar) eng baland ustun bilan bir xil bo'yda */}
           {/* Taxta ekran balandligida: sahifa pastga cho'zilmaydi, har ustun o'z ichida aylanadi (HOLAT.md I1) */}
-          <div ref={boardScrollRef} className="flex gap-3 overflow-x-auto overflow-y-hidden pb-4 w-full items-stretch max-sm:snap-x max-sm:snap-proximity"
-            style={{ height: boardHeight ? `${boardHeight}px` : undefined }}>
+          <div ref={boardScrollRef} className="flex gap-3 overflow-x-auto overflow-y-hidden pb-4 w-full items-stretch max-sm:snap-x max-sm:snap-proximity">
             {visibleGroups.map((group) => {
               const columns = group.columns.map((column) => {
                 const list = ordersByColumn[column.key] || EMPTY_ORDERS
